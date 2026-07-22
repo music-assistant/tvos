@@ -43,7 +43,13 @@ jobs:
             RUNTIME=$(xcrun simctl list runtimes --json \
               | python3 -c 'import json,sys; data=json.load(sys.stdin); print(next((r["identifier"] for r in data["runtimes"] if r.get("platform") == "tvOS" and r.get("isAvailable")), ""))')
             if [ -z "$RUNTIME" ]; then
-              echo "::error::No tvOS simulator runtime is installed on this runner image. Refusing to skip tests."
+              echo "No tvOS runtime installed; attempting download (this can take a while)."
+              sudo xcodebuild -downloadPlatform tvOS || true
+              RUNTIME=$(xcrun simctl list runtimes --json \
+                | python3 -c 'import json,sys; data=json.load(sys.stdin); print(next((r["identifier"] for r in data["runtimes"] if r.get("platform") == "tvOS" and r.get("isAvailable")), ""))')
+            fi
+            if [ -z "$RUNTIME" ]; then
+              echo "::error::No tvOS simulator runtime is available on this runner and the download failed. Refusing to skip tests."
               exit 1
             fi
             DEVICE_ID=$(xcrun simctl create "Apple TV CI" \

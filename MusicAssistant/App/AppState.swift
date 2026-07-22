@@ -60,6 +60,17 @@ final class AppState: DashboardRouterDelegate {
             clearConfiguredServer()
         }
         phase = configuredServer == nil ? .setup : .idle
+        // Test hook: deliver a launch URI from the command line, bypassing the
+        // system open-URL confirmation dialog in UI/simulator testing.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "--uitest-open-url"),
+            arguments.indices.contains(index + 1),
+            let url = URL(string: arguments[index + 1])
+        {
+            Task { @MainActor [weak self] in
+                self?.handleOpenURL(url)
+            }
+        }
     }
 
     // MARK: - Launch URI handling (cold + warm)
