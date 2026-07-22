@@ -1,4 +1,5 @@
 import Foundation
+import MusicAssistantKit
 import SwiftUI
 import UIKit
 
@@ -24,7 +25,7 @@ public struct ConfiguredServer: Equatable, Sendable {
 /// (connection, auth, snapshot, events) and drives which screen is visible.
 @MainActor
 @Observable
-public final class AppState: DashboardRouterDelegate {
+final class AppState: DashboardRouterDelegate {
     public private(set) var phase: AppPhase = .setup
 
     // Setup flow state (SetupView bindings)
@@ -46,7 +47,7 @@ public final class AppState: DashboardRouterDelegate {
     private var sessionTasks: [Task<Void, Never>] = []
     private var lastIntent: LaunchIntent?
 
-    public init(
+    init(
         tokenStore: any TokenStore = KeychainTokenStore(),
         defaults: UserDefaults = .standard,
         identityProbe: ServerIdentityProbe = ServerIdentityProbe()

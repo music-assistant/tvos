@@ -63,8 +63,10 @@ public final class ServerDiscovery {
 
     @ObservationIgnored private var browser: NWBrowser?
 
+    /// Create an inactive browser; call `start()` to begin browsing.
     public init() {}
 
+    /// Start browsing the local network (idempotent while browsing).
     public func start() {
         guard browser == nil else { return }
         isBrowsing = true
@@ -94,6 +96,7 @@ public final class ServerDiscovery {
         self.browser = browser
     }
 
+    /// Stop browsing and release the underlying browser.
     public func stop() {
         browser?.cancel()
         browser = nil

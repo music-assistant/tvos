@@ -1,4 +1,5 @@
 import SwiftUI
+import MusicAssistantKit
 
 /// First-run setup: pick a discovered server (Bonjour `_mass._tcp`) or enter an
 /// address manually, then sign in to store a durable token.

@@ -55,6 +55,18 @@ xcodebuild test -project MusicAssistant.xcodeproj -scheme MusicAssistant \
 - Bundle identifier: `io.music-assistant.tvos`; URL scheme: `musicassistant`.
 - The project file is generated — edit `project.yml`, not the `.xcodeproj`.
 
+The reusable Music Assistant client (websocket transport and envelopes, tolerant
+wire models, reconnect/backoff, auth flows, Bonjour discovery) lives in a local
+Swift package at [`Packages/MusicAssistantKit`](Packages/MusicAssistantKit)
+(platforms: tvOS 17, iOS 17, macOS 14). It builds and tests standalone:
+
+```sh
+swift test --package-path Packages/MusicAssistantKit
+```
+
+App-specific policy stays in the app target: the launch-URI contract, dashboard
+session lifecycle, Keychain token storage, views and idle-timer handling.
+
 ## License
 
 Apache 2.0 — see [LICENSE](LICENSE).

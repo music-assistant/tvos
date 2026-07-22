@@ -1,4 +1,5 @@
 import Foundation
+import MusicAssistantKit
 
 /// What the Now Playing screen should render.
 public struct NowPlayingPresentation: Sendable, Equatable {
@@ -191,14 +192,5 @@ public final class NowPlayingModel {
             speed: queue.playbackSpeed,
             isPlaying: queue.state == .playing
         )
-    }
-}
-
-extension EventMessage {
-    /// Decode the event payload into a typed model (tolerant round-trip).
-    public func decodeData<T: Decodable>() -> T? {
-        guard let data else { return nil }
-        guard let encoded = try? JSONEncoder().encode(data) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: encoded)
     }
 }

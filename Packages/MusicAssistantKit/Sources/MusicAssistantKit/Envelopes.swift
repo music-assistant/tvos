@@ -214,3 +214,12 @@ struct StringOrInt: Decodable {
 public struct ResultEnvelope<T: Decodable>: Decodable {
     public let result: T
 }
+
+extension EventMessage {
+    /// Decode the event payload into a typed model via a tolerant JSON round-trip.
+    public func decodeData<T: Decodable>() -> T? {
+        guard let data else { return nil }
+        guard let encoded = try? JSONEncoder().encode(data) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: encoded)
+    }
+}

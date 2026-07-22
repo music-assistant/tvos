@@ -1,4 +1,5 @@
 import Foundation
+import MusicAssistantKit
 
 /// Resolves artwork URLs from media metadata against the server origin.
 public enum ImageURLBuilder {

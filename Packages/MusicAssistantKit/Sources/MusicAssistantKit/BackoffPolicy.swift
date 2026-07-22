@@ -12,10 +12,12 @@ public struct BackoffPolicy: Sendable, Equatable {
     public let jitterFraction: Double
     public let minimumDelay: TimeInterval
 
+    /// Default reconnect policy: 1s doubling to 60s with 25% jitter.
     public static let reconnect = BackoffPolicy(
         initial: 1.0, maxDelay: 60.0, multiplier: 2.0, jitterFraction: 0.25
     )
 
+    /// Create a policy; see the type documentation for the delay formula.
     public init(
         initial: TimeInterval,
         maxDelay: TimeInterval,
@@ -47,6 +49,7 @@ public struct BackoffPolicy: Sendable, Equatable {
         return max(minimumDelay, base * (1 + jitter))
     }
 
+    /// Jittered delay using the system RNG.
     public func delay(forAttempt attempt: Int) -> TimeInterval {
         var rng = SystemRandomNumberGenerator()
         return delay(forAttempt: attempt, using: &rng)

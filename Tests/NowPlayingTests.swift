@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 
+import MusicAssistantKit
+
 @testable import MusicAssistant
 
 @Suite("Progress anchor math")
@@ -69,8 +71,8 @@ struct NowPlayingModelTests {
     private func makeModel() -> NowPlayingModel {
         let model = NowPlayingModel(playerId: "ap1234567890ab")
         model.applySnapshot(
-            players: [decodePlayer(Fixtures.playerJSON())],
-            queues: [decodeQueue(Fixtures.playerQueueJSON())],
+            players: [decodePlayer(WireFixtures.playerJSON())],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON())],
             now: now
         )
         return model
@@ -118,14 +120,14 @@ struct NowPlayingModelTests {
     @Test("queue_updated replaces the queue and pauses freeze the anchor")
     func queueUpdateAndPause() {
         let model = makeModel()
-        let paused = decodeQueue(Fixtures.playerQueueJSON(state: "paused", elapsed: 60))
+        let paused = decodeQueue(WireFixtures.playerQueueJSON(state: "paused", elapsed: 60))
         let later = now.addingTimeInterval(5)
         model.apply(
             event: EventMessage(
                 event: .queueUpdated, objectId: "ap1234567890ab",
                 data: try! JSONDecoder().decode(
                     JSONValue.self,
-                    from: Fixtures.playerQueueJSON(state: "paused", elapsed: 60)
+                    from: WireFixtures.playerQueueJSON(state: "paused", elapsed: 60)
                         .data(using: .utf8)!
                 )
             ),
@@ -167,8 +169,8 @@ struct NowPlayingModelTests {
         // Reconnect snapshot with the authoritative position wins.
         let later = now.addingTimeInterval(30)
         model.applySnapshot(
-            players: [decodePlayer(Fixtures.playerJSON())],
-            queues: [decodeQueue(Fixtures.playerQueueJSON(elapsed: 120))],
+            players: [decodePlayer(WireFixtures.playerJSON())],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON(elapsed: 120))],
             now: later
         )
         #expect(model.anchor?.elapsed == 120)
@@ -192,9 +194,9 @@ struct NowPlayingModelTests {
     func idlePresentsNothingPlaying() {
         let model = NowPlayingModel(playerId: "ap1234567890ab")
         model.applySnapshot(
-            players: [decodePlayer(Fixtures.playerJSON(state: "idle"))],
+            players: [decodePlayer(WireFixtures.playerJSON(state: "idle"))],
             queues: [
-                decodeQueue(Fixtures.playerQueueJSON(state: "idle", currentItem: nil))
+                decodeQueue(WireFixtures.playerQueueJSON(state: "idle", currentItem: nil))
             ],
             now: now
         )
@@ -223,7 +225,7 @@ struct NowPlayingModelTests {
     @Test("an active source change requests a resync")
     func activeSourceChangeRequestsResync() {
         let model = makeModel()
-        let moved = Fixtures.playerJSON(activeSource: "group-queue-1")
+        let moved = WireFixtures.playerJSON(activeSource: "group-queue-1")
         model.apply(
             event: EventMessage(
                 event: .playerUpdated, objectId: "ap1234567890ab",
@@ -240,10 +242,10 @@ struct NowPlayingModelTests {
     func activeSourceBinding() {
         let model = NowPlayingModel(playerId: "ap1234567890ab")
         model.applySnapshot(
-            players: [decodePlayer(Fixtures.playerJSON(activeSource: "leader-1"))],
+            players: [decodePlayer(WireFixtures.playerJSON(activeSource: "leader-1"))],
             queues: [
-                decodeQueue(Fixtures.playerQueueJSON(queueId: "leader-1", elapsed: 7)),
-                decodeQueue(Fixtures.playerQueueJSON()),
+                decodeQueue(WireFixtures.playerQueueJSON(queueId: "leader-1", elapsed: 7)),
+                decodeQueue(WireFixtures.playerQueueJSON()),
             ],
             now: now
         )
@@ -324,7 +326,7 @@ struct ImageURLBuilderTests {
     @Test("live stream artwork has priority over item images")
     func artworkPriority() throws {
         let item = try JSONDecoder().decode(
-            QueueItem.self, from: Fixtures.queueItemJSON.data(using: .utf8)!
+            QueueItem.self, from: WireFixtures.queueItemJSON.data(using: .utf8)!
         )
         let url = ImageURLBuilder.artworkURL(item: item, playerMedia: nil, origin: origin)
         #expect(url?.absoluteString == "https://radio.example.com/live.jpg")
@@ -335,46 +337,5 @@ struct ImageURLBuilderTests {
         let media = PlayerMedia(imageURL: "/imageproxy/dd11?size=512")
         let url = ImageURLBuilder.artworkURL(item: nil, playerMedia: media, origin: origin)
         #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/dd11?size=512")
-    }
-}
-
-@Suite("Discovery parsing")
-struct DiscoveryParsingTests {
-    @Test("TXT records from _mass._tcp become server candidates")
-    func txtCandidate() {
-        let txt = [
-            "server_id": "3aeb2810c1b34a52",
-            "server_version": "2.14.0",
-            "schema_version": "38",
-            "name": "Music Assistant",
-            "internal_url": "http://192.168.1.10:8095",
-            "base_url": "http://192.168.1.10:8095",
-        ]
-        let candidate = DiscoveryParsing.candidate(fromTXT: txt)
-        #expect(candidate?.serverId == "3aeb2810c1b34a52")
-        #expect(candidate?.name == "Music Assistant")
-        #expect(candidate?.url?.absoluteString == "http://192.168.1.10:8095")
-    }
-
-    @Test("manual entry normalizes host and port")
-    func manualEntry() {
-        #expect(
-            DiscoveryParsing.normalizeManualEntry("192.168.1.10")?.absoluteString
-                == "http://192.168.1.10:8095"
-        )
-        #expect(
-            DiscoveryParsing.normalizeManualEntry("myserver.local:1234")?.absoluteString
-                == "http://myserver.local:1234"
-        )
-        #expect(
-            DiscoveryParsing.normalizeManualEntry("https://ma.example.com")?.absoluteString
-                == "https://ma.example.com"
-        )
-        #expect(
-            DiscoveryParsing.normalizeManualEntry("http://10.0.0.5:8095/some/path")?
-                .absoluteString == "http://10.0.0.5:8095"
-        )
-        #expect(DiscoveryParsing.normalizeManualEntry("   ") == nil)
-        #expect(DiscoveryParsing.normalizeManualEntry("") == nil)
     }
 }

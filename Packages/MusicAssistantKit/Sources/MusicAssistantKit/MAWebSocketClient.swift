@@ -16,6 +16,7 @@ extension MACommandSending {
     }
 }
 
+/// Client-side connection errors.
 public enum MAClientError: Error, Sendable, Equatable {
     case notConnected
     case greetingTimeout
@@ -43,6 +44,7 @@ public actor MAWebSocketClient: MACommandSending {
     private var isClosed = false
     private var greetingContinuation: CheckedContinuation<ServerInfo, Error>?
 
+    /// Create a client for a single connection attempt.
     public init(
         transport: any MATransportConnecting = URLSessionWebSocketTransport(),
         greetingTimeout: TimeInterval = 10
@@ -144,6 +146,7 @@ public actor MAWebSocketClient: MACommandSending {
         }
     }
 
+    /// Close the connection; pending requests fail, event streams finish.
     public func close() async {
         let connection = self.connection
         handleClosed()

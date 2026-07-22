@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import MusicAssistant
+@testable import MusicAssistantKit
 
 struct FakeAuthenticator: MAAuthenticating {
     var outcome: AuthOutcome = AuthOutcome(mode: .guest, token: "guest-jwt")
@@ -21,7 +21,7 @@ struct SessionTests {
 
     @Test("events during the snapshot are dropped; later events are delivered")
     func snapshotBeforeEvents() async throws {
-        let connection = MockConnection(greeting: Fixtures.serverInfoJSON)
+        let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
         let transport = MockTransport(connections: [connection])
         let session = MASession(
             origin: origin,
@@ -31,7 +31,7 @@ struct SessionTests {
             snapshotHook: { _, _ in
                 // This event races the snapshot: it must be dropped.
                 connection.push(
-                    Fixtures.eventJSON(event: "queue_time_updated", objectId: "ap1", data: "1.0")
+                    WireFixtures.eventJSON(event: "queue_time_updated", objectId: "ap1", data: "1.0")
                 )
                 // Yield so the client pump definitely processed it inside the hook window.
                 try? await Task.sleep(nanoseconds: 100_000_000)
@@ -52,7 +52,7 @@ struct SessionTests {
         #expect(connected)
         // Delivered only after the snapshot completed.
         connection.push(
-            Fixtures.eventJSON(event: "queue_time_updated", objectId: "ap1", data: "2.0")
+            WireFixtures.eventJSON(event: "queue_time_updated", objectId: "ap1", data: "2.0")
         )
         var eventIterator = events.makeAsyncIterator()
         let event = await eventIterator.next()
@@ -62,8 +62,8 @@ struct SessionTests {
 
     @Test("a dropped socket reconnects with a fresh connection")
     func reconnectAfterDrop() async throws {
-        let first = MockConnection(greeting: Fixtures.serverInfoJSON)
-        let second = MockConnection(greeting: Fixtures.serverInfoJSON)
+        let first = MockConnection(greeting: WireFixtures.serverInfoJSON)
+        let second = MockConnection(greeting: WireFixtures.serverInfoJSON)
         let transport = MockTransport(connections: [first, second])
         let session = MASession(
             origin: origin,
@@ -106,7 +106,7 @@ struct SessionTests {
     func transientConnectFailureRetries() async throws {
         let broken = MockConnection(greeting: nil)
         broken.drop()
-        let healthy = MockConnection(greeting: Fixtures.serverInfoJSON)
+        let healthy = MockConnection(greeting: WireFixtures.serverInfoJSON)
         let transport = MockTransport(connections: [broken, healthy])
         let session = MASession(
             origin: origin,
@@ -132,7 +132,7 @@ struct SessionTests {
 
     @Test("permanent auth failure stops the session without retrying")
     func permanentAuthFailureStops() async throws {
-        let connection = MockConnection(greeting: Fixtures.serverInfoJSON)
+        let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
         let transport = MockTransport(connections: [connection])
         let session = MASession(
             origin: origin,

@@ -15,6 +15,7 @@ extension PlaybackState: Codable {
     }
 }
 
+/// Media type of an item; unknown values decode to `.unknown`.
 public enum MAMediaType: String, Sendable, Equatable {
     case artist, album, track, playlist, radio
     case audiobook, podcast
@@ -30,6 +31,7 @@ extension MAMediaType: Codable {
     }
 }
 
+/// Image kind on a media item; unknown values decode to `.unknown`.
 public enum MAImageType: String, Sendable, Equatable {
     case thumb, landscape, fanart, logo, clearart, banner, cutout, back, discart, other
     case unknown
@@ -42,6 +44,7 @@ extension MAImageType: Codable {
     }
 }
 
+/// Queue repeat mode; unknown values decode to `.unknown`.
 public enum MARepeatMode: String, Sendable, Equatable {
     case off, one, all
     case unknown
@@ -219,6 +222,7 @@ public struct StreamMetadata: Codable, Sendable, Equatable {
     }
 }
 
+/// Reduced view of a queue item's stream details (live metadata only).
 public struct StreamDetailsRef: Codable, Sendable, Equatable {
     public let streamMetadata: StreamMetadata?
 

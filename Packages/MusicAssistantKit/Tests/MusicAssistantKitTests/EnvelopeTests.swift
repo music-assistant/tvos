@@ -1,13 +1,13 @@
 import Foundation
 import Testing
 
-@testable import MusicAssistant
+@testable import MusicAssistantKit
 
 @Suite("Envelope classification and decoding")
 struct EnvelopeTests {
     @Test("server info greeting decodes")
     func serverInfo() throws {
-        guard case .serverInfo(let info) = IncomingMessage.parse(Fixtures.serverInfoJSON) else {
+        guard case .serverInfo(let info) = IncomingMessage.parse(WireFixtures.serverInfoJSON) else {
             Issue.record("expected serverInfo")
             return
         }
@@ -22,7 +22,7 @@ struct EnvelopeTests {
     @Test("success result decodes with correlation id")
     func successResult() {
         guard case .success(let messageId, let result, let partial, _) = IncomingMessage.parse(
-            Fixtures.authSuccessResultJSON
+            WireFixtures.authSuccessResultJSON
         ) else {
             Issue.record("expected success")
             return
@@ -36,7 +36,7 @@ struct EnvelopeTests {
     @Test("error result decodes with server error code")
     func errorResult() {
         guard case .error(let messageId, let error) = IncomingMessage.parse(
-            Fixtures.invalidTokenErrorJSON
+            WireFixtures.invalidTokenErrorJSON
         ) else {
             Issue.record("expected error")
             return
@@ -58,7 +58,7 @@ struct EnvelopeTests {
 
     @Test("events decode; unknown event types map to .unknown")
     func events() {
-        let known = Fixtures.eventJSON(
+        let known = WireFixtures.eventJSON(
             event: "queue_time_updated", objectId: "ap1", data: "184.203"
         )
         guard case .event(let event) = IncomingMessage.parse(known) else {
@@ -69,7 +69,7 @@ struct EnvelopeTests {
         #expect(event.objectId == "ap1")
         #expect(event.data?.numberValue == 184.203)
 
-        let future = Fixtures.eventJSON(event: "brand_new_event", objectId: "x", data: "{}")
+        let future = WireFixtures.eventJSON(event: "brand_new_event", objectId: "x", data: "{}")
         guard case .event(let futureEvent) = IncomingMessage.parse(future) else {
             Issue.record("expected event")
             return
@@ -79,7 +79,7 @@ struct EnvelopeTests {
 
     @Test("dashboard_sessions_updated is a first-class event type")
     func dashboardSessionsEvent() {
-        let json = Fixtures.eventJSON(
+        let json = WireFixtures.eventJSON(
             event: "dashboard_sessions_updated",
             objectId: "airplay_ap1234567890ab",
             data: "[{\"dashboard_id\":\"airplay_ap1234567890ab\",\"type\":\"now_playing\",\"player_id\":\"ap1\",\"extra\":true}]"
@@ -124,7 +124,7 @@ struct EnvelopeTests {
 struct ModelDecodingTests {
     @Test("Player decodes with tolerant unknowns and alias fallback")
     func player() throws {
-        let data = try #require(Fixtures.playerJSON().data(using: .utf8))
+        let data = try #require(WireFixtures.playerJSON().data(using: .utf8))
         let player = try JSONDecoder().decode(Player.self, from: data)
         #expect(player.playerId == "ap1234567890ab")
         #expect(player.name == "Living Room")
@@ -137,7 +137,7 @@ struct ModelDecodingTests {
 
     @Test("Player falls back to the legacy state alias")
     func playerLegacyState() throws {
-        var json = Fixtures.playerJSON()
+        var json = WireFixtures.playerJSON()
         json = json.replacingOccurrences(of: "\"playback_state\":\"playing\",", with: "")
         let data = try #require(json.data(using: .utf8))
         let player = try JSONDecoder().decode(Player.self, from: data)
@@ -146,7 +146,7 @@ struct ModelDecodingTests {
 
     @Test("unknown playback state decodes to .unknown")
     func unknownPlaybackState() throws {
-        let json = Fixtures.playerJSON(state: "warming_up")
+        let json = WireFixtures.playerJSON(state: "warming_up")
         let data = try #require(json.data(using: .utf8))
         let player = try JSONDecoder().decode(Player.self, from: data)
         #expect(player.playbackState == .unknown)
@@ -154,7 +154,7 @@ struct ModelDecodingTests {
 
     @Test("PlayerQueue decodes with current item, anchor fields and speed")
     func playerQueue() throws {
-        let data = try #require(Fixtures.playerQueueJSON().data(using: .utf8))
+        let data = try #require(WireFixtures.playerQueueJSON().data(using: .utf8))
         let queue = try JSONDecoder().decode(PlayerQueue.self, from: data)
         #expect(queue.queueId == "ap1234567890ab")
         #expect(queue.state == .playing)
@@ -168,7 +168,7 @@ struct ModelDecodingTests {
 
     @Test("QueueItem exposes media item, artists, album and images")
     func queueItem() throws {
-        let data = try #require(Fixtures.queueItemJSON.data(using: .utf8))
+        let data = try #require(WireFixtures.queueItemJSON.data(using: .utf8))
         let item = try JSONDecoder().decode(QueueItem.self, from: data)
         #expect(item.queueItemId == "qi1")
         #expect(item.duration == 300)
@@ -182,7 +182,7 @@ struct ModelDecodingTests {
 
     @Test("MediaItemImage decodes the proxy id")
     func mediaItemImage() throws {
-        let data = try #require(Fixtures.mediaItemImageJSON.data(using: .utf8))
+        let data = try #require(WireFixtures.mediaItemImageJSON.data(using: .utf8))
         let image = try JSONDecoder().decode(MediaItemImage.self, from: data)
         #expect(image.type == .thumb)
         #expect(image.remotelyAccessible)

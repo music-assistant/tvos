@@ -1,10 +1,13 @@
 import Foundation
 
+/// How a session authenticated: with a stored durable token or a
+/// session-scoped guest token.
 public enum AuthMode: String, Sendable, Equatable {
     case durable
     case guest
 }
 
+/// Result of a successful authentication on a connection.
 public struct AuthOutcome: Sendable, Equatable {
     public let mode: AuthMode
     /// The token the session authenticated with; needed for same-origin
@@ -36,6 +39,7 @@ public protocol MAAuthenticating: Sendable {
     ) async throws -> AuthOutcome
 }
 
+/// Lifecycle updates emitted by `MASession.statuses()`.
 public enum MASessionStatus: Sendable {
     case connecting(attempt: Int)
     case connected(serverInfo: ServerInfo, auth: AuthOutcome)
@@ -43,6 +47,7 @@ public enum MASessionStatus: Sendable {
     case stopped(MASessionStopReason)
 }
 
+/// Why a session ended: an explicit `stop()` or a permanent auth failure.
 public enum MASessionStopReason: Sendable, Equatable {
     case requested
     case authFailed(String)
@@ -70,6 +75,16 @@ public actor MASession: MACommandSending {
     private var statusContinuations: [UUID: AsyncStream<MASessionStatus>.Continuation] = [:]
     private var eventContinuations: [UUID: AsyncStream<EventMessage>.Continuation] = [:]
 
+    /// Create a managed session.
+    ///
+    /// - Parameters:
+    ///   - origin: the server origin (http/https base URL).
+    ///   - transport: connection factory; tests inject a mock.
+    ///   - authenticator: credential selection run after every (re)connect.
+    ///   - backoff: reconnect delay policy.
+    ///   - sleeper: delay primitive, injectable for tests.
+    ///   - backoffDelay: delay function override, injectable for tests.
+    ///   - snapshotHook: runs after auth, before events are delivered.
     public init(
         origin: URL,
         transport: any MATransportConnecting = URLSessionWebSocketTransport(),
@@ -92,11 +107,13 @@ public actor MASession: MACommandSending {
         self.snapshotHook = snapshotHook
     }
 
+    /// Start the connect/reconnect loop (idempotent).
     public func start() {
         guard runTask == nil, !stopped else { return }
         runTask = Task { await run() }
     }
 
+    /// Stop permanently: closes the connection and finishes all streams.
     public func stop() async {
         guard !stopped else { return }
         stopped = true
@@ -107,6 +124,8 @@ public actor MASession: MACommandSending {
         finishStreams()
     }
 
+    /// Send a command over the current connection.
+    /// Throws `MAClientError.notConnected` while disconnected.
     public func rawRequest(_ command: String, args: [String: JSONValue]? = nil) async throws
         -> JSONValue
     {
@@ -114,6 +133,7 @@ public actor MASession: MACommandSending {
         return try await client.rawRequest(command, args: args)
     }
 
+    /// Subscribe to session lifecycle updates.
     public func statuses() -> AsyncStream<MASessionStatus> {
         let id = UUID()
         return AsyncStream { continuation in

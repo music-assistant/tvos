@@ -28,6 +28,9 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      - name: Test MusicAssistantKit package (macOS host)
+        run: swift test --package-path Packages/MusicAssistantKit
+
       - name: Resolve tvOS simulator destination
         id: simulator
         run: |

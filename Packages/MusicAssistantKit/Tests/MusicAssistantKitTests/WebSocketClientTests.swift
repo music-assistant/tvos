@@ -1,14 +1,14 @@
 import Foundation
 import Testing
 
-@testable import MusicAssistant
+@testable import MusicAssistantKit
 
 @Suite("Websocket client")
 struct WebSocketClientTests {
     private let origin = URL(string: "http://192.168.1.10:8095")!
 
     private func makeClient() -> (MAWebSocketClient, MockConnection) {
-        let connection = MockConnection(greeting: Fixtures.serverInfoJSON)
+        let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
         let transport = MockTransport(connections: [connection])
         let client = MAWebSocketClient(transport: transport, greetingTimeout: 5)
         return (client, connection)
@@ -31,9 +31,9 @@ struct WebSocketClientTests {
             // Answer the second command first, then the first.
             if command.command == "cmd/b" {
                 connection.push(
-                    Responder.success(messageId: command.messageId, resultJSON: "\"result-b\"")
+                    MockReplies.success(messageId: command.messageId, resultJSON: "\"result-b\"")
                 )
-                connection.push(Responder.success(messageId: "1", resultJSON: "\"result-a\""))
+                connection.push(MockReplies.success(messageId: "1", resultJSON: "\"result-a\""))
             }
         }
         _ = try await client.connect(origin: origin)
@@ -53,7 +53,7 @@ struct WebSocketClientTests {
         connection.onSend { text, connection in
             guard let command = SentCommand.parse(text) else { return }
             connection.push(
-                Responder.error(messageId: command.messageId, code: 23, details: "Invalid token")
+                MockReplies.error(messageId: command.messageId, code: 23, details: "Invalid token")
             )
         }
         _ = try await client.connect(origin: origin)
@@ -73,7 +73,7 @@ struct WebSocketClientTests {
         _ = try await client.connect(origin: origin)
         let events = await client.events()
         connection.push(
-            Fixtures.eventJSON(event: "queue_time_updated", objectId: "ap1", data: "12.5")
+            WireFixtures.eventJSON(event: "queue_time_updated", objectId: "ap1", data: "12.5")
         )
         var iterator = events.makeAsyncIterator()
         let event = await iterator.next()

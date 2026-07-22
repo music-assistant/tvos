@@ -1,4 +1,5 @@
 import Foundation
+import MusicAssistantKit
 import UIKit
 
 /// Downloads and caches artwork. Requests to the connected server origin carry

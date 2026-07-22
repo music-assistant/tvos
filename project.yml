@@ -13,12 +13,18 @@ settings:
     CODE_SIGNING_ALLOWED: "NO"
     CODE_SIGN_IDENTITY: ""
 
+packages:
+  MusicAssistantKit:
+    path: Packages/MusicAssistantKit
+
 targets:
   MusicAssistant:
     type: application
     platform: tvOS
     sources:
       - MusicAssistant
+    dependencies:
+      - package: MusicAssistantKit
     info:
       path: MusicAssistant/Info.plist
       properties:
@@ -80,3 +86,4 @@ schemes:
       targets:
         - MusicAssistantTests
         - MusicAssistantUITests
+        - package: MusicAssistantKit/MusicAssistantKitTests

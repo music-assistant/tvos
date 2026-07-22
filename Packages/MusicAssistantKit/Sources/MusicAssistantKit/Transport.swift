@@ -14,6 +14,7 @@ public protocol MATransportConnecting: Sendable {
     func open(url: URL) async throws -> any MATransportConnection
 }
 
+/// Transport-level connection errors.
 public enum MATransportError: Error, Sendable, Equatable {
     case invalidURL
     case connectionClosed
@@ -24,10 +25,12 @@ public enum MATransportError: Error, Sendable, Equatable {
 public struct URLSessionWebSocketTransport: MATransportConnecting {
     let session: URLSession
 
+    /// Create a transport backed by the given URLSession.
     public init(session: URLSession = .shared) {
         self.session = session
     }
 
+    /// Open a websocket to the given ws(s) URL.
     public func open(url: URL) async throws -> any MATransportConnection {
         let task = session.webSocketTask(with: url)
         task.resume()

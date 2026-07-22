@@ -11,11 +11,19 @@ public actor DashboardAuthenticator: MAAuthenticating {
     /// The exchange is one-time: never retried after a definitive server answer.
     private var exchangeAttempted = false
 
+    /// Create an authenticator for one dashboard session.
+    ///
+    /// - Parameters:
+    ///   - tokenStore: durable token storage keyed by server id.
+    ///   - viewerCode: the launch URI's one-time viewer join code, if any.
     public init(tokenStore: any TokenStore, viewerCode: String?) {
         self.tokenStore = tokenStore
         self.viewerCode = viewerCode
     }
 
+    /// Run the credential selection against a freshly connected socket and
+    /// authenticate it. Throws `MAAuthPermanentError` when no credential can
+    /// ever succeed for this session.
     public func authenticate(
         connection: any MACommandSending, serverInfo: ServerInfo
     ) async throws -> AuthOutcome {
@@ -107,6 +115,7 @@ public actor DashboardAuthenticator: MAAuthenticating {
     }
 }
 
+/// Failure of an interactive credential login.
 public enum LoginError: Error, Sendable, Equatable {
     case failed(String)
 }
@@ -114,11 +123,14 @@ public enum LoginError: Error, Sendable, Equatable {
 /// Interactive login for the setup flow: `auth/login`, then upgrade to a
 /// long-lived token via `auth/token/create` for durable Keychain storage.
 public enum LoginService {
+    /// Outcome of a successful login: the token to store plus the user.
     public struct Result: Sendable {
         public let token: String
         public let user: MAUser?
     }
 
+    /// Log in over an open, unauthenticated connection and return a token
+    /// suitable for durable storage.
     public static func login(
         connection: any MACommandSending,
         username: String,

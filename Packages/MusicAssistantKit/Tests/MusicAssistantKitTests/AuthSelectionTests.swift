@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import MusicAssistant
+@testable import MusicAssistantKit
 
 @Suite("Auth selection algorithm (contract)")
 struct AuthSelectionTests {

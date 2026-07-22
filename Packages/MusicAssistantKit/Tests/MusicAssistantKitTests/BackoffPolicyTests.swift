@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import MusicAssistant
+@testable import MusicAssistantKit
 
 /// Deterministic RNG for jitter tests.
 struct SeededRNG: RandomNumberGenerator {

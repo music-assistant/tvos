@@ -5,6 +5,7 @@ public protocol HTTPGetting: Sendable {
     func get(_ url: URL) async throws -> Data
 }
 
+/// Production `HTTPGetting` over URLSession.
 public struct URLSessionHTTPGetter: HTTPGetting {
     let session: URLSession
 
@@ -23,6 +24,7 @@ public struct URLSessionHTTPGetter: HTTPGetting {
     }
 }
 
+/// Failures of the `GET /info` server identity probe.
 public enum MAServerProbeError: Error, Sendable, Equatable {
     case httpStatus(Int)
     case invalidResponse
@@ -37,11 +39,13 @@ public enum AppSchema {
     public static let minimumServer = 32
 }
 
+/// Outcome of gating a server's schema range against this package's.
 public enum ServerCompatibility: Sendable, Equatable {
     case compatible
     case serverTooOld(serverSchema: Int, required: Int)
     case appTooOld(serverMinimum: Int, appSchema: Int)
 
+    /// Gate a server against the schema range this package implements.
     public static func check(_ info: ServerInfo) -> ServerCompatibility {
         if info.schemaVersion < AppSchema.minimumServer {
             return .serverTooOld(serverSchema: info.schemaVersion, required: AppSchema.minimumServer)
@@ -59,10 +63,12 @@ public enum ServerCompatibility: Sendable, Equatable {
 public struct ServerIdentityProbe: Sendable {
     let http: any HTTPGetting
 
+    /// Create a probe; tests inject a scripted `HTTPGetting`.
     public init(http: any HTTPGetting = URLSessionHTTPGetter()) {
         self.http = http
     }
 
+    /// Fetch and decode `GET <origin>/info`.
     public func probe(origin: URL) async throws -> ServerInfo {
         let infoURL = origin.appendingPathComponent("info")
         let data = try await http.get(infoURL)

@@ -1,4 +1,5 @@
 import Foundation
+import MusicAssistantKit
 
 /// Effects requested by the router; executed by the app layer.
 @MainActor

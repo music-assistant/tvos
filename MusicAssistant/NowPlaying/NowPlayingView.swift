@@ -1,4 +1,5 @@
 import SwiftUI
+import MusicAssistantKit
 
 /// Fullscreen Now Playing dashboard, designed for TV viewing distance.
 /// Display-only: no focusable controls, Menu/Back exits per system default.
