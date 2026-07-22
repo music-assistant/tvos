@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (tvOS Simulator)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Resolve tvOS simulator destination
+        id: simulator
+        run: |
+          set -euo pipefail
+          # Find an existing available Apple TV simulator.
+          DEVICE_ID=$(xcrun simctl list devices available --json \
+            | python3 -c 'import json,sys; data=json.load(sys.stdin); print(next((d["udid"] for rt, devs in data["devices"].items() if "tvOS" in rt for d in devs if d.get("isAvailable")), ""))')
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No Apple TV simulator found; trying to create one."
+            RUNTIME=$(xcrun simctl list runtimes --json \
+              | python3 -c 'import json,sys; data=json.load(sys.stdin); print(next((r["identifier"] for r in data["runtimes"] if r.get("platform") == "tvOS" and r.get("isAvailable")), ""))')
+            if [ -z "$RUNTIME" ]; then
+              echo "::error::No tvOS simulator runtime is installed on this runner image. Refusing to skip tests."
+              exit 1
+            fi
+            DEVICE_ID=$(xcrun simctl create "Apple TV CI" \
+              com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME")
+          fi
+          echo "Using simulator $DEVICE_ID"
+          echo "device_id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Build (tvOS Simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project MusicAssistant.xcodeproj \
+            -scheme MusicAssistant \
+            -destination "id=${{ steps.simulator.outputs.device_id }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project MusicAssistant.xcodeproj \
+            -scheme MusicAssistant \
+            -destination "id=${{ steps.simulator.outputs.device_id }}" \
+            -only-testing:MusicAssistantTests \
+            CODE_SIGNING_ALLOWED=NO

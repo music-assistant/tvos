@@ -162,11 +162,13 @@ public actor MASession: MACommandSending {
                     await client.close()
                     return
                 }
+                // Subscribing after the snapshot hook intentionally drops events
+                // that raced the snapshot; the snapshot supersedes them. The
+                // subscription exists before .connected is emitted so nothing
+                // sent after that status can be missed.
+                let events = await client.events()
                 emit(status: .connected(serverInfo: info, auth: auth))
                 attempt = 0
-                // Subscribing after the snapshot hook intentionally drops events
-                // that raced the snapshot; the snapshot supersedes them.
-                let events = await client.events()
                 let forwardTask = Task {
                     for await event in events {
                         self.forward(event: event)

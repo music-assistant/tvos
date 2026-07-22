@@ -36,17 +36,15 @@ public enum DiscoveryParsing {
     public static func normalizeManualEntry(_ raw: String) -> URL? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        let withScheme: String
-        if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
-            withScheme = trimmed
-        } else {
-            withScheme = "http://" + trimmed
-        }
+        let hadScheme =
+            trimmed.lowercased().hasPrefix("http://")
+            || trimmed.lowercased().hasPrefix("https://")
+        let withScheme = hadScheme ? trimmed : "http://" + trimmed
         guard var components = URLComponents(string: withScheme),
             let host = components.host, !host.isEmpty
         else { return nil }
-        if components.port == nil {
-            // default Music Assistant webserver port
+        if components.port == nil, !hadScheme {
+            // bare host input: assume the default Music Assistant webserver port
             components.port = 8095
         }
         components.path = ""

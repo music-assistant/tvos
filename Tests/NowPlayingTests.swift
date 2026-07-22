@@ -1,0 +1,380 @@
+import Foundation
+import Testing
+
+@testable import MusicAssistant
+
+@Suite("Progress anchor math")
+struct ProgressAnchorTests {
+    let start = Date(timeIntervalSince1970: 1_753_221_000)
+
+    @Test("playing progress advances from the anchor")
+    func playingAdvances() {
+        let anchor = ProgressAnchor(elapsed: 10, capturedAt: start, isPlaying: true)
+        #expect(anchor.elapsed(at: start) == 10)
+        #expect(anchor.elapsed(at: start.addingTimeInterval(5)) == 15)
+        #expect(anchor.elapsed(at: start.addingTimeInterval(61.5)) == 71.5)
+    }
+
+    @Test("paused progress is frozen at the anchor")
+    func pausedFrozen() {
+        let anchor = ProgressAnchor(elapsed: 33, capturedAt: start, isPlaying: false)
+        #expect(anchor.elapsed(at: start.addingTimeInterval(120)) == 33)
+    }
+
+    @Test("playback speed scales the derived progress")
+    func speedScales() {
+        let anchor = ProgressAnchor(elapsed: 10, capturedAt: start, speed: 1.5, isPlaying: true)
+        #expect(anchor.elapsed(at: start.addingTimeInterval(10)) == 25)
+    }
+
+    @Test("a seek is a new anchor, not an accumulation")
+    func seekReanchors() {
+        var anchor = ProgressAnchor(elapsed: 10, capturedAt: start, isPlaying: true)
+        _ = anchor.elapsed(at: start.addingTimeInterval(30))
+        // seek to 200 at t+30
+        anchor = ProgressAnchor(
+            elapsed: 200, capturedAt: start.addingTimeInterval(30), isPlaying: true
+        )
+        #expect(anchor.elapsed(at: start.addingTimeInterval(31)) == 201)
+    }
+
+    @Test("display position clamps into the track duration")
+    func clampsToDuration() {
+        let anchor = ProgressAnchor(elapsed: 295, capturedAt: start, isPlaying: true)
+        #expect(anchor.displayElapsed(at: start.addingTimeInterval(30), duration: 300) == 300)
+        #expect(anchor.fraction(at: start.addingTimeInterval(30), duration: 300) == 1)
+        #expect(anchor.fraction(at: start, duration: nil) == nil)
+    }
+
+    @Test("a clock that jumps backwards never yields negative progress")
+    func clockSkewSafe() {
+        let anchor = ProgressAnchor(elapsed: 5, capturedAt: start, isPlaying: true)
+        #expect(anchor.elapsed(at: start.addingTimeInterval(-100)) == 5)
+    }
+}
+
+@MainActor
+@Suite("Now Playing state reduction")
+struct NowPlayingModelTests {
+    let now = Date(timeIntervalSince1970: 1_753_221_000)
+
+    private func decodePlayer(_ json: String) -> Player {
+        try! JSONDecoder().decode(Player.self, from: json.data(using: .utf8)!)
+    }
+
+    private func decodeQueue(_ json: String) -> PlayerQueue {
+        try! JSONDecoder().decode(PlayerQueue.self, from: json.data(using: .utf8)!)
+    }
+
+    private func makeModel() -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(Fixtures.playerJSON())],
+            queues: [decodeQueue(Fixtures.playerQueueJSON())],
+            now: now
+        )
+        return model
+    }
+
+    @Test("events before the snapshot are ignored")
+    func eventsBeforeSnapshotIgnored() {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        let event = EventMessage(
+            event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(99)
+        )
+        model.apply(event: event, now: now)
+        #expect(model.anchor == nil)
+        #expect(!model.hasSnapshot)
+    }
+
+    @Test("the snapshot binds player, queue and anchor")
+    func snapshotBinds() {
+        let model = makeModel()
+        #expect(model.player?.playerId == "ap1234567890ab")
+        #expect(model.queue?.queueId == "ap1234567890ab")
+        #expect(model.targetQueueId == "ap1234567890ab")
+        #expect(model.anchor?.elapsed == 42.5)
+        #expect(model.anchor?.capturedAt == now)
+        #expect(model.anchor?.isPlaying == true)
+        #expect(model.hasSnapshot)
+    }
+
+    @Test("queue_time_updated re-anchors at the event time")
+    func timeEventReanchors() {
+        let model = makeModel()
+        let later = now.addingTimeInterval(10)
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(184.2)
+            ),
+            now: later
+        )
+        #expect(model.anchor?.elapsed == 184.2)
+        #expect(model.anchor?.capturedAt == later)
+        // Derived position continues from the new anchor.
+        #expect(model.anchor?.elapsed(at: later.addingTimeInterval(2)) == 186.2)
+    }
+
+    @Test("queue_updated replaces the queue and pauses freeze the anchor")
+    func queueUpdateAndPause() {
+        let model = makeModel()
+        let paused = decodeQueue(Fixtures.playerQueueJSON(state: "paused", elapsed: 60))
+        let later = now.addingTimeInterval(5)
+        model.apply(
+            event: EventMessage(
+                event: .queueUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(
+                    JSONValue.self,
+                    from: Fixtures.playerQueueJSON(state: "paused", elapsed: 60)
+                        .data(using: .utf8)!
+                )
+            ),
+            now: later
+        )
+        #expect(model.queue?.state == .paused)
+        #expect(model.anchor?.isPlaying == false)
+        #expect(model.anchor?.elapsed(at: later.addingTimeInterval(30)) == 60)
+        _ = paused
+    }
+
+    @Test("events for other players and queues are ignored")
+    func otherIdsIgnored() {
+        let model = makeModel()
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "other-player", data: .double(1)
+            ),
+            now: now
+        )
+        #expect(model.anchor?.elapsed == 42.5)
+        model.apply(
+            event: EventMessage(event: .playerRemoved, objectId: "other-player"),
+            now: now
+        )
+        #expect(model.player != nil)
+    }
+
+    @Test("a fresh snapshot supersedes state from a previous session")
+    func snapshotReplacesStaleState() {
+        let model = makeModel()
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(200)
+            ),
+            now: now
+        )
+        #expect(model.anchor?.elapsed == 200)
+        // Reconnect snapshot with the authoritative position wins.
+        let later = now.addingTimeInterval(30)
+        model.applySnapshot(
+            players: [decodePlayer(Fixtures.playerJSON())],
+            queues: [decodeQueue(Fixtures.playerQueueJSON(elapsed: 120))],
+            now: later
+        )
+        #expect(model.anchor?.elapsed == 120)
+        #expect(model.anchor?.capturedAt == later)
+    }
+
+    @Test("presentation renders title, artists, album and next-up")
+    func presentationFields() {
+        let model = makeModel()
+        let presentation = model.presentation
+        #expect(presentation.kind == .playing)
+        // Live stream metadata has priority over static media item fields.
+        #expect(presentation.title == "Live Title")
+        #expect(presentation.artistLine == "Live Artist")
+        #expect(presentation.playbackState == .playing)
+        #expect(presentation.duration == 300)
+        #expect(presentation.playerName == "Living Room")
+    }
+
+    @Test("an idle queue presents as nothing playing")
+    func idlePresentsNothingPlaying() {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(Fixtures.playerJSON(state: "idle"))],
+            queues: [
+                decodeQueue(Fixtures.playerQueueJSON(state: "idle", currentItem: nil))
+            ],
+            now: now
+        )
+        #expect(model.presentation.kind == .nothingPlaying)
+    }
+
+    @Test("a missing player presents as nothing playing")
+    func missingPlayer() {
+        let model = NowPlayingModel(playerId: "ghost")
+        model.applySnapshot(players: [], queues: [], now: now)
+        #expect(model.presentation.kind == .nothingPlaying)
+        #expect(model.anchor == nil)
+    }
+
+    @Test("player_removed clears the display")
+    func playerRemovedClears() {
+        let model = makeModel()
+        model.apply(
+            event: EventMessage(event: .playerRemoved, objectId: "ap1234567890ab"),
+            now: now
+        )
+        #expect(model.player == nil)
+        #expect(model.presentation.kind == .nothingPlaying)
+    }
+
+    @Test("an active source change requests a resync")
+    func activeSourceChangeRequestsResync() {
+        let model = makeModel()
+        let moved = Fixtures.playerJSON(activeSource: "group-queue-1")
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(
+                    JSONValue.self, from: moved.data(using: .utf8)!
+                )
+            ),
+            now: now
+        )
+        #expect(model.needsResync)
+    }
+
+    @Test("snapshot follows the player's active MA queue when it differs")
+    func activeSourceBinding() {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(Fixtures.playerJSON(activeSource: "leader-1"))],
+            queues: [
+                decodeQueue(Fixtures.playerQueueJSON(queueId: "leader-1", elapsed: 7)),
+                decodeQueue(Fixtures.playerQueueJSON()),
+            ],
+            now: now
+        )
+        #expect(model.targetQueueId == "leader-1")
+        #expect(model.anchor?.elapsed == 7)
+    }
+}
+
+@Suite("Artwork URL resolution")
+struct ImageURLBuilderTests {
+    let origin = URL(string: "http://192.168.1.10:8095")!
+
+    @Test("proxy ids build the opaque imageproxy URL with a normalized size")
+    func proxyIdForm() {
+        let image = MediaItemImage(
+            type: .thumb, path: "https://cdn.example.com/a.jpg", provider: "spotify",
+            remotelyAccessible: true, proxyId: "abc123"
+        )
+        let url = ImageURLBuilder.url(for: image, origin: origin, size: 500)
+        #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/abc123?size=512")
+    }
+
+    @Test("proxy size normalization rounds up to allowed values")
+    func sizeNormalization() {
+        #expect(ImageURLBuilder.normalizeProxySize(0) == 0)
+        #expect(ImageURLBuilder.normalizeProxySize(80) == 80)
+        #expect(ImageURLBuilder.normalizeProxySize(100) == 160)
+        #expect(ImageURLBuilder.normalizeProxySize(1024) == 1024)
+        #expect(ImageURLBuilder.normalizeProxySize(4000) == 1024)
+    }
+
+    @Test("remotely accessible images resolve directly")
+    func remoteDirect() {
+        let image = MediaItemImage(
+            type: .thumb, path: "https://cdn.example.com/a.jpg", provider: "spotify",
+            remotelyAccessible: true, proxyId: nil
+        )
+        let url = ImageURLBuilder.url(for: image, origin: origin, size: 512)
+        #expect(url?.absoluteString == "https://cdn.example.com/a.jpg")
+    }
+
+    @Test("server-relative paths resolve against the origin")
+    func relativeResolution() {
+        let url = ImageURLBuilder.url(forRawPath: "/imageproxy/ff00?size=512", origin: origin)
+        #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/ff00?size=512")
+    }
+
+    @Test("non-remote absolute paths without a proxy id are not fetched")
+    func nonRemoteRejected() {
+        let image = MediaItemImage(
+            type: .thumb, path: "http://another-host.local/file.jpg", provider: "filesystem",
+            remotelyAccessible: false, proxyId: nil
+        )
+        #expect(ImageURLBuilder.url(for: image, origin: origin, size: 512) == nil)
+    }
+
+    @Test("same-origin detection honours default ports")
+    func sameOrigin() {
+        #expect(
+            ImageURLBuilder.isSameOrigin(
+                URL(string: "http://192.168.1.10:8095/imageproxy/x"), as: origin
+            )
+        )
+        #expect(
+            ImageURLBuilder.isSameOrigin(
+                URL(string: "https://ma.example.com/x"),
+                as: URL(string: "https://ma.example.com:443")!
+            )
+        )
+        #expect(
+            !ImageURLBuilder.isSameOrigin(URL(string: "http://192.168.1.11:8095/x"), as: origin)
+        )
+        #expect(
+            !ImageURLBuilder.isSameOrigin(URL(string: "https://192.168.1.10:8095/x"), as: origin)
+        )
+    }
+
+    @Test("live stream artwork has priority over item images")
+    func artworkPriority() throws {
+        let item = try JSONDecoder().decode(
+            QueueItem.self, from: Fixtures.queueItemJSON.data(using: .utf8)!
+        )
+        let url = ImageURLBuilder.artworkURL(item: item, playerMedia: nil, origin: origin)
+        #expect(url?.absoluteString == "https://radio.example.com/live.jpg")
+    }
+
+    @Test("player media image is the last fallback")
+    func playerMediaFallback() {
+        let media = PlayerMedia(imageURL: "/imageproxy/dd11?size=512")
+        let url = ImageURLBuilder.artworkURL(item: nil, playerMedia: media, origin: origin)
+        #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/dd11?size=512")
+    }
+}
+
+@Suite("Discovery parsing")
+struct DiscoveryParsingTests {
+    @Test("TXT records from _mass._tcp become server candidates")
+    func txtCandidate() {
+        let txt = [
+            "server_id": "3aeb2810c1b34a52",
+            "server_version": "2.14.0",
+            "schema_version": "38",
+            "name": "Music Assistant",
+            "internal_url": "http://192.168.1.10:8095",
+            "base_url": "http://192.168.1.10:8095",
+        ]
+        let candidate = DiscoveryParsing.candidate(fromTXT: txt)
+        #expect(candidate?.serverId == "3aeb2810c1b34a52")
+        #expect(candidate?.name == "Music Assistant")
+        #expect(candidate?.url?.absoluteString == "http://192.168.1.10:8095")
+    }
+
+    @Test("manual entry normalizes host and port")
+    func manualEntry() {
+        #expect(
+            DiscoveryParsing.normalizeManualEntry("192.168.1.10")?.absoluteString
+                == "http://192.168.1.10:8095"
+        )
+        #expect(
+            DiscoveryParsing.normalizeManualEntry("myserver.local:1234")?.absoluteString
+                == "http://myserver.local:1234"
+        )
+        #expect(
+            DiscoveryParsing.normalizeManualEntry("https://ma.example.com")?.absoluteString
+                == "https://ma.example.com"
+        )
+        #expect(
+            DiscoveryParsing.normalizeManualEntry("http://10.0.0.5:8095/some/path")?
+                .absoluteString == "http://10.0.0.5:8095"
+        )
+        #expect(DiscoveryParsing.normalizeManualEntry("   ") == nil)
+        #expect(DiscoveryParsing.normalizeManualEntry("") == nil)
+    }
+}
