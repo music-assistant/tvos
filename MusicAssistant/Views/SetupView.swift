@@ -1,0 +1,136 @@
+import SwiftUI
+
+/// First-run setup: pick a discovered server (Bonjour `_mass._tcp`) or enter an
+/// address manually, then sign in to store a durable token.
+struct SetupView: View {
+    @Environment(AppState.self) private var appState
+
+    @State private var manualAddress = ""
+    @State private var username = ""
+    @State private var password = ""
+
+    var body: some View {
+        HStack(spacing: 0) {
+            branding
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+                if appState.pendingServer == nil {
+                    serverPicker
+                } else {
+                    loginForm
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .onAppear { appState.discovery.start() }
+        .onDisappear { appState.discovery.stop() }
+    }
+
+    private var branding: some View {
+        VStack(spacing: 26) {
+            Image(systemName: "hifispeaker.2.fill")
+                .font(.system(size: 110, weight: .light))
+                .foregroundStyle(.white.opacity(0.5))
+            Text("Music Assistant")
+                .font(.largeTitle.bold())
+                .foregroundStyle(.white.opacity(0.9))
+            Text("Connect to your Music Assistant server\nto use this Apple TV as a dashboard")
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.45))
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var serverPicker: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            Text("Choose a server")
+                .font(.title2.bold())
+                .foregroundStyle(.white.opacity(0.85))
+
+            if appState.discovery.servers.isEmpty {
+                HStack(spacing: 14) {
+                    ProgressView()
+                    Text("Searching on your network…")
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+            }
+
+            ForEach(appState.discovery.servers) { server in
+                Button {
+                    guard let url = server.url else { return }
+                    Task { await appState.selectServer(origin: url) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(server.name)
+                        if let url = server.url {
+                            Text(url.absoluteString)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(server.url == nil || appState.setupBusy)
+            }
+
+            Text("Or enter an address")
+                .font(.headline)
+                .foregroundStyle(.white.opacity(0.6))
+            TextField("host or host:port", text: $manualAddress)
+                .textContentType(.URL)
+                .autocorrectionDisabled()
+            Button("Connect") {
+                guard let url = DiscoveryParsing.normalizeManualEntry(manualAddress) else {
+                    appState.setupError = "Enter a valid address such as 192.168.1.10:8095"
+                    return
+                }
+                Task { await appState.selectServer(origin: url) }
+            }
+            .disabled(manualAddress.isEmpty || appState.setupBusy)
+
+            if appState.setupBusy {
+                ProgressView()
+            }
+            if let error = appState.setupError {
+                Text(error)
+                    .foregroundStyle(.orange)
+                    .font(.callout)
+            }
+        }
+        .padding(60)
+    }
+
+    private var loginForm: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            Text("Sign in to \(appState.pendingServer?.name ?? "Music Assistant")")
+                .font(.title2.bold())
+                .foregroundStyle(.white.opacity(0.85))
+
+            TextField("Username", text: $username)
+                .textContentType(.username)
+                .autocorrectionDisabled()
+            SecureField("Password", text: $password)
+                .textContentType(.password)
+
+            HStack(spacing: 30) {
+                Button("Sign In") {
+                    Task { await appState.login(username: username, password: password) }
+                }
+                .disabled(username.isEmpty || appState.setupBusy)
+                Button("Back") {
+                    appState.cancelServerSelection()
+                }
+            }
+
+            if appState.setupBusy {
+                ProgressView()
+            }
+            if let error = appState.setupError {
+                Text(error)
+                    .foregroundStyle(.orange)
+                    .font(.callout)
+            }
+        }
+        .padding(60)
+    }
+}

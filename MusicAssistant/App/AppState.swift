@@ -1,0 +1,400 @@
+import Foundation
+import SwiftUI
+import UIKit
+
+/// Top-level presentation state of the app.
+public enum AppPhase: Equatable {
+    case setup
+    case idle
+    case connecting
+    case showingDashboard(DashboardType)
+    case reconnecting
+    case error(message: String)
+    case unsupported(reason: String)
+}
+
+/// Persisted (non-secret) configuration of the selected server.
+public struct ConfiguredServer: Equatable, Sendable {
+    public let serverId: String
+    public let origin: URL
+    public let name: String
+}
+
+/// Central state machine: routes launch intents, owns the dashboard session
+/// (connection, auth, snapshot, events) and drives which screen is visible.
+@MainActor
+@Observable
+public final class AppState: DashboardRouterDelegate {
+    public private(set) var phase: AppPhase = .setup
+
+    // Setup flow state (SetupView bindings)
+    public var setupBusy = false
+    public var setupError: String?
+    public private(set) var pendingServer: ServerInfo?
+    public private(set) var pendingOrigin: URL?
+
+    let router = DashboardRouter()
+    let discovery = ServerDiscovery()
+    let artworkLoader = ArtworkLoader()
+    public private(set) var nowPlaying: NowPlayingModel?
+    private(set) var activeServerOrigin: URL?
+
+    private let tokenStore: any TokenStore
+    private let defaults: UserDefaults
+    private let identityProbe: ServerIdentityProbe
+    private var session: MASession?
+    private var sessionTasks: [Task<Void, Never>] = []
+    private var lastIntent: LaunchIntent?
+
+    public init(
+        tokenStore: any TokenStore = KeychainTokenStore(),
+        defaults: UserDefaults = .standard,
+        identityProbe: ServerIdentityProbe = ServerIdentityProbe()
+    ) {
+        self.tokenStore = tokenStore
+        self.defaults = defaults
+        self.identityProbe = identityProbe
+        self.router.delegate = self
+        if ProcessInfo.processInfo.arguments.contains("--uitest-reset") {
+            clearConfiguredServer()
+        }
+        phase = configuredServer == nil ? .setup : .idle
+    }
+
+    // MARK: - Launch URI handling (cold + warm)
+
+    public func handleOpenURL(_ url: URL) {
+        let result = LaunchIntentParser.parse(url)
+        if case .show(let intent) = result {
+            lastIntent = intent
+        }
+        router.handleParseResult(result)
+    }
+
+    // MARK: - DashboardRouterDelegate
+
+    public func routerShowDashboard(_ intent: LaunchIntent, generation: UUID) {
+        teardownSession()
+        guard intent.type == .nowPlaying else {
+            setPhase(
+                .unsupported(
+                    reason: "The \(intent.type.rawValue) dashboard is not available yet"
+                )
+            )
+            return
+        }
+        setPhase(.connecting)
+        startDashboardSession(intent: intent, generation: generation)
+    }
+
+    public func routerAdoptSession(type: DashboardType, playerId: String?, generation: UUID) {
+        guard type == .nowPlaying, let playerId else {
+            teardownSession()
+            setPhase(
+                .unsupported(reason: "The \(type.rawValue) dashboard is not available yet")
+            )
+            return
+        }
+        guard let session else { return }
+        let model = NowPlayingModel(playerId: playerId)
+        nowPlaying = model
+        setPhase(.showingDashboard(type))
+        Task { [weak self] in
+            await self?.fetchNowPlayingSnapshot(connection: session, model: model)
+        }
+    }
+
+    public func routerHideDashboard() {
+        teardownSession()
+        setPhase(configuredServer == nil ? .setup : .idle)
+    }
+
+    public func routerEnterUnsupported(reason: String) {
+        teardownSession()
+        router.reset()
+        setPhase(.unsupported(reason: reason))
+    }
+
+    // MARK: - Error/unsupported recovery
+
+    public func retry() {
+        if let lastIntent {
+            router.reset()
+            router.handleParseResult(.show(lastIntent))
+        } else {
+            dismissToIdle()
+        }
+    }
+
+    public func dismissToIdle() {
+        teardownSession()
+        router.reset()
+        setPhase(configuredServer == nil ? .setup : .idle)
+    }
+
+    // MARK: - Dashboard session
+
+    private func startDashboardSession(intent: LaunchIntent, generation: UUID) {
+        let origin = intent.serverOrigin
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let info: ServerInfo
+            do {
+                info = try await self.identityProbe.probe(origin: origin)
+            } catch {
+                guard self.router.generation == generation else { return }
+                self.setPhase(
+                    .error(message: "Could not reach the Music Assistant server")
+                )
+                return
+            }
+            guard self.router.generation == generation else { return }
+            switch ServerCompatibility.check(info) {
+            case .serverTooOld:
+                self.routerEnterUnsupported(
+                    reason: "The Music Assistant server is too old for this app; please update it"
+                )
+                return
+            case .appTooOld:
+                self.routerEnterUnsupported(
+                    reason: "This app is too old for the Music Assistant server; please update it"
+                )
+                return
+            case .compatible:
+                break
+            }
+            self.launchSession(intent: intent, origin: origin)
+        }
+        sessionTasks.append(task)
+    }
+
+    private func launchSession(intent: LaunchIntent, origin: URL) {
+        activeServerOrigin = origin
+        let model = NowPlayingModel(playerId: intent.playerId ?? "")
+        nowPlaying = model
+        let authenticator = DashboardAuthenticator(
+            tokenStore: tokenStore, viewerCode: intent.viewerCode
+        )
+        let session = MASession(
+            origin: origin,
+            authenticator: authenticator,
+            snapshotHook: { [weak self] connection, _ in
+                await self?.runSnapshot(connection: connection)
+            }
+        )
+        self.session = session
+
+        let statusTask = Task { [weak self] in
+            for await status in await session.statuses() {
+                self?.handleSessionStatus(status)
+            }
+        }
+        let eventTask = Task { [weak self] in
+            for await event in await session.events() {
+                self?.handleSessionEvent(event)
+            }
+        }
+        sessionTasks.append(contentsOf: [statusTask, eventTask])
+        Task { await session.start() }
+    }
+
+    /// Runs after every (re)connect+auth, before events are delivered.
+    private func runSnapshot(connection: any MACommandSending) async {
+        await fetchDashboardSessions(connection: connection)
+        if let model = nowPlaying {
+            await fetchNowPlayingSnapshot(connection: connection, model: model)
+        }
+    }
+
+    private func fetchNowPlayingSnapshot(
+        connection: any MACommandSending, model: NowPlayingModel
+    ) async {
+        do {
+            let players = try await connection.request("players/all", as: [Player].self)
+            let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
+            guard nowPlaying === model else { return }
+            model.applySnapshot(players: players, queues: queues, now: Date())
+        } catch {
+            Log.dashboard.warning("Snapshot fetch failed: \(error)")
+        }
+    }
+
+    private func fetchDashboardSessions(connection: any MACommandSending) async {
+        guard let generation = router.generation else { return }
+        do {
+            let sessions = try await connection.request(
+                "dashboard/sessions", as: [DashboardSession].self
+            )
+            router.handleSessions(sessions, generation: generation)
+        } catch let error as MAApiError where error.errorCode == MAApiError.Code.invalidCommand {
+            // Older server without the dashboard controller: URI-only lifecycle.
+            router.handleSessionTrackingUnavailable()
+        } catch {
+            Log.dashboard.debug("dashboard/sessions unavailable: \(error)")
+        }
+    }
+
+    private func handleSessionStatus(_ status: MASessionStatus) {
+        switch status {
+        case .connecting:
+            if case .showingDashboard = phase { return }
+            if phase != .reconnecting { setPhase(.connecting) }
+        case .connected(_, let auth):
+            let origin = activeServerOrigin
+            let token = auth.token
+            Task { [artworkLoader] in
+                await artworkLoader.configure(origin: origin, bearerToken: token)
+            }
+            if let type = router.activeType {
+                setPhase(.showingDashboard(type))
+            }
+        case .reconnecting:
+            setPhase(.reconnecting)
+        case .stopped(let reason):
+            switch reason {
+            case .requested:
+                break
+            case .authFailed(let message):
+                teardownSession()
+                setPhase(.error(message: message))
+            }
+        }
+    }
+
+    private func handleSessionEvent(_ event: EventMessage) {
+        switch event.event {
+        case .dashboardSessionsUpdated:
+            guard let generation = router.generation else { return }
+            guard let sessions: [DashboardSession] = event.decodeData() else { return }
+            router.handleSessions(sessions, generation: generation)
+        default:
+            guard let model = nowPlaying else { return }
+            model.apply(event: event, now: Date())
+            if model.needsResync {
+                model.clearResyncFlag()
+                guard let session else { return }
+                Task { [weak self] in
+                    await self?.fetchNowPlayingSnapshot(connection: session, model: model)
+                }
+            }
+        }
+    }
+
+    private func teardownSession() {
+        for task in sessionTasks {
+            task.cancel()
+        }
+        sessionTasks.removeAll()
+        if let session {
+            let sessionToClose = session
+            Task { await sessionToClose.stop() }
+        }
+        session = nil
+        nowPlaying = nil
+        activeServerOrigin = nil
+        Task { await artworkLoader.configure(origin: nil, bearerToken: nil) }
+    }
+
+    // MARK: - Setup flow
+
+    public var configuredServer: ConfiguredServer? {
+        guard let serverId = defaults.string(forKey: "server.id"),
+            let originString = defaults.string(forKey: "server.origin"),
+            let origin = URL(string: originString)
+        else { return nil }
+        let name = defaults.string(forKey: "server.name") ?? "Music Assistant"
+        return ConfiguredServer(serverId: serverId, origin: origin, name: name)
+    }
+
+    /// Probe a candidate server (from discovery or manual entry) for the login step.
+    public func selectServer(origin: URL) async {
+        setupBusy = true
+        setupError = nil
+        defer { setupBusy = false }
+        do {
+            let info = try await identityProbe.probe(origin: origin)
+            switch ServerCompatibility.check(info) {
+            case .compatible:
+                pendingServer = info
+                pendingOrigin = origin
+            case .serverTooOld:
+                setupError = "This Music Assistant server is too old for this app"
+            case .appTooOld:
+                setupError = "This app is too old for this Music Assistant server"
+            }
+        } catch {
+            setupError = "Could not reach a Music Assistant server at this address"
+        }
+    }
+
+    public func cancelServerSelection() {
+        pendingServer = nil
+        pendingOrigin = nil
+        setupError = nil
+    }
+
+    /// Log in with credentials against the pending server and store a durable token.
+    public func login(username: String, password: String) async {
+        guard let origin = pendingOrigin, let info = pendingServer else { return }
+        setupBusy = true
+        setupError = nil
+        defer { setupBusy = false }
+        let client = MAWebSocketClient()
+        do {
+            _ = try await client.connect(origin: origin)
+            let deviceName = "Apple TV (\(UIDevice.current.name))"
+            let result = try await LoginService.login(
+                connection: client,
+                username: username,
+                password: password,
+                deviceName: deviceName
+            )
+            await client.close()
+            tokenStore.setToken(result.token, forServer: info.serverId)
+            defaults.set(info.serverId, forKey: "server.id")
+            defaults.set(origin.absoluteString, forKey: "server.origin")
+            defaults.set(info.name ?? "Music Assistant", forKey: "server.name")
+            pendingServer = nil
+            pendingOrigin = nil
+            setPhase(.idle)
+        } catch let error as LoginError {
+            await client.close()
+            if case .failed(let message) = error {
+                setupError = message
+            }
+        } catch {
+            await client.close()
+            setupError = "Could not connect to the server"
+        }
+    }
+
+    public func forgetServer() {
+        if let configured = configuredServer {
+            tokenStore.removeToken(forServer: configured.serverId)
+        }
+        clearConfiguredServer()
+        dismissToIdle()
+        setPhase(.setup)
+    }
+
+    // MARK: - Private helpers
+
+    private func clearConfiguredServer() {
+        defaults.removeObject(forKey: "server.id")
+        defaults.removeObject(forKey: "server.origin")
+        defaults.removeObject(forKey: "server.name")
+    }
+
+    private func setPhase(_ newPhase: AppPhase) {
+        phase = newPhase
+        // Keep the screen awake only while a dashboard is actively displayed.
+        let dashboardVisible: Bool
+        switch newPhase {
+        case .showingDashboard, .reconnecting:
+            dashboardVisible = nowPlaying != nil
+        default:
+            dashboardVisible = false
+        }
+        UIApplication.shared.isIdleTimerDisabled = dashboardVisible
+    }
+}
