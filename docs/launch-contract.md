@@ -40,15 +40,21 @@ Rules:
 
 - Unknown extra query parameters MUST be ignored (forward compatibility).
 - The app MUST validate: scheme `musicassistant`, host `dashboard`, path `/show`, `v` == `1`,
-  `type` is a known value, `target` decodes to a syntactically valid `http`/`https` URL.
-  Invalid URIs are rejected without state changes and logged **with sensitive values redacted**.
-- A `type` the app knows but cannot render yet → the *unsupported dashboard* state (not an
-  error crash, not idle).
-- Repeated delivery of an identical intent (same server, `type`, player, `dashboard_id`) is
-  **idempotent**: the active session is kept, the new `target`'s guest code is ignored.
+  `target` decodes to a syntactically valid `http`/`https` URL. Structural violations are
+  rejected without state changes and logged **with sensitive values redacted**.
+- A structurally valid URI whose `type` value is unrecognized, or a `type` the app knows but
+  cannot render yet → the *unsupported dashboard* state (not an error crash, not idle).
+- Repeated delivery of an equivalent intent is **idempotent**. The idempotency key is
+  **(server origin, `type`, player)** — the active session is kept and the new `target`'s
+  guest code is ignored. A different `dashboard_id` on an otherwise-equivalent intent is
+  **adopted** for session tracking without restarting the dashboard.
 - A show intent with a different `type`/player/server **replaces** the current dashboard: the
   app cancels subscriptions and transient work, tears down a guest-only session, and starts the
   new dashboard. Stale events from the replaced session MUST be discarded.
+- A replacement may also be observed through the session list first (the app's `dashboard_id`
+  reappearing with a different `type`/player). The app then **adopts the new `type`/player in
+  place** on its existing authenticated connection; the racing launch URI (whichever order it
+  arrives in) must land idempotently with the same outcome.
 
 Example:
 
