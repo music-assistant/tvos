@@ -59,7 +59,7 @@ Rules:
 Example:
 
 ```text
-musicassistant://dashboard/show?v=1&type=now_playing&dashboard_id=airplay_ap1234567890ab&target=http%3A%2F%2F192.168.1.10%3A8095%2F%3Fdashboard%3DABC123%26path%3D%252Fnow-playing%253Fplayer%253Dap1234567890ab
+musicassistant://dashboard/show?v=1&type=now_playing&target=http%3A%2F%2F192.168.1.10%3A8095%2F%3Fdashboard%3DABC123%26path%3D%252Fnow-playing%253Fplayer%253Dap1234567890ab&dashboard_id=airplay_ap1234567890ab
 ```
 
 ## Target URL
