@@ -38,6 +38,7 @@ final class AppState: DashboardRouterDelegate {
     let discovery = ServerDiscovery()
     let artworkLoader = ArtworkLoader()
     public private(set) var nowPlaying: NowPlayingModel?
+    public private(set) var playerPicker: PlayerPickerModel?
     private(set) var activeServerOrigin: URL?
 
     private let tokenStore: any TokenStore
@@ -184,6 +185,7 @@ final class AppState: DashboardRouterDelegate {
         activeServerOrigin = origin
         let model = NowPlayingModel(playerId: intent.playerId ?? "")
         nowPlaying = model
+        playerPicker = PlayerPickerModel()
         let authenticator = DashboardAuthenticator(
             tokenStore: tokenStore, viewerCode: intent.viewerCode
         )
@@ -224,6 +226,9 @@ final class AppState: DashboardRouterDelegate {
         do {
             let players = try await connection.request("players/all", as: [Player].self)
             let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
+            // The picker takes any fresh snapshot; the Now Playing model only
+            // its own (a switch away while fetching makes this one stale).
+            playerPicker?.applySnapshot(players: players, queues: queues)
             guard nowPlaying === model else { return }
             model.applySnapshot(players: players, queues: queues, now: Date())
         } catch {
@@ -280,14 +285,20 @@ final class AppState: DashboardRouterDelegate {
             guard let sessions: [DashboardSession] = event.decodeData() else { return }
             router.handleSessions(sessions, generation: generation)
         default:
-            guard let model = nowPlaying else { return }
-            model.apply(event: event, now: Date())
-            if model.needsResync {
-                model.clearResyncFlag()
-                guard let session else { return }
-                Task { [weak self] in
-                    await self?.fetchNowPlayingSnapshot(connection: session, model: model)
-                }
+            applyServerEvent(event)
+        }
+    }
+
+    /// Route a player/queue event into the live picker and Now Playing models.
+    func applyServerEvent(_ event: EventMessage, now: Date = Date()) {
+        playerPicker?.apply(event: event)
+        guard let model = nowPlaying else { return }
+        model.apply(event: event, now: now)
+        if model.needsResync {
+            model.clearResyncFlag()
+            guard let session else { return }
+            Task { [weak self] in
+                await self?.fetchNowPlayingSnapshot(connection: session, model: model)
             }
         }
     }
@@ -303,8 +314,51 @@ final class AppState: DashboardRouterDelegate {
         }
         session = nil
         nowPlaying = nil
+        playerPicker = nil
         activeServerOrigin = nil
         Task { await artworkLoader.configure(origin: nil, bearerToken: nil) }
+    }
+
+    // MARK: - Player selection and transport
+
+    /// Switch the Now Playing dashboard to another player. The previous model
+    /// is detached — its identity acts as the staleness token, so snapshots and
+    /// events still in flight for it are rejected — and the new player gets a
+    /// fresh snapshot before its events apply.
+    public func selectPlayer(_ playerId: String) {
+        guard playerId != nowPlaying?.playerId else { return }
+        let model = NowPlayingModel(playerId: playerId)
+        nowPlaying = model
+        guard let session else { return }
+        Task { [weak self] in
+            await self?.fetchNowPlayingSnapshot(connection: session, model: model)
+        }
+    }
+
+    /// Send a transport action for the displayed player: local state updates
+    /// optimistically, the command goes out in the background and the server's
+    /// events reconcile the outcome. Never blocks the UI on the round-trip.
+    public func sendTransport(_ action: TransportAction) {
+        guard let model = nowPlaying, let session else { return }
+        model.applyOptimistic(action, now: Date())
+        let targetId = model.targetQueueId
+        let controls = PlayerControls(connection: session)
+        Task {
+            do {
+                switch action {
+                case .playPause:
+                    try await controls.playPause(playerId: targetId)
+                case .next:
+                    try await controls.next(playerId: targetId)
+                case .previous:
+                    try await controls.previous(playerId: targetId)
+                case .seek(let position):
+                    try await controls.seek(playerId: targetId, position: position)
+                }
+            } catch {
+                Log.dashboard.warning("Transport command failed: \(error)")
+            }
+        }
     }
 
     // MARK: - Setup flow

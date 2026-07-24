@@ -140,8 +140,8 @@ struct NowPlayingView: View {
                 Image(systemName: stateGlyph(presentation.playbackState))
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.65))
-                if let next = presentation.nextTitle, presentation.playbackState != .idle {
-                    Text("Up next: \(next)")
+                if let next = presentation.upNext, presentation.playbackState != .idle {
+                    Text("Up next: \(next.artistLine.map { "\($0) — \(next.title)" } ?? next.title)")
                         .font(.system(size: 26))
                         .foregroundStyle(.white.opacity(0.45))
                         .lineLimit(1)

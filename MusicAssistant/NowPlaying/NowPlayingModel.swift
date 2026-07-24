@@ -16,8 +16,37 @@ public struct NowPlayingPresentation: Sendable, Equatable {
     public var albumLine: String?
     public var playbackState: PlaybackState
     public var duration: Double?
-    public var nextTitle: String?
+    public var upNext: UpNextInfo?
     public var playerName: String?
+}
+
+/// The queued next track shown as the unobtrusive "Up Next" element.
+public struct UpNextInfo: Sendable, Equatable {
+    public var title: String
+    public var artistLine: String?
+}
+
+/// A user-initiated transport action: applied to local state optimistically,
+/// then sent to the server, which reconciles through its regular events.
+public enum TransportAction: Sendable, Equatable {
+    case playPause
+    case next
+    case previous
+    case seek(position: Double)
+}
+
+/// Which transport controls are meaningful for the displayed player and queue.
+public struct TransportCapabilities: Sendable, Equatable {
+    public var canPlayPause: Bool
+    public var canPrevious: Bool
+    public var canNext: Bool
+    public var canSeek: Bool
+
+    public var any: Bool { canPlayPause || canPrevious || canNext || canSeek }
+
+    public static let none = TransportCapabilities(
+        canPlayPause: false, canPrevious: false, canNext: false, canSeek: false
+    )
 }
 
 /// State source for the Now Playing dashboard: applies an authoritative
@@ -40,6 +69,14 @@ public final class NowPlayingModel {
     /// MA; when the player reports a different active MA queue, that queue id
     /// is used instead (chosen at snapshot time).
     public private(set) var targetQueueId: String
+
+    /// Local playback-state override from a transport action still in flight.
+    /// Reconciled by the next authoritative queue event or snapshot; expires
+    /// on its own when the command silently failed.
+    public private(set) var optimisticState: PlaybackState?
+    private var optimisticExpiresAt: Date?
+    /// How long an optimistic override may bridge the command round-trip.
+    static let optimisticLifetime: TimeInterval = 4
 
     public init(playerId: String) {
         self.playerId = playerId
@@ -64,6 +101,7 @@ public final class NowPlayingModel {
         self.anchor = chosenQueue.map { Self.anchor(fromQueue: $0, now: now) }
         self.hasSnapshot = true
         self.needsResync = false
+        clearOptimisticState()
     }
 
     /// Reduce a server event into local state. Events arriving before the
@@ -91,10 +129,11 @@ public final class NowPlayingModel {
             guard let updated: PlayerQueue = event.decodeData() else { return }
             queue = updated
             anchor = Self.anchor(fromQueue: updated, now: now)
+            clearOptimisticState()
         case .queueTimeUpdated:
             guard event.objectId == targetQueueId else { return }
             guard let elapsed = event.data?.numberValue else { return }
-            let playing = queue?.state == .playing
+            let playing = effectivePlaybackState(now: now) == .playing
             anchor = ProgressAnchor(
                 elapsed: elapsed,
                 capturedAt: now,
@@ -114,10 +153,91 @@ public final class NowPlayingModel {
         hasSnapshot = false
         needsResync = false
         targetQueueId = playerId
+        clearOptimisticState()
     }
 
     public func clearResyncFlag() {
         needsResync = false
+    }
+
+    // MARK: - Transport
+
+    /// Which transport controls the displayed player/queue supports:
+    /// play/pause needs the player's `pause` feature; next/previous work
+    /// through the active MA queue regardless of native player support (and
+    /// need the `next_previous` feature otherwise); seeking needs a known item
+    /// duration on an active queue (live radio has none), or the native `seek`
+    /// feature when another source is active.
+    public var controls: TransportCapabilities {
+        guard let player, player.available else { return .none }
+        let queueActive = queue?.active == true
+        let canPlayPause = player.supports(.pause)
+        let canPrevious: Bool
+        let canNext: Bool
+        let canSeek: Bool
+        if queueActive {
+            canPrevious = queue?.currentItem != nil
+            canNext = queue?.nextItem != nil || queue?.repeatMode == .all
+            canSeek = (currentItemDuration ?? 0) > 0
+        } else {
+            canPrevious = player.supports(.nextPrevious)
+            canNext = player.supports(.nextPrevious)
+            canSeek = player.supports(.seek)
+        }
+        return TransportCapabilities(
+            canPlayPause: canPlayPause,
+            canPrevious: canPrevious,
+            canNext: canNext,
+            canSeek: canSeek
+        )
+    }
+
+    /// Apply a transport action to local state ahead of the server round-trip,
+    /// so the UI reacts instantly. Authoritative queue events and snapshots
+    /// reconcile the result; a stale override expires on its own.
+    public func applyOptimistic(_ action: TransportAction, now: Date) {
+        let speed = queue?.playbackSpeed ?? 1.0
+        switch action {
+        case .playPause:
+            let target: PlaybackState =
+                effectivePlaybackState(now: now) == .playing ? .paused : .playing
+            optimisticState = target
+            optimisticExpiresAt = now.addingTimeInterval(Self.optimisticLifetime)
+            if let anchor {
+                self.anchor = ProgressAnchor(
+                    elapsed: anchor.elapsed(at: now),
+                    capturedAt: now,
+                    speed: anchor.speed,
+                    isPlaying: target == .playing
+                )
+            }
+        case .next, .previous:
+            anchor = ProgressAnchor(
+                elapsed: 0, capturedAt: now, speed: speed,
+                isPlaying: anchor?.isPlaying ?? false
+            )
+        case .seek(let position):
+            anchor = ProgressAnchor(
+                elapsed: position, capturedAt: now, speed: speed,
+                isPlaying: anchor?.isPlaying ?? false
+            )
+        }
+    }
+
+    /// Playback state with a non-expired optimistic override applied.
+    public func effectivePlaybackState(now: Date) -> PlaybackState {
+        if let optimisticState, let optimisticExpiresAt, now < optimisticExpiresAt {
+            return optimisticState
+        }
+        return queue?.state ?? player?.playbackState ?? .idle
+    }
+
+    /// Absolute seek position for a relative jump, clamped into the current
+    /// item; nil when the current item has no usable duration.
+    public func seekTarget(delta: Double, now: Date) -> Double? {
+        guard let duration = currentItemDuration, duration > 0, let anchor else { return nil }
+        let current = anchor.displayElapsed(at: now, duration: duration)
+        return min(max(0, current + delta), duration)
     }
 
     // MARK: - Derived state
@@ -126,7 +246,7 @@ public final class NowPlayingModel {
     public var nextItem: QueueItem? { queue?.nextItem }
 
     public var presentation: NowPlayingPresentation {
-        let state = queue?.state ?? player?.playbackState ?? .idle
+        let state = effectivePlaybackState(now: Date())
         let item = currentItem
         let media = player?.currentMedia
 
@@ -148,18 +268,14 @@ public final class NowPlayingModel {
                 albumLine: nil,
                 playbackState: .idle,
                 duration: nil,
-                nextTitle: nil,
+                upNext: nil,
                 playerName: player?.name
             )
         }
-        let duration = item?.duration ?? item?.mediaItem?.duration ?? media?.duration
-        let nextTitle = nextItem.flatMap { next -> String? in
+        let upNext = nextItem.flatMap { next -> UpNextInfo? in
             let name = next.mediaItem?.name ?? next.name
             guard let name, !name.isEmpty else { return nil }
-            if let artists = next.mediaItem?.artistNames {
-                return "\(artists) — \(name)"
-            }
-            return name
+            return UpNextInfo(title: name, artistLine: next.mediaItem?.artistNames)
         }
         return NowPlayingPresentation(
             kind: .playing,
@@ -167,8 +283,8 @@ public final class NowPlayingModel {
             artistLine: artist,
             albumLine: album,
             playbackState: state,
-            duration: duration,
-            nextTitle: nextTitle,
+            duration: currentItemDuration ?? media?.duration,
+            upNext: upNext,
             playerName: player?.name
         )
     }
@@ -180,7 +296,22 @@ public final class NowPlayingModel {
         )
     }
 
+    /// Artwork URL for the Up Next thumbnail, resolved against the server origin.
+    public func upNextArtworkURL(origin: URL, size: Int = 160) -> URL? {
+        ImageURLBuilder.artworkURL(item: nextItem, playerMedia: nil, origin: origin, size: size)
+    }
+
     // MARK: - Private
+
+    /// Duration of the current queue item, if known.
+    private var currentItemDuration: Double? {
+        currentItem?.duration ?? currentItem?.mediaItem?.duration
+    }
+
+    private func clearOptimisticState() {
+        optimisticState = nil
+        optimisticExpiresAt = nil
+    }
 
     private static func anchor(fromQueue queue: PlayerQueue, now: Date) -> ProgressAnchor {
         // Anchored at local receipt time: the server's elapsed_time is current

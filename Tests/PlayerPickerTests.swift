@@ -1,0 +1,194 @@
+import Foundation
+import Testing
+
+import MusicAssistantKit
+
+@testable import MusicAssistant
+
+@MainActor
+@Suite("Player picker model")
+struct PlayerPickerModelTests {
+    private func decodePlayer(_ json: String) -> Player {
+        try! JSONDecoder().decode(Player.self, from: Data(json.utf8))
+    }
+
+    private func decodeQueue(_ json: String) -> PlayerQueue {
+        try! JSONDecoder().decode(PlayerQueue.self, from: Data(json.utf8))
+    }
+
+    private func jsonValue(_ json: String) -> JSONValue {
+        try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+    }
+
+    private func makePopulatedModel() -> PlayerPickerModel {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen")),
+                decodePlayer(WireFixtures.playerJSON(playerId: "bedroom", name: "Bedroom")),
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "hidden", name: "Hidden", hideInUI: true)
+                ),
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "raop", name: "Wrapped", type: "protocol")
+                ),
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "matrix", name: "Matrix", type: "visualizer")
+                ),
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "offline", name: "Offline", available: false)
+                ),
+            ],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON(queueId: "kitchen"))]
+        )
+        return model
+    }
+
+    @Test("the list filters to available, visible, audio-playing players, sorted by name")
+    func filteringAndSorting() {
+        let model = makePopulatedModel()
+        let entries = model.entries(selectedPlayerId: nil)
+        #expect(entries.map(\.playerId) == ["bedroom", "kitchen"])
+        #expect(model.hasSnapshot)
+    }
+
+    @Test("entries carry the queue's playing state and now-playing line")
+    func entryDetails() {
+        let model = makePopulatedModel()
+        let kitchen = model.entries(selectedPlayerId: nil).first { $0.playerId == "kitchen" }
+        #expect(kitchen?.playbackState == .playing)
+        // Live stream metadata has priority, matching the Now Playing screen.
+        #expect(kitchen?.nowPlayingLine == "Live Artist — Live Title")
+        let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
+        #expect(bedroom?.nowPlayingLine == nil)
+    }
+
+    @Test("the displayed player stays listed even when it stops passing the filter")
+    func selectedPlayerAlwaysListed() {
+        let model = makePopulatedModel()
+        let entries = model.entries(selectedPlayerId: "offline")
+        #expect(entries.map(\.playerId) == ["bedroom", "kitchen", "offline"])
+    }
+
+    @Test("player_added and player_removed keep the list live")
+    func playerAddedRemoved() {
+        let model = makePopulatedModel()
+        model.apply(
+            event: EventMessage(
+                event: .playerAdded, objectId: "attic",
+                data: jsonValue(WireFixtures.playerJSON(playerId: "attic", name: "Attic"))
+            )
+        )
+        #expect(model.entries(selectedPlayerId: nil).map(\.playerId).contains("attic"))
+        model.apply(event: EventMessage(event: .playerRemoved, objectId: "kitchen"))
+        let entries = model.entries(selectedPlayerId: nil)
+        #expect(!entries.map(\.playerId).contains("kitchen"))
+        #expect(model.queues["kitchen"] == nil)
+    }
+
+    @Test("player_updated availability changes move players in and out of the list")
+    func playerUpdatedAvailability() {
+        let model = makePopulatedModel()
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "offline",
+                data: jsonValue(WireFixtures.playerJSON(playerId: "offline", name: "Offline"))
+            )
+        )
+        #expect(model.entries(selectedPlayerId: nil).map(\.playerId).contains("offline"))
+    }
+
+    @Test("queue_updated refreshes an entry's now-playing line")
+    func queueUpdatedRefreshesLine() {
+        let model = makePopulatedModel()
+        model.apply(
+            event: EventMessage(
+                event: .queueUpdated, objectId: "bedroom",
+                data: jsonValue(WireFixtures.playerQueueJSON(queueId: "bedroom"))
+            )
+        )
+        let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
+        #expect(bedroom?.nowPlayingLine == "Live Artist — Live Title")
+    }
+
+    @Test("a player-filtered (guest) session yields just the permitted player")
+    func guestFilteredList() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON(playerId: "only", name: "Only"))],
+            queues: []
+        )
+        #expect(model.entries(selectedPlayerId: "only").map(\.playerId) == ["only"])
+    }
+}
+
+@MainActor
+@Suite("Player switching")
+struct PlayerSwitchingTests {
+    let now = Date(timeIntervalSince1970: 1_753_221_000)
+
+    private func makeAppState() -> AppState {
+        AppState(
+            tokenStore: InMemoryTokenStore(),
+            defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        )
+    }
+
+    private func jsonValue(_ json: String) -> JSONValue {
+        try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+    }
+
+    @Test("selecting another player swaps in a fresh model")
+    func selectSwapsModel() {
+        let appState = makeAppState()
+        appState.selectPlayer("player-a")
+        let first = appState.nowPlaying
+        #expect(first?.playerId == "player-a")
+        appState.selectPlayer("player-b")
+        #expect(appState.nowPlaying !== first)
+        #expect(appState.nowPlaying?.playerId == "player-b")
+    }
+
+    @Test("re-selecting the displayed player keeps the model")
+    func sameSelectionKeepsModel() {
+        let appState = makeAppState()
+        appState.selectPlayer("player-a")
+        let model = appState.nowPlaying
+        appState.selectPlayer("player-a")
+        #expect(appState.nowPlaying === model)
+    }
+
+    @Test("events after a switch no longer reach the detached model")
+    func staleEventsRejected() {
+        let appState = makeAppState()
+        appState.selectPlayer("player-a")
+        guard let first = appState.nowPlaying else {
+            Issue.record("expected a model")
+            return
+        }
+        first.applySnapshot(
+            players: [
+                try! JSONDecoder().decode(
+                    Player.self, from: Data(WireFixtures.playerJSON(playerId: "player-a").utf8)
+                )
+            ],
+            queues: [
+                try! JSONDecoder().decode(
+                    PlayerQueue.self,
+                    from: Data(WireFixtures.playerQueueJSON(queueId: "player-a").utf8)
+                )
+            ],
+            now: now
+        )
+        appState.selectPlayer("player-b")
+        // An event for the old player is routed to the new model only, which
+        // ignores it (different player, no snapshot); the old one stays frozen.
+        appState.applyServerEvent(
+            EventMessage(event: .queueTimeUpdated, objectId: "player-a", data: .double(200)),
+            now: now.addingTimeInterval(1)
+        )
+        #expect(first.anchor?.elapsed == 42.5)
+        #expect(appState.nowPlaying?.hasSnapshot == false)
+        #expect(appState.nowPlaying?.anchor == nil)
+    }
+}

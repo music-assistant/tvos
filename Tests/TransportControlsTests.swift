@@ -1,0 +1,266 @@
+import Foundation
+import Testing
+
+import MusicAssistantKit
+
+@testable import MusicAssistant
+
+@MainActor
+@Suite("Transport capability gating")
+struct TransportCapabilityTests {
+    let now = Date(timeIntervalSince1970: 1_753_221_000)
+
+    /// A live-radio queue item: no duration, so seeking is impossible.
+    static let radioItemJSON = """
+        {"queue_id":"ap1234567890ab","queue_item_id":"qr1","name":"FM Radio",\
+        "duration":null,"media_item":{"item_id":"r1","provider":"library",\
+        "name":"FM Radio","uri":"library://radio/1","media_type":"radio"},\
+        "available":true}
+        """
+
+    private func decodePlayer(_ json: String) -> Player {
+        try! JSONDecoder().decode(Player.self, from: Data(json.utf8))
+    }
+
+    private func decodeQueue(_ json: String) -> PlayerQueue {
+        try! JSONDecoder().decode(PlayerQueue.self, from: Data(json.utf8))
+    }
+
+    private func makeModel(
+        playerJSON: String = WireFixtures.playerJSON(),
+        queueJSON: String = WireFixtures.playerQueueJSON()
+    ) -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(playerJSON)],
+            queues: [decodeQueue(queueJSON)],
+            now: now
+        )
+        return model
+    }
+
+    @Test("an active queue enables previous and seek; next needs a next item")
+    func activeQueueBaseline() {
+        let model = makeModel()
+        let controls = model.controls
+        #expect(controls.canPlayPause)
+        #expect(controls.canPrevious)
+        #expect(!controls.canNext)
+        #expect(controls.canSeek)
+    }
+
+    @Test("a queued next item enables the next control")
+    func nextItemEnablesNext() {
+        let model = makeModel(
+            queueJSON: WireFixtures.playerQueueJSON(nextItem: WireFixtures.nextQueueItemJSON)
+        )
+        #expect(model.controls.canNext)
+    }
+
+    @Test("play/pause is hidden when the player lacks the pause feature")
+    func pauseFeatureGate() {
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(supportedFeatures: ["volume_set"])
+        )
+        #expect(!model.controls.canPlayPause)
+        #expect(model.controls.canPrevious)
+    }
+
+    @Test("live radio without a duration cannot seek")
+    func radioCannotSeek() {
+        let model = makeModel(
+            queueJSON: WireFixtures.playerQueueJSON(currentItem: Self.radioItemJSON)
+        )
+        #expect(!model.controls.canSeek)
+        #expect(model.seekTarget(delta: 15, now: now) == nil)
+    }
+
+    @Test("without an active queue the player's native features gate the controls")
+    func externalSourceFallback() {
+        let capable = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "aux-input",
+                supportedFeatures: ["pause", "seek", "next_previous"]
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(active: false)
+        )
+        #expect(capable.controls.canPlayPause)
+        #expect(capable.controls.canPrevious)
+        #expect(capable.controls.canNext)
+        #expect(capable.controls.canSeek)
+
+        let limited = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "aux-input", supportedFeatures: ["pause"]
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(active: false)
+        )
+        #expect(limited.controls.canPlayPause)
+        #expect(!limited.controls.canPrevious)
+        #expect(!limited.controls.canNext)
+        #expect(!limited.controls.canSeek)
+    }
+
+    @Test("an unavailable or missing player offers no controls")
+    func unavailablePlayer() {
+        let model = makeModel(playerJSON: WireFixtures.playerJSON(available: false))
+        #expect(model.controls == .none)
+        let empty = NowPlayingModel(playerId: "ghost")
+        empty.applySnapshot(players: [], queues: [], now: now)
+        #expect(empty.controls == .none)
+    }
+}
+
+@MainActor
+@Suite("Optimistic transport state")
+struct OptimisticTransportTests {
+    let now = Date(timeIntervalSince1970: 1_753_221_000)
+
+    private func decodePlayer(_ json: String) -> Player {
+        try! JSONDecoder().decode(Player.self, from: Data(json.utf8))
+    }
+
+    private func decodeQueue(_ json: String) -> PlayerQueue {
+        try! JSONDecoder().decode(PlayerQueue.self, from: Data(json.utf8))
+    }
+
+    private func jsonValue(_ json: String) -> JSONValue {
+        try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+    }
+
+    private func makeModel() -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON())],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON())],
+            now: now
+        )
+        return model
+    }
+
+    @Test("play/pause toggles the effective state and freezes the anchor")
+    func playPauseToggles() {
+        let model = makeModel()
+        #expect(model.effectivePlaybackState(now: now) == .playing)
+        model.applyOptimistic(.playPause, now: now)
+        #expect(model.effectivePlaybackState(now: now) == .paused)
+        #expect(model.anchor?.isPlaying == false)
+        #expect(model.anchor?.elapsed == 42.5)
+        // Toggling again resumes from the frozen position.
+        model.applyOptimistic(.playPause, now: now.addingTimeInterval(1))
+        #expect(model.effectivePlaybackState(now: now.addingTimeInterval(1)) == .playing)
+        #expect(model.anchor?.isPlaying == true)
+    }
+
+    @Test("an optimistic override expires when no server event confirms it")
+    func optimisticExpires() {
+        let model = makeModel()
+        model.applyOptimistic(.playPause, now: now)
+        #expect(model.effectivePlaybackState(now: now.addingTimeInterval(3)) == .paused)
+        #expect(model.effectivePlaybackState(now: now.addingTimeInterval(5)) == .playing)
+    }
+
+    @Test("an authoritative queue update clears the optimistic override")
+    func queueUpdateReconciles() {
+        let model = makeModel()
+        model.applyOptimistic(.playPause, now: now)
+        #expect(model.optimisticState == .paused)
+        model.apply(
+            event: EventMessage(
+                event: .queueUpdated, objectId: "ap1234567890ab",
+                data: jsonValue(WireFixtures.playerQueueJSON(elapsed: 43.0))
+            ),
+            now: now.addingTimeInterval(0.5)
+        )
+        #expect(model.optimisticState == nil)
+        #expect(model.effectivePlaybackState(now: now.addingTimeInterval(1)) == .playing)
+    }
+
+    @Test("time updates anchor against the effective (optimistic) state")
+    func timeUpdateHonoursOptimisticPause() {
+        let model = makeModel()
+        model.applyOptimistic(.playPause, now: now)
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(44.0)
+            ),
+            now: now.addingTimeInterval(1)
+        )
+        #expect(model.anchor?.elapsed == 44.0)
+        #expect(model.anchor?.isPlaying == false)
+    }
+
+    @Test("next/previous re-anchor progress at zero")
+    func skipReanchors() {
+        let model = makeModel()
+        model.applyOptimistic(.next, now: now)
+        #expect(model.anchor?.elapsed == 0)
+        #expect(model.anchor?.isPlaying == true)
+    }
+
+    @Test("seek re-anchors at the target position")
+    func seekReanchors() {
+        let model = makeModel()
+        model.applyOptimistic(.seek(position: 120), now: now)
+        #expect(model.anchor?.elapsed == 120)
+        #expect(model.anchor?.capturedAt == now)
+    }
+
+    @Test("seek targets derive from the live position and clamp into the item")
+    func seekTargets() {
+        let model = makeModel()
+        #expect(model.seekTarget(delta: 15, now: now) == 57.5)
+        #expect(model.seekTarget(delta: -100, now: now) == 0)
+        #expect(model.seekTarget(delta: 500, now: now) == 300)
+    }
+
+    @Test("presentation reflects a fresh optimistic pause")
+    func presentationUsesOptimisticState() {
+        let model = makeModel()
+        model.applyOptimistic(.playPause, now: Date())
+        #expect(model.presentation.playbackState == .paused)
+    }
+}
+
+@MainActor
+@Suite("Up Next presentation")
+struct UpNextPresentationTests {
+    let now = Date(timeIntervalSince1970: 1_753_221_000)
+
+    private func makeModel(nextItem: String?) -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [
+                try! JSONDecoder().decode(
+                    Player.self, from: Data(WireFixtures.playerJSON().utf8)
+                )
+            ],
+            queues: [
+                try! JSONDecoder().decode(
+                    PlayerQueue.self,
+                    from: Data(WireFixtures.playerQueueJSON(nextItem: nextItem).utf8)
+                )
+            ],
+            now: now
+        )
+        return model
+    }
+
+    @Test("a queued next item surfaces with title, artist and artwork")
+    func upNextSurfaces() {
+        let model = makeModel(nextItem: WireFixtures.nextQueueItemJSON)
+        let upNext = model.presentation.upNext
+        #expect(upNext == UpNextInfo(title: "Next Song", artistLine: "Artist Three"))
+        let origin = URL(string: "http://192.168.1.10:8095")!
+        let url = model.upNextArtworkURL(origin: origin)
+        #expect(url?.absoluteString.hasPrefix("http://192.168.1.10:8095/imageproxy/") == true)
+        #expect(url?.absoluteString.hasSuffix("?size=160") == true)
+    }
+
+    @Test("no next item means no Up Next element")
+    func emptyUpNext() {
+        let model = makeModel(nextItem: nil)
+        #expect(model.presentation.upNext == nil)
+        #expect(model.upNextArtworkURL(origin: URL(string: "http://192.168.1.10:8095")!) == nil)
+    }
+}
