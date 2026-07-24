@@ -152,4 +152,120 @@ public enum WireFixtures {
         {"event":"\(event)","object_id":"\(objectId)","data":\(data)}
         """
     }
+
+    // MARK: - Party dashboard
+
+    /// A PartyConfig payload as returned by the guest-safe `party/config` command.
+    public static func partyConfigJSON(
+        partyName: String = "Rooftop Party",
+        qrText: String = "Scan to add songs",
+        mode: String = "venue",
+        showProgressBar: Bool = true,
+        karaokeMode: Bool = false
+    ) -> String {
+        """
+        {"enable_rate_limiting":true,"enable_add_queue":true,"enable_boost":true,\
+        "enable_skip_song":false,"add_queue_limit":10,"add_queue_refill_minutes":15,\
+        "boost_limit":3,"boost_refill_minutes":30,"skip_song_limit":2,\
+        "skip_song_refill_minutes":20,"karaoke_mode":\(karaokeMode),\
+        "highlight_ahead":true,"request_badge_color":"#2196F3",\
+        "boost_badge_color":"#FF5722","anti_burn_in":true,\
+        "party_name":"\(partyName)","qr_text":"\(qrText)","hide_back_button":false,\
+        "show_progress_bar":\(showProgressBar),"prevent_duplicate_tracks":true,\
+        "mode":"\(mode)"}
+        """
+    }
+
+    // MARK: - Music Quiz dashboard
+
+    /// A `music_quiz/info` metadata payload.
+    public static func quizGameInfoJSON(
+        phase: String = "lobby",
+        name: String = "Friday Night Quiz",
+        playerCount: Int = 2
+    ) -> String {
+        """
+        {"name":"\(name)","quiz_type":"guess_the_song","answer_type":"multiple_choice",\
+        "phase":"\(phase)","mode":"venue","player_count":\(playerCount),\
+        "round_count":5,"auto_start_at":null,"suggestion_count":4}
+        """
+    }
+
+    /// A multiple-choice (guess-the-song) public game state (`_public_state`)
+    /// for the given phase, suitable for a `game_updated` event payload.
+    public static func quizStateJSON(phase: String = "answering") -> String {
+        let revealed = phase == "reveal" || phase == "finished"
+        let currentRound: String
+        if phase == "lobby" {
+            currentRound = "null"
+        } else if revealed {
+            currentRound = """
+                {"round_index":2,"started_at":1753221000.0,"deadline":1753221030.0,\
+                "auto_advance_at":1753221045.0,"question":null,\
+                "suggestions":[{"suggestion_id":"s1","label":"Bohemian Rhapsody"},\
+                {"suggestion_id":"s2","label":"We Will Rock You"},\
+                {"suggestion_id":"s3","label":"Somebody to Love"},\
+                {"suggestion_id":"s4","label":"Don't Stop Me Now"}],\
+                "correct_suggestion_id":"s1","answer_label":"Bohemian Rhapsody",\
+                "track_uri":"library://track/42","image_url":"/imageproxy/quiz42?size=512",\
+                "duration":180.0,"ended_at":1753221030.0}
+                """
+        } else {
+            currentRound = """
+                {"round_index":2,"started_at":1753221000.0,"deadline":1753221030.0,\
+                "auto_advance_at":null,"question":null,\
+                "suggestions":[{"suggestion_id":"s1","label":"Bohemian Rhapsody"},\
+                {"suggestion_id":"s2","label":"We Will Rock You"},\
+                {"suggestion_id":"s3","label":"Somebody to Love"},\
+                {"suggestion_id":"s4","label":"Don't Stop Me Now"}]}
+                """
+        }
+        let players = quizPlayersJSON(revealed: revealed, answering: phase == "answering")
+        return """
+            {"phase":"\(phase)","name":"Friday Night Quiz","quiz_type":"guess_the_song",\
+            "answer_type":"multiple_choice","mode":"venue","round_count":5,\
+            "answer_duration":30,"auto_start_at":null,"suggestion_count":4,\
+            "players":\(players),"current_round":\(currentRound)}
+            """
+    }
+
+    /// A `PROVIDER_EVENT` carrying a `game_updated` payload for the given phase.
+    public static func quizGameUpdatedEventJSON(
+        phase: String = "answering",
+        objectId: String = "music_quiz--abc123"
+    ) -> String {
+        eventJSON(
+            event: "provider_event",
+            objectId: objectId,
+            data: "{\"event\":\"game_updated\",\"state\":\(quizStateJSON(phase: phase))}"
+        )
+    }
+
+    /// A `PROVIDER_EVENT` carrying a `game_removed` payload.
+    public static func quizGameRemovedEventJSON(
+        objectId: String = "music_quiz--abc123"
+    ) -> String {
+        eventJSON(
+            event: "provider_event",
+            objectId: objectId,
+            data: "{\"event\":\"game_removed\"}"
+        )
+    }
+
+    /// Two deterministic public players (Alice ahead of Bob) for quiz fixtures.
+    private static func quizPlayersJSON(revealed: Bool, answering: Bool) -> String {
+        let aliceAnswered = revealed || answering
+        let aliceAnswer =
+            revealed
+            ? ",\"last_answer\":{\"suggestion_id\":\"s1\",\"correct\":true,\"points\":10}" : ""
+        let bobAnswer =
+            revealed
+            ? ",\"last_answer\":{\"suggestion_id\":\"s3\",\"correct\":false,\"points\":0}" : ""
+        return """
+            [{"name":"Alice","score":30,"ready":true,"active_from_round":0,\
+            "answered":\(aliceAnswered)\(aliceAnswer)},\
+            {"name":"Bob","score":10,"ready":true,"active_from_round":0,\
+            "answered":\(answering ? false : revealed)\(bobAnswer)}]
+            """
+    }
 }

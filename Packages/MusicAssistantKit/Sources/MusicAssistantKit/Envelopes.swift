@@ -73,6 +73,9 @@ public enum MAEventType: String, Sendable, Equatable {
     case queueTimeUpdated = "queue_time_updated"
     case dashboardSessionsUpdated = "dashboard_sessions_updated"
     case coreStateUpdated = "core_state_updated"
+    /// Custom event from a provider (party/quiz game state, etc.); the concrete
+    /// payload is provider-defined and carried in `data`.
+    case providerEvent = "provider_event"
     case unknown
 }
 
