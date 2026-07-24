@@ -57,6 +57,55 @@ extension MARepeatMode: Codable {
     }
 }
 
+/// Player type (music_assistant_models PlayerType); unknown values decode to `.unknown`.
+public enum MAPlayerType: String, Sendable, Equatable {
+    case player
+    case stereoPair = "stereo_pair"
+    case group
+    /// Generic protocol player wrapped by a universal player; hidden from UIs.
+    case protocolPlayer = "protocol"
+    case display
+    case visualizer
+    case light
+    case unknown
+}
+
+extension MAPlayerType: Codable {
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = MAPlayerType(rawValue: raw) ?? .unknown
+    }
+}
+
+/// Player capability flag (music_assistant_models PlayerFeature); unknown
+/// values decode to `.unknown`.
+public enum PlayerFeature: String, Sendable, Equatable {
+    case power
+    case volumeSet = "volume_set"
+    case volumeMute = "volume_mute"
+    case pause
+    case setMembers = "set_members"
+    case multiDeviceDSP = "multi_device_dsp"
+    case seek
+    case nextPrevious = "next_previous"
+    case playAnnouncement = "play_announcement"
+    case enqueue
+    case selectSoundMode = "select_sound_mode"
+    case selectSource = "select_source"
+    case options
+    case gaplessPlayback = "gapless_playback"
+    case gaplessDifferentSamplerate = "gapless_different_samplerate"
+    case playMedia = "play_media"
+    case unknown
+}
+
+extension PlayerFeature: Codable {
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = PlayerFeature(rawValue: raw) ?? .unknown
+    }
+}
+
 /// Image reference on a media item (music_assistant_models MediaItemImage).
 public struct MediaItemImage: Codable, Sendable, Equatable {
     public let type: MAImageType
@@ -411,6 +460,9 @@ public struct Player: Codable, Sendable, Equatable {
     public let provider: String?
     public let name: String?
     public let available: Bool
+    public let type: MAPlayerType
+    public let hideInUI: Bool
+    public let supportedFeatures: Set<PlayerFeature>
     public let playbackState: PlaybackState
     public let powered: Bool?
     public let volumeLevel: Int?
@@ -419,7 +471,9 @@ public struct Player: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case playerId = "player_id"
-        case provider, name, available
+        case provider, name, available, type
+        case hideInUI = "hide_in_ui"
+        case supportedFeatures = "supported_features"
         case playbackState = "playback_state"
         // legacy alias for playback_state, always mirrored by the server
         case state
@@ -434,6 +488,9 @@ public struct Player: Codable, Sendable, Equatable {
         provider: String? = nil,
         name: String? = nil,
         available: Bool = true,
+        type: MAPlayerType = .unknown,
+        hideInUI: Bool = false,
+        supportedFeatures: Set<PlayerFeature> = [],
         playbackState: PlaybackState = .idle,
         powered: Bool? = nil,
         volumeLevel: Int? = nil,
@@ -444,6 +501,9 @@ public struct Player: Codable, Sendable, Equatable {
         self.provider = provider
         self.name = name
         self.available = available
+        self.type = type
+        self.hideInUI = hideInUI
+        self.supportedFeatures = supportedFeatures
         self.playbackState = playbackState
         self.powered = powered
         self.volumeLevel = volumeLevel
@@ -457,6 +517,11 @@ public struct Player: Codable, Sendable, Equatable {
         provider = try container.decodeIfPresent(String.self, forKey: .provider)
         name = try container.decodeIfPresent(String.self, forKey: .name)
         available = try container.decodeIfPresent(Bool.self, forKey: .available) ?? false
+        type = try container.decodeIfPresent(MAPlayerType.self, forKey: .type) ?? .unknown
+        hideInUI = try container.decodeIfPresent(Bool.self, forKey: .hideInUI) ?? false
+        supportedFeatures = Set(
+            try container.decodeIfPresent([PlayerFeature].self, forKey: .supportedFeatures) ?? []
+        )
         if let modern = try container.decodeIfPresent(PlaybackState.self, forKey: .playbackState) {
             playbackState = modern
         } else {
@@ -475,11 +540,21 @@ public struct Player: Codable, Sendable, Equatable {
         try container.encodeIfPresent(provider, forKey: .provider)
         try container.encodeIfPresent(name, forKey: .name)
         try container.encode(available, forKey: .available)
+        try container.encode(type, forKey: .type)
+        try container.encode(hideInUI, forKey: .hideInUI)
+        try container.encode(
+            supportedFeatures.sorted { $0.rawValue < $1.rawValue }, forKey: .supportedFeatures
+        )
         try container.encode(playbackState, forKey: .playbackState)
         try container.encodeIfPresent(powered, forKey: .powered)
         try container.encodeIfPresent(volumeLevel, forKey: .volumeLevel)
         try container.encodeIfPresent(activeSource, forKey: .activeSource)
         try container.encodeIfPresent(currentMedia, forKey: .currentMedia)
+    }
+
+    /// Whether the player advertises the given capability.
+    public func supports(_ feature: PlayerFeature) -> Bool {
+        supportedFeatures.contains(feature)
     }
 }
 

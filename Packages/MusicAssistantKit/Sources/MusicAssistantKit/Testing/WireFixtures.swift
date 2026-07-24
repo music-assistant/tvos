@@ -70,22 +70,42 @@ public enum WireFixtures {
         "index":3,"available":true,"extra_attributes":{}}
         """
 
+    /// A compact QueueItem for next-item slots (ItemMapping-shaped references).
+    public static let nextQueueItemJSON = """
+        {"queue_id":"ap1234567890ab","queue_item_id":"qi2",\
+        "name":"Artist Three - Next Song","duration":210,\
+        "media_item":{"item_id":"124","provider":"library","name":"Next Song",\
+        "version":"","uri":"library://track/124","media_type":"track",\
+        "duration":210,\
+        "artists":[{"item_id":"11","provider":"library","name":"Artist Three",\
+        "version":"","uri":"library://artist/11","media_type":"artist"}],\
+        "album":{"item_id":"56","provider":"library","name":"Next Album",\
+        "version":"","uri":"library://album/56","media_type":"album",\
+        "image":{"type":"thumb","path":"https://images.example.com/next.jpg",\
+        "provider":"spotify","remotely_accessible":true,\
+        "proxy_id":"cc33dd44ee55ff6600112233aa11bb22cc33dd44ee55ff6600112233aa11bb22"}}},\
+        "index":4,"available":true,"extra_attributes":{}}
+        """
+
     /// A PlayerQueue as serialized by the server (including legacy mirror keys).
     public static func playerQueueJSON(
         queueId: String = "ap1234567890ab",
         state: String = "playing",
         elapsed: Double = 42.5,
-        currentItem: String? = queueItemJSON
+        currentItem: String? = queueItemJSON,
+        nextItem: String? = nil,
+        active: Bool = true
     ) -> String {
         let item = currentItem ?? "null"
+        let next = nextItem ?? "null"
         return """
-            {"queue_id":"\(queueId)","active":true,"display_name":"Living Room",\
+            {"queue_id":"\(queueId)","active":\(active),"display_name":"Living Room",\
             "available":true,"items":25,"shuffle_enabled":false,"repeat_mode":"off",\
             "crossfade_enabled":false,"autoplay_enabled":true,\
             "smart_fades_active":false,"smart_shuffle_active":false,\
             "current_index":3,"index_in_buffer":4,"elapsed_time":\(elapsed),\
             "elapsed_time_last_updated":1753221000.25,"playback_speed":1.0,\
-            "state":"\(state)","current_item":\(item),"next_item":null,\
+            "state":"\(state)","current_item":\(item),"next_item":\(next),\
             "sources":[],"flow_mode":false,"resume_pos":0,"is_dynamic":false,\
             "extra_attributes":{},"dont_stop_the_music_enabled":true,"radio_source":[]}
             """
@@ -96,15 +116,21 @@ public enum WireFixtures {
     public static func playerJSON(
         playerId: String = "ap1234567890ab",
         state: String = "playing",
-        activeSource: String? = "ap1234567890ab"
+        activeSource: String? = "ap1234567890ab",
+        name: String = "Living Room",
+        type: String = "player",
+        available: Bool = true,
+        hideInUI: Bool = false,
+        supportedFeatures: [String] = ["pause", "volume_set", "some_future_feature"]
     ) -> String {
         let source = activeSource.map { "\"\($0)\"" } ?? "null"
+        let features = supportedFeatures.map { "\"\($0)\"" }.joined(separator: ",")
         return """
-            {"player_id":"\(playerId)","provider":"airplay","type":"player",\
-            "name":"Living Room","available":true,\
+            {"player_id":"\(playerId)","provider":"airplay","type":"\(type)",\
+            "name":"\(name)","available":\(available),\
             "device_info":{"model":"Apple TV 4K","manufacturer":"Apple",\
             "identifiers":{"mac_address":"12:34:56:78:90:AB"}},\
-            "supported_features":["pause","volume_set","some_future_feature"],\
+            "supported_features":[\(features)],\
             "playback_state":"\(state)","elapsed_time":12.5,\
             "elapsed_time_last_updated":1753221000.0,"powered":true,\
             "volume_level":40,"volume_muted":false,"group_members":[],\
@@ -113,9 +139,9 @@ public enum WireFixtures {
             "current_media":{"uri":"library://track/123","media_type":"track",\
             "title":"Song Title","artist":"Artist One","album":"Album Name",\
             "image_url":"/imageproxy/cc33dd44?size=512","duration":300,\
-            "queue_item_id":"qi1"},"enabled":true,"hide_in_ui":false,\
+            "queue_item_id":"qi1"},"enabled":true,"hide_in_ui":\(hideInUI),\
             "icon":"mdi-speaker","powered_alias":true,"state":"\(state)",\
-            "display_name":"Living Room","group_childs":[],\
+            "display_name":"\(name)","group_childs":[],\
             "some_future_field":{"nested":[1,2,3]}}
             """
     }
