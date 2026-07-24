@@ -39,6 +39,8 @@ final class AppState: DashboardRouterDelegate {
     let artworkLoader = ArtworkLoader()
     public private(set) var nowPlaying: NowPlayingModel?
     public private(set) var playerPicker: PlayerPickerModel?
+    public private(set) var partyDashboard: PartyDashboardModel?
+    public private(set) var musicQuiz: MusicQuizDashboardModel?
     private(set) var activeServerOrigin: URL?
 
     private let tokenStore: any TokenStore
@@ -88,32 +90,28 @@ final class AppState: DashboardRouterDelegate {
 
     public func routerShowDashboard(_ intent: LaunchIntent, generation: UUID) {
         teardownSession()
-        guard intent.type == .nowPlaying else {
-            setPhase(
-                .unsupported(
-                    reason: "The \(intent.type.rawValue) dashboard is not available yet"
-                )
-            )
-            return
-        }
+        prepareDashboard(for: intent.type, playerId: intent.playerId)
+        activeServerOrigin = intent.serverOrigin
         setPhase(.connecting)
         startDashboardSession(intent: intent, generation: generation)
     }
 
     public func routerAdoptSession(type: DashboardType, playerId: String?, generation: UUID) {
-        guard type == .nowPlaying, let playerId else {
+        guard let session else { return }
+        if type == .nowPlaying, playerId == nil {
             teardownSession()
             setPhase(
                 .unsupported(reason: "The \(type.rawValue) dashboard is not available yet")
             )
             return
         }
-        guard let session else { return }
-        let model = NowPlayingModel(playerId: playerId)
-        nowPlaying = model
+        // Adopt the new type/player in place on the existing authenticated
+        // connection: discard the previous dashboard's state and re-snapshot.
+        clearDashboardModels()
+        prepareDashboard(for: type, playerId: playerId)
         setPhase(.showingDashboard(type))
         Task { [weak self] in
-            await self?.fetchNowPlayingSnapshot(connection: session, model: model)
+            await self?.runSnapshot(connection: session)
         }
     }
 
@@ -183,9 +181,8 @@ final class AppState: DashboardRouterDelegate {
 
     private func launchSession(intent: LaunchIntent, origin: URL) {
         activeServerOrigin = origin
-        let model = NowPlayingModel(playerId: intent.playerId ?? "")
-        nowPlaying = model
-        playerPicker = PlayerPickerModel()
+        // The dashboard's state source(s) were created up front in
+        // `prepareDashboard`; the session only wires the connection to them.
         let authenticator = DashboardAuthenticator(
             tokenStore: tokenStore, viewerCode: intent.viewerCode
         )
@@ -217,7 +214,83 @@ final class AppState: DashboardRouterDelegate {
         await fetchDashboardSessions(connection: connection)
         if let model = nowPlaying {
             await fetchNowPlayingSnapshot(connection: connection, model: model)
+        } else if let model = partyDashboard {
+            await fetchPartySnapshot(connection: connection, model: model)
+        } else if let model = musicQuiz {
+            await fetchQuizSnapshot(connection: connection, model: model)
         }
+    }
+
+    /// Create the state source(s) for a dashboard type. All current dashboard
+    /// types render natively; the switch is exhaustive so a future type is a
+    /// compile-time reminder to handle it.
+    private func prepareDashboard(for type: DashboardType, playerId: String?) {
+        switch type {
+        case .nowPlaying:
+            nowPlaying = NowPlayingModel(playerId: playerId ?? "")
+            if playerPicker == nil { playerPicker = PlayerPickerModel() }
+        case .party:
+            partyDashboard = PartyDashboardModel()
+        case .musicQuiz:
+            musicQuiz = MusicQuizDashboardModel()
+        }
+    }
+
+    /// Drop the dashboard state sources without tearing down the connection
+    /// (used when adopting a replacement dashboard in place). The player picker
+    /// persists so a Now Playing → Now Playing adopt keeps its accumulated list.
+    private func clearDashboardModels() {
+        nowPlaying = nil
+        partyDashboard = nil
+        musicQuiz = nil
+    }
+
+    /// Fetch the Party dashboard's public state: configuration, join URL and the
+    /// party queue's playback. Guarded by the model's identity so a snapshot for
+    /// a replaced dashboard is discarded.
+    private func fetchPartySnapshot(
+        connection: any MACommandSending, model: PartyDashboardModel
+    ) async {
+        let client = PartyDashboardClient(connection: connection)
+        do {
+            let config = try await client.config()
+            let joinURL = try await client.joinURL()
+            let partyPlayerId = try await client.partyPlayerId()
+            guard partyDashboard === model else { return }
+            model.applyConfig(config, joinURL: joinURL)
+            if let partyPlayerId, !partyPlayerId.isEmpty {
+                let playback = model.bindPlayback(playerId: partyPlayerId)
+                await fetchPartyPlayback(connection: connection, playback: playback, owner: model)
+            }
+        } catch {
+            Log.dashboard.warning("Party snapshot fetch failed: \(error)")
+        }
+    }
+
+    /// Snapshot the party queue's playback into its bound Now Playing model.
+    private func fetchPartyPlayback(
+        connection: any MACommandSending, playback: NowPlayingModel, owner: PartyDashboardModel
+    ) async {
+        do {
+            let players = try await connection.request("players/all", as: [Player].self)
+            let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
+            guard partyDashboard === owner, owner.playback === playback else { return }
+            playback.applySnapshot(players: players, queues: queues, now: Date())
+        } catch {
+            Log.dashboard.warning("Party playback snapshot failed: \(error)")
+        }
+    }
+
+    /// Fetch the Music Quiz initial metadata (`music_quiz/info`) so the display
+    /// renders before any event arrives. Any failure still establishes the
+    /// baseline (from event-carried state) rather than blocking rendering.
+    private func fetchQuizSnapshot(
+        connection: any MACommandSending, model: MusicQuizDashboardModel
+    ) async {
+        let client = MusicQuizDashboardClient(connection: connection)
+        let info = try? await client.gameInfo()
+        guard musicQuiz === model else { return }
+        model.applyInitialState(info: info)
     }
 
     private func fetchNowPlayingSnapshot(
@@ -289,8 +362,28 @@ final class AppState: DashboardRouterDelegate {
         }
     }
 
-    /// Route a player/queue event into the live picker and Now Playing models.
+    /// Route a server event into the active dashboard's state source.
     func applyServerEvent(_ event: EventMessage, now: Date = Date()) {
+        if let party = partyDashboard {
+            party.apply(event: event, now: now)
+            if let playback = party.playback, playback.needsResync {
+                playback.clearResyncFlag()
+                guard let session else { return }
+                Task { [weak self] in
+                    await self?.fetchPartyPlayback(
+                        connection: session, playback: playback, owner: party
+                    )
+                }
+            }
+            return
+        }
+        if let quiz = musicQuiz {
+            // A game_removed event returns the dashboard to idle.
+            if quiz.apply(event: event) {
+                router.hide()
+            }
+            return
+        }
         playerPicker?.apply(event: event)
         guard let model = nowPlaying else { return }
         model.apply(event: event, now: now)
@@ -315,6 +408,8 @@ final class AppState: DashboardRouterDelegate {
         session = nil
         nowPlaying = nil
         playerPicker = nil
+        partyDashboard = nil
+        musicQuiz = nil
         activeServerOrigin = nil
         Task { await artworkLoader.configure(origin: nil, bearerToken: nil) }
     }
@@ -477,7 +572,7 @@ final class AppState: DashboardRouterDelegate {
         let dashboardVisible: Bool
         switch newPhase {
         case .showingDashboard, .reconnecting:
-            dashboardVisible = nowPlaying != nil
+            dashboardVisible = nowPlaying != nil || partyDashboard != nil || musicQuiz != nil
         default:
             dashboardVisible = false
         }
