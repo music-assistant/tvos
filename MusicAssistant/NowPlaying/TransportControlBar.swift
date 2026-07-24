@@ -1,0 +1,105 @@
+import MusicAssistantKit
+import SwiftUI
+
+/// Focusable transport bar overlaid on Now Playing. Only capability-gated
+/// controls are rendered; focus starts on play/pause and every interaction is
+/// reported so the owner can reset its auto-hide timer.
+struct TransportControlBar: View {
+    enum Control: Hashable {
+        case previous, seekBack, playPause, seekForward, next
+    }
+
+    let capabilities: TransportCapabilities
+    let playbackState: PlaybackState
+    let onAction: (TransportAction) -> Void
+    let onSeekRelative: (Double) -> Void
+    let onInteraction: () -> Void
+
+    @FocusState private var focused: Control?
+
+    var body: some View {
+        HStack(spacing: 40) {
+            if capabilities.canPrevious {
+                controlButton(.previous, systemImage: "backward.fill") {
+                    onAction(.previous)
+                }
+            }
+            if capabilities.canSeek {
+                controlButton(.seekBack, systemImage: "gobackward.15") {
+                    onSeekRelative(-15)
+                }
+            }
+            if capabilities.canPlayPause {
+                controlButton(
+                    .playPause,
+                    systemImage: playbackState == .playing ? "pause.fill" : "play.fill",
+                    prominent: true
+                ) {
+                    onAction(.playPause)
+                }
+            }
+            if capabilities.canSeek {
+                controlButton(.seekForward, systemImage: "goforward.15") {
+                    onSeekRelative(15)
+                }
+            }
+            if capabilities.canNext {
+                controlButton(.next, systemImage: "forward.fill") {
+                    onAction(.next)
+                }
+            }
+        }
+        .padding(.horizontal, 60)
+        .padding(.vertical, 34)
+        .background(.ultraThinMaterial, in: Capsule())
+        .defaultFocus($focused, defaultControl)
+        .onChange(of: focused) {
+            onInteraction()
+        }
+    }
+
+    /// Where focus should land when the bar appears.
+    private var defaultControl: Control {
+        if capabilities.canPlayPause { return .playPause }
+        if capabilities.canNext { return .next }
+        if capabilities.canPrevious { return .previous }
+        return .seekForward
+    }
+
+    private func controlButton(
+        _ control: Control, systemImage: String, prominent: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            action()
+            onInteraction()
+        } label: {
+            Image(systemName: systemImage)
+        }
+        .buttonStyle(TransportButtonStyle(prominent: prominent))
+        .focused($focused, equals: control)
+    }
+}
+
+/// Circular monochrome control that brightens and grows under focus,
+/// matching the dark blurred-artwork aesthetic.
+private struct TransportButtonStyle: ButtonStyle {
+    let prominent: Bool
+
+    @Environment(\.isFocused) private var isFocused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: prominent ? 40 : 30, weight: .semibold))
+            .foregroundStyle(isFocused ? Color.black : .white.opacity(0.85))
+            .frame(
+                width: prominent ? 116 : 92,
+                height: prominent ? 116 : 92
+            )
+            .background(Circle().fill(isFocused ? Color.white : .white.opacity(0.14)))
+            .scaleEffect(isFocused ? 1.1 : 1)
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isFocused)
+            .animation(.spring(response: 0.2, dampingFraction: 0.8), value: configuration.isPressed)
+    }
+}

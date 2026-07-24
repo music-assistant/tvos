@@ -321,6 +321,13 @@ final class AppState: DashboardRouterDelegate {
 
     // MARK: - Player selection and transport
 
+    /// The players the picker should offer, with the displayed player marked as
+    /// selected. Empty until the picker has a snapshot; a player-filtered guest
+    /// session yields just the permitted player(s).
+    public var playerPickerEntries: [PlayerListEntry] {
+        playerPicker?.entries(selectedPlayerId: nowPlaying?.playerId) ?? []
+    }
+
     /// Switch the Now Playing dashboard to another player. The previous model
     /// is detached — its identity acts as the staleness token, so snapshots and
     /// events still in flight for it are rejected — and the new player gets a
@@ -339,8 +346,11 @@ final class AppState: DashboardRouterDelegate {
     /// optimistically, the command goes out in the background and the server's
     /// events reconcile the outcome. Never blocks the UI on the round-trip.
     public func sendTransport(_ action: TransportAction) {
-        guard let model = nowPlaying, let session else { return }
+        guard let model = nowPlaying else { return }
+        // Optimistic UI is applied up front and independently of the connection;
+        // a command that cannot be sent just lets the override expire on its own.
         model.applyOptimistic(action, now: Date())
+        guard let session else { return }
         let targetId = model.targetQueueId
         let controls = PlayerControls(connection: session)
         Task {
@@ -359,6 +369,16 @@ final class AppState: DashboardRouterDelegate {
                 Log.dashboard.warning("Transport command failed: \(error)")
             }
         }
+    }
+
+    /// Seek by a relative offset (e.g. the ±15s transport buttons). Resolves the
+    /// absolute target against the live position and sends it as a seek; a no-op
+    /// when the current item has no seekable duration (live radio).
+    public func sendSeekRelative(_ delta: Double) {
+        guard let model = nowPlaying,
+            let target = model.seekTarget(delta: delta, now: Date())
+        else { return }
+        sendTransport(.seek(position: target))
     }
 
     // MARK: - Setup flow

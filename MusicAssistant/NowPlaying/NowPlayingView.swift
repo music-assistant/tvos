@@ -2,25 +2,57 @@ import SwiftUI
 import MusicAssistantKit
 
 /// Fullscreen Now Playing dashboard, designed for TV viewing distance.
-/// Display-only: no focusable controls, Menu/Back exits per system default.
+///
+/// The ambient screen is display-only. Interacting with the Siri Remote reveals
+/// transient, focusable overlays on top of it: a swipe up (or select) brings up
+/// the transport bar, a swipe down brings up the player picker, horizontal
+/// swipes skip tracks and the dedicated Play/Pause button toggles playback.
+/// The transport bar auto-hides after a spell of inactivity; Menu dismisses an
+/// overlay back to the ambient screen.
 struct NowPlayingView: View {
     let model: NowPlayingModel
     let serverOrigin: URL
     let artworkLoader: ArtworkLoader
+    /// Players offered by the picker (already filtered/sorted by the app layer).
+    let pickerEntries: [PlayerListEntry]
+    let onSelectPlayer: (String) -> Void
+    let onTransport: (TransportAction) -> Void
+    /// Relative seek in seconds (the ±15s buttons); resolved to an absolute
+    /// position by the app layer.
+    let onSeekRelative: (Double) -> Void
 
     @State private var artwork: UIImage?
     @State private var artworkURL: URL?
+    @State private var upNextArtwork: UIImage?
+    @State private var upNextArtworkURL: URL?
+    @State private var overlay: NowPlayingInteraction.Overlay = .none
+    @State private var lastInteraction = Date()
+
+    /// How long the transport bar lingers without interaction before hiding.
+    private static let controlsAutoHideSeconds: TimeInterval = 5
 
     var body: some View {
+        let presentation = model.presentation
+        let controls = presentation.kind == .playing ? model.controls : .none
         GeometryReader { geometry in
             ZStack {
                 background
-                content(size: geometry.size)
+                content(presentation: presentation, size: geometry.size)
+                interactionLayer(controls: controls, presentation: presentation)
             }
         }
         .ignoresSafeArea()
+        .onPlayPauseCommand {
+            apply(NowPlayingInteraction.onPlayPause(overlay: overlay, controls: controls))
+        }
+        .task(id: AutoHideKey(showingTransport: overlay == .transport, stamp: lastInteraction)) {
+            await autoHideControls()
+        }
         .task(id: model.artworkURL(origin: serverOrigin)) {
             await loadArtwork()
+        }
+        .task(id: model.upNextArtworkURL(origin: serverOrigin, size: 160)) {
+            await loadUpNextArtwork()
         }
     }
 
@@ -49,8 +81,7 @@ struct NowPlayingView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private func content(size: CGSize) -> some View {
-        let presentation = model.presentation
+    private func content(presentation: NowPlayingPresentation, size: CGSize) -> some View {
         switch presentation.kind {
         case .nothingPlaying:
             nothingPlaying(presentation: presentation)
@@ -136,15 +167,12 @@ struct NowPlayingView: View {
     private func bottomBar(presentation: NowPlayingPresentation) -> some View {
         VStack(alignment: .leading, spacing: 26) {
             progressSection(presentation: presentation)
-            HStack(spacing: 16) {
+            HStack(spacing: 22) {
                 Image(systemName: stateGlyph(presentation.playbackState))
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.65))
                 if let next = presentation.upNext, presentation.playbackState != .idle {
-                    Text("Up next: \(next.artistLine.map { "\($0) — \(next.title)" } ?? next.title)")
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white.opacity(0.45))
-                        .lineLimit(1)
+                    upNextView(next)
                 }
                 Spacer()
                 if let playerName = presentation.playerName {
@@ -154,6 +182,44 @@ struct NowPlayingView: View {
                 }
             }
         }
+    }
+
+    /// Unobtrusive "Up Next" element: a small artwork thumb with the queued
+    /// track's artist and title.
+    private func upNextView(_ info: UpNextInfo) -> some View {
+        HStack(spacing: 14) {
+            upNextThumb
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Up Next")
+                    .font(.system(size: 18, weight: .semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(.white.opacity(0.4))
+                Text(info.artistLine.map { "\($0) — \(info.title)" } ?? info.title)
+                    .font(.system(size: 26))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    private var upNextThumb: some View {
+        Group {
+            if let upNextArtwork {
+                Image(uiImage: upNextArtwork)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(.white.opacity(0.08))
+                    .overlay(
+                        Image(systemName: "music.note")
+                            .font(.system(size: 22))
+                            .foregroundStyle(.white.opacity(0.3))
+                    )
+            }
+        }
+        .frame(width: 58, height: 58)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     @ViewBuilder
@@ -218,6 +284,116 @@ struct NowPlayingView: View {
         return String(format: "%d:%02d", minutes, secs)
     }
 
+    // MARK: - Interaction overlays
+
+    @ViewBuilder
+    private func interactionLayer(
+        controls: TransportCapabilities, presentation: NowPlayingPresentation
+    ) -> some View {
+        ZStack {
+            if overlay == .none {
+                ambientCatcher(controls: controls)
+            }
+            if overlay == .picker {
+                Color.black.opacity(0.5)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+            if overlay == .transport {
+                transportOverlay(controls: controls, presentation: presentation)
+            }
+            if overlay == .picker {
+                pickerOverlay
+            }
+        }
+    }
+
+    /// Invisible focusable surface that captures ambient remote input.
+    private func ambientCatcher(controls: TransportCapabilities) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .focusable()
+            .onMoveCommand { direction in
+                apply(
+                    NowPlayingInteraction.onMove(
+                        direction, overlay: overlay, controls: controls,
+                        canPickPlayers: pickerEntries.count > 1
+                    )
+                )
+            }
+            .onTapGesture {
+                apply(NowPlayingInteraction.onSelect(controls: controls))
+            }
+    }
+
+    private func transportOverlay(
+        controls: TransportCapabilities, presentation: NowPlayingPresentation
+    ) -> some View {
+        VStack {
+            Spacer()
+            TransportControlBar(
+                capabilities: controls,
+                playbackState: presentation.playbackState,
+                onAction: { onTransport($0) },
+                onSeekRelative: { onSeekRelative($0) },
+                onInteraction: { registerInteraction() }
+            )
+            .padding(.bottom, 80)
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .onExitCommand {
+            hideOverlay()
+        }
+    }
+
+    private var pickerOverlay: some View {
+        PlayerPickerOverlay(
+            entries: pickerEntries,
+            selectedPlayerId: model.playerId,
+            onSelect: { id in
+                onSelectPlayer(id)
+                hideOverlay()
+            },
+            onDismiss: {
+                hideOverlay()
+            }
+        )
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+    }
+
+    /// Apply a resolved remote-input outcome: dispatch its transport action and
+    /// move to the requested overlay, keeping the auto-hide timer fresh.
+    private func apply(_ outcome: NowPlayingInteraction.Outcome) {
+        if let action = outcome.action {
+            onTransport(action)
+        }
+        if outcome.overlay != overlay {
+            withAnimation(.easeInOut(duration: 0.3)) {
+                overlay = outcome.overlay
+            }
+        }
+        if outcome.overlay == .transport {
+            registerInteraction()
+        }
+    }
+
+    private func hideOverlay() {
+        withAnimation(.easeInOut(duration: 0.3)) {
+            overlay = .none
+        }
+    }
+
+    private func registerInteraction() {
+        lastInteraction = Date()
+    }
+
+    private func autoHideControls() async {
+        guard overlay == .transport else { return }
+        try? await Task.sleep(for: .seconds(Self.controlsAutoHideSeconds))
+        guard !Task.isCancelled, overlay == .transport else { return }
+        hideOverlay()
+    }
+
     // MARK: - Artwork loading
 
     private func loadArtwork() async {
@@ -234,4 +410,25 @@ struct NowPlayingView: View {
             artwork = image
         }
     }
+
+    private func loadUpNextArtwork() async {
+        let url = model.upNextArtworkURL(origin: serverOrigin, size: 160)
+        guard url != upNextArtworkURL else { return }
+        upNextArtworkURL = url
+        guard let url else {
+            upNextArtwork = nil
+            return
+        }
+        let image = await artworkLoader.image(for: url)
+        if !Task.isCancelled, upNextArtworkURL == url {
+            upNextArtwork = image
+        }
+    }
+}
+
+/// Restarts the auto-hide countdown whenever the transport bar is shown or the
+/// user interacts with it.
+private struct AutoHideKey: Equatable {
+    let showingTransport: Bool
+    let stamp: Date
 }

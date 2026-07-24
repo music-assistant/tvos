@@ -60,7 +60,11 @@ struct RootView: View {
             NowPlayingView(
                 model: model,
                 serverOrigin: origin,
-                artworkLoader: appState.artworkLoader
+                artworkLoader: appState.artworkLoader,
+                pickerEntries: appState.playerPickerEntries,
+                onSelectPlayer: { appState.selectPlayer($0) },
+                onTransport: { appState.sendTransport($0) },
+                onSeekRelative: { appState.sendSeekRelative($0) }
             )
         } else {
             UnsupportedView(reason: "The \(type.rawValue) dashboard is not available yet")
