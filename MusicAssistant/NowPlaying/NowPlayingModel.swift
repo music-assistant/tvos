@@ -162,12 +162,16 @@ public final class NowPlayingModel {
 
     // MARK: - Transport
 
-    /// Which transport controls the displayed player/queue supports:
-    /// play/pause needs the player's `pause` feature; next/previous work
-    /// through the active MA queue regardless of native player support (and
-    /// need the `next_previous` feature otherwise); seeking needs a known item
-    /// duration on an active queue (live radio has none), or the native `seek`
-    /// feature when another source is active.
+    /// Which transport controls the displayed player/queue supports, mirroring
+    /// the frontend's control buttons. On an active MA queue, next/previous come
+    /// from the queue position (a following / earlier item, or repeat-all), so a
+    /// single live/radio stream at index 0 hides previous; seeking needs a known
+    /// item duration (live radio has none). For a non-queue source they fall back
+    /// to the native `next_previous` / `seek` features, but only while the player
+    /// is actually playing something (`current_media`). Play/pause needs the
+    /// player's `pause` feature.
+    /// (A source that advertises its own `can_next_previous`/`can_seek` — e.g.
+    /// Spotify Connect — isn't modelled yet and would override this.)
     public var controls: TransportCapabilities {
         guard let player, player.available else { return .none }
         let queueActive = queue?.active == true
@@ -176,13 +180,16 @@ public final class NowPlayingModel {
         let canNext: Bool
         let canSeek: Bool
         if queueActive {
-            canPrevious = queue?.currentItem != nil
-            canNext = queue?.nextItem != nil || queue?.repeatMode == .all
+            let index = queue?.currentIndex ?? 0
+            let itemCount = queue?.items ?? 0
+            canPrevious = index > 0 || queue?.repeatMode == .all
+            canNext = index < itemCount - 1 || queue?.nextItem != nil || queue?.repeatMode == .all
             canSeek = (currentItemDuration ?? 0) > 0
         } else {
-            canPrevious = player.supports(.nextPrevious)
-            canNext = player.supports(.nextPrevious)
-            canSeek = player.supports(.seek)
+            let hasMedia = player.currentMedia != nil
+            canPrevious = hasMedia && player.supports(.nextPrevious)
+            canNext = hasMedia && player.supports(.nextPrevious)
+            canSeek = hasMedia && player.supports(.seek)
         }
         return TransportCapabilities(
             canPlayPause: canPlayPause,

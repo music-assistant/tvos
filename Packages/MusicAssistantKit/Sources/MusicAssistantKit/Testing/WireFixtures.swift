@@ -94,16 +94,18 @@ public enum WireFixtures {
         elapsed: Double = 42.5,
         currentItem: String? = queueItemJSON,
         nextItem: String? = nil,
-        active: Bool = true
+        active: Bool = true,
+        items: Int = 25,
+        currentIndex: Int = 3
     ) -> String {
         let item = currentItem ?? "null"
         let next = nextItem ?? "null"
         return """
             {"queue_id":"\(queueId)","active":\(active),"display_name":"Living Room",\
-            "available":true,"items":25,"shuffle_enabled":false,"repeat_mode":"off",\
+            "available":true,"items":\(items),"shuffle_enabled":false,"repeat_mode":"off",\
             "crossfade_enabled":false,"autoplay_enabled":true,\
             "smart_fades_active":false,"smart_shuffle_active":false,\
-            "current_index":3,"index_in_buffer":4,"elapsed_time":\(elapsed),\
+            "current_index":\(currentIndex),"index_in_buffer":4,"elapsed_time":\(elapsed),\
             "elapsed_time_last_updated":1753221000.25,"playback_speed":1.0,\
             "state":"\(state)","current_item":\(item),"next_item":\(next),\
             "sources":[],"flow_mode":false,"resume_pos":0,"is_dynamic":false,\

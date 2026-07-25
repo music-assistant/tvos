@@ -39,14 +39,35 @@ struct TransportCapabilityTests {
         return model
     }
 
-    @Test("an active queue enables previous and seek; next needs a next item")
+    @Test("mid-queue enables previous, next and seek")
     func activeQueueBaseline() {
         let model = makeModel()
         let controls = model.controls
         #expect(controls.canPlayPause)
         #expect(controls.canPrevious)
-        #expect(!controls.canNext)
+        #expect(controls.canNext)
         #expect(controls.canSeek)
+    }
+
+    @Test("the last item in a queue disables next")
+    func lastItemDisablesNext() {
+        let model = makeModel(
+            queueJSON: WireFixtures.playerQueueJSON(items: 4, currentIndex: 3)
+        )
+        #expect(model.controls.canPrevious)
+        #expect(!model.controls.canNext)
+    }
+
+    @Test("a single live/radio stream hides previous and next")
+    func singleRadioStreamHasNoSkip() {
+        let model = makeModel(
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: Self.radioItemJSON, items: 1, currentIndex: 0
+            )
+        )
+        #expect(!model.controls.canPrevious)
+        #expect(!model.controls.canNext)
+        #expect(!model.controls.canSeek)
     }
 
     @Test("a queued next item enables the next control")
