@@ -1,0 +1,235 @@
+# Releasing the Music Assistant tvOS app
+
+This app ships to the Apple **App Store**, with pre-releases going to **TestFlight**.
+Building, signing and uploading are automated by
+[`.github/workflows/release.yml`](../.github/workflows/release.yml), driven by
+[fastlane](../fastlane/Fastfile). CI (`ci.yml`) still runs the tests on every push
+and PR — the release workflow is separate and only runs on tags, releases, or a
+manual trigger.
+
+No certificates, keys, or passwords live in the repository. Everything Apple-side
+is supplied through **GitHub Secrets**.
+
+---
+
+## How a build is routed
+
+| Trigger | Goes to |
+| --- | --- |
+| Push a tag `vX.Y.Z-beta.N` (or `-rc`, `-alpha`) | TestFlight (`beta` lane) |
+| Push a tag `vX.Y.Z` | App Store (`release` lane) |
+| Publish a GitHub Release marked **pre-release** | TestFlight |
+| Publish a GitHub Release (not pre-release) | App Store |
+| Run the workflow manually → `testflight` | TestFlight |
+| Run the workflow manually → `appstore` | App Store |
+
+- **Marketing version** (`CFBundleShortVersionString`) is taken from the tag:
+  `v0.1.0-beta.2` → `0.1.0`. It must be dotted-numeric, so the pre-release suffix
+  is stripped; the build number keeps beta uploads distinct.
+- **Build number** (`CFBundleVersion`) is the GitHub Actions **run number**, so it
+  increases automatically on every run. App Store Connect requires each upload for
+  a given version to have a higher build number than the last.
+
+> Pick **one** flow. If you both push a `v*` tag and publish a GitHub Release for
+> the same tag, the workflow runs twice. Using GitHub Releases is recommended
+> because the release body becomes the TestFlight "What to Test" text.
+
+---
+
+## One-time Apple setup
+
+You need membership in the **Apple Developer Program** and access to
+**App Store Connect** with the *App Manager* (or *Admin*) role.
+
+### 1. Create the App Store Connect app record
+
+1. App Store Connect → **Apps** → **+** → **New App**.
+2. Platform **tvOS**, Bundle ID **`io.music-assistant.tvos`**
+   (register it first under *Certificates, Identifiers & Profiles → Identifiers*
+   if it isn't listed), SKU e.g. `music-assistant-tvos`, primary language English.
+
+The app record must exist before the first upload — fastlane uploads to it, it
+does not create it.
+
+### 2. Create an App Store Connect API key
+
+Used for authentication, uploads, and (for the manual-certificate signing option)
+automatic provisioning.
+
+1. App Store Connect → **Users and Access** → **Integrations** → **App Store Connect API**.
+2. Create a **Team Key** with the **App Manager** role.
+3. Note the **Issuer ID** (UUID, top of the page) and the key's **Key ID**.
+4. Download the **`AuthKey_<KEYID>.p8`** — Apple lets you download it **once**. Keep it safe.
+
+### 3. Code signing
+
+You need an **Apple Distribution** certificate and an **App Store** provisioning
+profile for `io.music-assistant.tvos`. Choose **one** of the two options below and
+set the matching secrets.
+
+#### Option A — fastlane match (recommended for teams)
+
+Certificates and profiles are stored, encrypted, in a private git repo and pulled
+on CI. One-time bootstrap on a Mac that has the signing identity (or that is
+allowed to create one):
+
+```sh
+# In a checkout of this repo, after `bundle install`:
+bundle exec fastlane match init          # point it at a NEW private git repo
+MATCH_PASSWORD='<choose-a-passphrase>' \
+  bundle exec fastlane match appstore    # creates + stores the cert and profile
+```
+
+Then set `MATCH_GIT_URL`, `MATCH_PASSWORD`, and `MATCH_GIT_BASIC_AUTHORIZATION`
+(see below). CI runs match in **readonly** mode and never modifies the repo.
+
+#### Option B — import a distribution certificate (.p12)
+
+Simplest if you already have a distribution certificate. The App Store
+provisioning profile is created/updated automatically at build time (via
+`-allowProvisioningUpdates` + the API key), so you only provide the certificate.
+
+1. In **Keychain Access**, select your *Apple Distribution* certificate **and** its
+   private key → right-click → **Export 2 items…** → save as `distribution.p12`
+   with a password.
+2. Base64-encode it (see below) → `BUILD_CERTIFICATE_P12_BASE64`, and set
+   `P12_PASSWORD` to the export password.
+
+---
+
+## GitHub Secrets
+
+Create these under **Settings → Secrets and variables → Actions → New repository secret**.
+
+### Always required
+
+| Secret | Contents |
+| --- | --- |
+| `ASC_KEY_ID` | The API key's **Key ID** (e.g. `2X9R4HXF34`). |
+| `ASC_ISSUER_ID` | The API key **Issuer ID** (UUID). |
+| `ASC_KEY_P8_BASE64` | Base64 of the `AuthKey_<KEYID>.p8` file. |
+| `APPLE_TEAM_ID` | Your 10-character Apple Developer **Team ID** (e.g. `ABCDE12345`). |
+
+### Optional
+
+| Secret | Contents |
+| --- | --- |
+| `ASC_TEAM_ID` | App Store Connect team id — only needed if your Apple account belongs to more than one App Store Connect team. |
+
+### Signing — set the group matching your chosen option
+
+**Option A (match):**
+
+| Secret | Contents |
+| --- | --- |
+| `MATCH_GIT_URL` | HTTPS URL of the private match certificates repo. |
+| `MATCH_PASSWORD` | The passphrase used to encrypt the match repo. |
+| `MATCH_GIT_BASIC_AUTHORIZATION` | Base64 of `username:personal_access_token` granting read access to the match repo. |
+
+**Option B (imported .p12):**
+
+| Secret | Contents |
+| --- | --- |
+| `BUILD_CERTIFICATE_P12_BASE64` | Base64 of the distribution `.p12`. |
+| `P12_PASSWORD` | Password protecting the `.p12`. |
+
+The pipeline picks the signing path automatically: if `MATCH_GIT_URL` is set it
+uses match, otherwise it uses the imported `.p12`. If neither is configured the
+build fails with a clear message.
+
+### Base64-encoding the files
+
+On macOS:
+
+```sh
+base64 -i AuthKey_2X9R4HXF34.p8 | pbcopy      # -> ASC_KEY_P8_BASE64
+base64 -i distribution.p12       | pbcopy      # -> BUILD_CERTIFICATE_P12_BASE64
+
+# For MATCH_GIT_BASIC_AUTHORIZATION:
+printf '%s' 'git-username:ghp_yourPAT' | base64 | pbcopy
+```
+
+(On Linux add `-w0` to avoid line wrapping. Wrapped base64 is fine here — the
+pipeline decodes tolerantly — but unwrapped is tidier.) Paste the clipboard
+contents as the secret value. Never commit the raw `.p8`, `.p12`, or profile;
+`.gitignore` already blocks them.
+
+---
+
+## Cutting a build
+
+### TestFlight beta
+
+Any of:
+
+- **Tag:** `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`
+- **GitHub Release:** publish a release for the tag with **"Set as a pre-release"** ticked.
+- **Manually:** Actions → **Release** → **Run workflow** → target **testflight**
+  (optionally set a version).
+
+The build appears in App Store Connect → TestFlight after Apple finishes
+processing (a few minutes).
+
+### App Store release
+
+Any of:
+
+- **Tag:** `git tag v0.1.0 && git push origin v0.1.0`
+- **GitHub Release:** publish a normal (non-pre-release) release.
+- **Manually:** Actions → **Release** → **Run workflow** → target **appstore**.
+
+By default this **only uploads the binary** — it does not submit for review. To
+submit automatically (only once metadata and screenshots already exist), run the
+workflow manually with **submit_for_review** checked.
+
+---
+
+## What still has to be done by hand
+
+Some steps can't be automated, or only make sense to do once:
+
+1. **App record & bundle id** — created once (see above).
+2. **Export compliance** — on the first TestFlight/App Store build, App Store
+   Connect asks about encryption. The app uses only standard networking, so the
+   usual answer is "no non-exempt encryption". You can make this permanent by
+   adding `ITSAppUsesNonExemptEncryption = false` to the app's Info section in
+   `project.yml` if desired.
+3. **TestFlight test info** — for **external** testers, fill in the test
+   information and beta app description, and pass Apple's one-time Beta App Review.
+   Internal testers (your team) get builds immediately with no review.
+4. **App Store metadata & screenshots** — name, subtitle, description, keywords,
+   support URL, category, age rating, privacy details, and **Apple TV
+   screenshots** (1920×1080 or 3840×2160). Enter these in App Store Connect before
+   the first App Store submission.
+5. **Submit for review** — the first App Store submission is best done by hand in
+   App Store Connect once everything above is in place. After that you can use the
+   manual `submit_for_review` option.
+
+### Optional: manage metadata with fastlane
+
+Metadata and screenshots can later be version-controlled and pushed with
+[`deliver`](https://docs.fastlane.tools/actions/deliver/):
+
+```sh
+bundle exec fastlane deliver init      # pull current metadata into fastlane/metadata
+# edit fastlane/metadata + fastlane/screenshots, then:
+bundle exec fastlane deliver --platform appletvos
+```
+
+If you adopt this, drop `skip_metadata`/`skip_screenshots` from the `release`
+lane. It's intentionally left out of the automated pipeline for now so the first
+release stays under manual control.
+
+---
+
+## Local dry runs (no upload)
+
+You can validate the fastlane setup locally without touching Apple:
+
+```sh
+bundle install
+bundle exec fastlane lanes        # list lanes
+```
+
+A full `fastlane beta`/`release` run needs the secrets above exported in your
+shell and a real signing identity, so it's normally only run on CI.
