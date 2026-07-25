@@ -21,3 +21,25 @@ Package.resolved
 *.log
 timeline.xctimeline
 playground.xcworkspace
+
+# Code signing & App Store Connect secrets — never commit these
+*.p8
+AuthKey_*.p8
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+
+# Local secret/env files
+.env
+.env.*
+fastlane/.env
+fastlane/.env.*
+
+# fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/test_output/
+fastlane/screenshots/**/*.png
+vendor/bundle/
