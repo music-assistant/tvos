@@ -1,9 +1,13 @@
 import MusicAssistantKit
 import SwiftUI
 
-/// Focusable transport bar overlaid on Now Playing. Only capability-gated
-/// controls are rendered; focus starts on play/pause and every interaction is
-/// reported so the owner can reset its auto-hide timer.
+/// Capability-gated transport bar shown on Now Playing.
+///
+/// In its active state it is focusable: focus starts on play/pause and every
+/// interaction is reported so the owner can reset its auto-hide timer. In its
+/// resting state (`isActive == false`) it renders the same controls as a dimmed,
+/// non-focusable hint so a viewer knows the controls exist before touching the
+/// remote.
 struct TransportControlBar: View {
     enum Control: Hashable {
         case previous, seekBack, playPause, seekForward, next
@@ -11,6 +15,8 @@ struct TransportControlBar: View {
 
     let capabilities: TransportCapabilities
     let playbackState: PlaybackState
+    /// When false the bar is a dimmed, non-interactive resting hint.
+    var isActive: Bool = true
     let onAction: (TransportAction) -> Void
     let onSeekRelative: (Double) -> Void
     let onInteraction: () -> Void
@@ -52,6 +58,7 @@ struct TransportControlBar: View {
         .padding(.horizontal, 60)
         .padding(.vertical, 34)
         .background(.ultraThinMaterial, in: Capsule())
+        .opacity(isActive ? 1 : 0.55)
         .defaultFocus($focused, defaultControl)
         .onChange(of: focused) {
             onInteraction()
@@ -66,18 +73,28 @@ struct TransportControlBar: View {
         return .seekForward
     }
 
+    @ViewBuilder
     private func controlButton(
         _ control: Control, systemImage: String, prominent: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
-        Button {
-            action()
-            onInteraction()
-        } label: {
+        if isActive {
+            Button {
+                action()
+                onInteraction()
+            } label: {
+                Image(systemName: systemImage)
+            }
+            .buttonStyle(TransportButtonStyle(prominent: prominent))
+            .focused($focused, equals: control)
+        } else {
+            // Resting hint: the same glyph, unfocusable and in its dim state.
             Image(systemName: systemImage)
+                .font(.system(size: prominent ? 40 : 30, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: prominent ? 116 : 92, height: prominent ? 116 : 92)
+                .background(Circle().fill(.white.opacity(0.14)))
         }
-        .buttonStyle(TransportButtonStyle(prominent: prominent))
-        .focused($focused, equals: control)
     }
 }
 

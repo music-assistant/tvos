@@ -16,17 +16,14 @@ struct MusicQuizDashboardView: View {
     @State private var revealArtworkURL: URL?
 
     var body: some View {
-        ZStack {
-            background
-            VStack(spacing: 54) {
-                header
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .padding(.horizontal, 120)
-            .padding(.vertical, 90)
+        VStack(spacing: 54) {
+            header
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .ignoresSafeArea()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .dashboardContentPadding()
+        .dashboardBackground { background }
         .task(id: revealImageURL) {
             await loadRevealArtwork()
         }

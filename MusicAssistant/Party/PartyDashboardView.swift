@@ -16,19 +16,16 @@ struct PartyDashboardView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack {
-                background
-                HStack(spacing: 90) {
-                    joinPanel
-                        .frame(width: min(geometry.size.width * 0.4, 720))
-                    playbackPanel(size: geometry.size)
-                        .frame(maxWidth: .infinity)
-                }
-                .padding(.horizontal, 120)
-                .padding(.vertical, 90)
+            HStack(spacing: 90) {
+                joinPanel
+                    .frame(width: min(geometry.size.width * 0.4, 720))
+                playbackPanel(size: geometry.size)
+                    .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .dashboardContentPadding()
         }
-        .ignoresSafeArea()
+        .dashboardBackground { background }
         .task(id: model.playback?.artworkURL(origin: serverOrigin)) {
             await loadArtwork()
         }
@@ -60,6 +57,7 @@ struct PartyDashboardView: View {
 
     private var joinPanel: some View {
         VStack(alignment: .leading, spacing: 40) {
+            Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 10) {
                 Text("PARTY")
                     .font(.system(size: 22, weight: .semibold))
@@ -74,6 +72,7 @@ struct PartyDashboardView: View {
             qrCard
             Spacer(minLength: 0)
         }
+        .frame(maxHeight: .infinity)
     }
 
     @ViewBuilder

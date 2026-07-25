@@ -3,12 +3,13 @@ import MusicAssistantKit
 
 /// Fullscreen Now Playing dashboard, designed for TV viewing distance.
 ///
-/// The ambient screen is display-only. Interacting with the Siri Remote reveals
-/// transient, focusable overlays on top of it: a swipe up (or select) brings up
-/// the transport bar, a swipe down brings up the player picker, horizontal
-/// swipes skip tracks and the dedicated Play/Pause button toggles playback.
-/// The transport bar auto-hides after a spell of inactivity; Menu dismisses an
-/// overlay back to the ambient screen.
+/// The resting screen shows the artwork, metadata and a dimmed transport bar so
+/// a viewer knows what is controllable. Interacting with the Siri Remote reveals
+/// focusable overlays: a swipe up (or select) brightens the transport bar into
+/// its live, focusable form, a swipe down brings up the player picker, horizontal
+/// swipes skip tracks and the dedicated Play/Pause button toggles playback. After
+/// a spell of inactivity the live bar relaxes back to its dimmed resting state
+/// (never fully hidden); Menu dismisses an overlay back to the resting screen.
 struct NowPlayingView: View {
     let model: NowPlayingModel
     let serverOrigin: URL
@@ -36,12 +37,11 @@ struct NowPlayingView: View {
         let controls = presentation.kind == .playing ? model.controls : .none
         GeometryReader { geometry in
             ZStack {
-                background
                 content(presentation: presentation, size: geometry.size)
                 interactionLayer(controls: controls, presentation: presentation)
             }
         }
-        .ignoresSafeArea()
+        .dashboardBackground { background }
         .onPlayPauseCommand {
             apply(NowPlayingInteraction.onPlayPause(overlay: overlay, controls: controls))
         }
@@ -104,21 +104,22 @@ struct NowPlayingView: View {
                     .foregroundStyle(.white.opacity(0.35))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .dashboardContentPadding()
     }
 
     private func playing(presentation: NowPlayingPresentation, size: CGSize) -> some View {
         HStack(spacing: 80) {
-            artworkView(side: min(size.height * 0.55, size.width * 0.38))
-            VStack(alignment: .leading, spacing: 0) {
-                Spacer()
+            artworkView(side: min(size.height * 0.6, size.width * 0.4))
+            VStack(alignment: .leading, spacing: 36) {
                 trackInfo(presentation: presentation)
-                Spacer()
-                bottomBar(presentation: presentation)
+                progressSection(presentation: presentation)
+                metadataRow(presentation: presentation)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 120)
-        .padding(.vertical, 90)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .dashboardContentPadding()
     }
 
     private func artworkView(side: CGFloat) -> some View {
@@ -164,22 +165,20 @@ struct NowPlayingView: View {
         }
     }
 
-    private func bottomBar(presentation: NowPlayingPresentation) -> some View {
-        VStack(alignment: .leading, spacing: 26) {
-            progressSection(presentation: presentation)
-            HStack(spacing: 22) {
-                Image(systemName: stateGlyph(presentation.playbackState))
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.65))
-                if let next = presentation.upNext, presentation.playbackState != .idle {
-                    upNextView(next)
-                }
-                Spacer()
-                if let playerName = presentation.playerName {
-                    Text(playerName)
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white.opacity(0.35))
-                }
+    /// State glyph, Up Next and the player name, sitting under the progress bar.
+    private func metadataRow(presentation: NowPlayingPresentation) -> some View {
+        HStack(spacing: 22) {
+            Image(systemName: stateGlyph(presentation.playbackState))
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.65))
+            if let next = presentation.upNext, presentation.playbackState != .idle {
+                upNextView(next)
+            }
+            Spacer()
+            if let playerName = presentation.playerName {
+                Text(playerName)
+                    .font(.system(size: 26))
+                    .foregroundStyle(.white.opacity(0.35))
             }
         }
     }
@@ -294,6 +293,12 @@ struct NowPlayingView: View {
             if overlay == .none {
                 ambientCatcher(controls: controls)
             }
+            // Resting hint: the transport bar stays visible (dimmed) at rest so a
+            // viewer knows the controls exist; a swipe up/select reveals the live,
+            // focusable bar in its place.
+            if overlay == .none, presentation.kind == .playing, controls.any {
+                restingControls(controls: controls, presentation: presentation)
+            }
             if overlay == .picker {
                 Color.black.opacity(0.5)
                     .ignoresSafeArea()
@@ -306,6 +311,28 @@ struct NowPlayingView: View {
                 pickerOverlay
             }
         }
+    }
+
+    /// Dimmed, non-interactive transport bar shown on the resting screen. It sits
+    /// where the live bar appears so revealing the controls reads as a brighten
+    /// in place rather than a bar sliding in from nowhere.
+    private func restingControls(
+        controls: TransportCapabilities, presentation: NowPlayingPresentation
+    ) -> some View {
+        VStack {
+            Spacer()
+            TransportControlBar(
+                capabilities: controls,
+                playbackState: presentation.playbackState,
+                isActive: false,
+                onAction: { _ in },
+                onSeekRelative: { _ in },
+                onInteraction: {}
+            )
+            .padding(.bottom, 40)
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 
     /// Invisible focusable surface that captures ambient remote input.
@@ -338,9 +365,9 @@ struct NowPlayingView: View {
                 onSeekRelative: { onSeekRelative($0) },
                 onInteraction: { registerInteraction() }
             )
-            .padding(.bottom, 80)
+            .padding(.bottom, 40)
         }
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.opacity)
         .onExitCommand {
             hideOverlay()
         }
