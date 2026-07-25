@@ -98,7 +98,6 @@ platform :tvos do
     build_app(
       output_directory: OUTPUT_DIR,
       output_name: IPA_NAME,
-      api_key: api_key,
       xcargs: xcargs.join(" "),
       export_options: export_options
     )
@@ -135,11 +134,17 @@ platform :tvos do
       )
       { style: "manual", profile_name: "match AppStore #{APP_IDENTIFIER}" }
     elsif !ENV["BUILD_CERTIFICATE_P12_BASE64"].to_s.strip.empty?
-      # Distribution certificate provided as a base64 .p12 secret. The App Store
-      # provisioning profile is created/updated automatically at archive time
-      # via -allowProvisioningUpdates and the App Store Connect API key.
+      # Distribution certificate provided as a base64 .p12 secret. build_app cannot
+      # authenticate with the API key itself, so fetch (or create) the App Store
+      # profile here with sigh and sign manually against it.
       import_distribution_certificate
-      { style: "automatic", profile_name: nil }
+      get_provisioning_profile(
+        app_identifier: APP_IDENTIFIER,
+        api_key: api_key,
+        platform: "tvos",
+        readonly: false
+      )
+      { style: "manual", profile_name: lane_context[SharedValues::SIGH_NAME] }
     else
       UI.user_error!(
         "No code signing configured. Set MATCH_GIT_URL (fastlane match) or " \
