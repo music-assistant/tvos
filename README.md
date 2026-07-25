@@ -1,71 +1,68 @@
 # Music Assistant for Apple TV
 
-Native tvOS app that turns an Apple TV into a fullscreen **Music Assistant dashboard
-endpoint**: Now Playing first, with Party and Music Quiz dashboards following in the same app.
+Turn an Apple TV into a beautiful, fullscreen display for your [Music Assistant](https://www.music-assistant.io/) server — Now Playing, Party mode, and Music Quiz, shown natively on the big screen while your music keeps playing.
 
-The [Music Assistant server](https://github.com/music-assistant/server) discovers eligible
-Apple TVs through its AirPlay provider (Companion protocol), registers them as dashboard
-endpoints, and launches this app on demand with a custom URI. The app renders dashboards
-natively in SwiftUI — no embedded browser, no streamed video — talking to the server over its
-public WebSocket API with either a stored account or a short-lived guest viewer session.
+It's a native tvOS app (no browser, no video streaming): the Apple TV connects directly to your Music Assistant server over your local network and renders each screen live.
 
-## Status
+## What you can show
 
-Early development. Current scope (phase 1 + 2):
+- **Now Playing** — fullscreen artwork, title/artist, progress, what's up next, and playback controls from the Siri Remote. Pick which player or speaker to follow.
+- **Party** — a join QR code so guests can add songs from their phones, alongside what's currently playing.
+- **Music Quiz** — the shared game screen for a Music Assistant quiz: questions, answers, the reveal, scores and the final podium.
 
-- server discovery (Bonjour) + manual entry, authentication, Keychain credential storage;
-- cold/warm launch handling of the `musicassistant://` custom URI;
-- guest dashboard sessions (one-time viewer code exchange);
-- fullscreen native Now Playing with live updates and reconnect handling.
+The Apple TV is a *display* — starting a screen on it never interrupts your audio, and normal AirPlay to the same Apple TV keeps working.
 
-Out of scope for the first release: browsing/search/queue-editing UI, Siri Remote transport
-forwarding, AirPlay mirroring, iPhone/iPad/macOS targets.
+## What you need
 
-## How it fits together
+- An **Apple TV HD or Apple TV 4K** running **tvOS 17 or later**.
+- A running **Music Assistant server** reachable on the same local network.
+- Either a Music Assistant account, or a guest link — the app supports both (see below).
 
-1. The AirPlay provider registers an Apple TV as a dashboard device when it is Companion-paired,
-   available, and reports this app as installed.
-2. A cast action in Music Assistant resolves a dashboard URL and launches this app through
-   Companion with `musicassistant://dashboard/show?...`.
-3. The app authenticates (stored account, else the URL's guest code), connects to `/ws`,
-   fetches a snapshot, subscribes to events, and renders the dashboard.
-4. Hiding the dashboard removes the server-side session; the app sees its session disappear and
-   returns to idle on its own.
+## Getting the app
 
-The normative server↔app contract lives in [`docs/launch-contract.md`](docs/launch-contract.md).
+The app is in active development. A TestFlight beta and an App Store release are planned; until then you can build it from source (see [Development](#development)). Once TestFlight is live, install links will be added here.
+
+## Using it
+
+1. Open **Music Assistant** (mobile app or web) and start playing music, a party, or a quiz.
+2. Use the **cast / display** action and choose your Apple TV. The app opens on the TV and shows the screen you picked.
+3. The Apple TV connects to your server:
+   - if it already has a saved account for that server, it reuses it;
+   - otherwise it joins with the short-lived guest access from the cast, scoped to just that screen.
+4. Switch or hide the screen from Music Assistant at any time — the Apple TV returns to idle on its own.
+
+**On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in.
+
+**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; Menu returns to idle. The app never hijacks normal tvOS navigation.
+
+**If casting doesn't launch the app automatically**, just open Music Assistant on the Apple TV and trigger the cast again — that's the manual fallback.
+
+## Privacy
+
+The app talks only to your Music Assistant server on your local network. Guest access is temporary and limited to the screen being shown.
 
 ## Development
 
-Requirements: Xcode 26+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), a tvOS simulator
-runtime (`xcodebuild -downloadPlatform tvOS`).
+Requirements: Xcode 26+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and a tvOS simulator runtime (`xcodebuild -downloadPlatform tvOS`).
 
 ```sh
-xcodegen generate                 # produces MusicAssistant.xcodeproj from project.yml
+xcodegen generate                 # generate MusicAssistant.xcodeproj from project.yml
 open MusicAssistant.xcodeproj
 ```
 
-Run unit tests from Xcode or:
+Run the tests:
 
 ```sh
+swift test --package-path Packages/MusicAssistantKit          # reusable client library
 xcodebuild test -project MusicAssistant.xcodeproj -scheme MusicAssistant \
   -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'
 ```
 
-- Deployment target: tvOS 17.0. Swift 6 (strict concurrency).
-- Bundle identifier: `io.music-assistant.tvos`; URL scheme: `musicassistant`.
+- Deployment target tvOS 17.0, Swift 6, no third-party runtime dependencies.
 - The project file is generated — edit `project.yml`, not the `.xcodeproj`.
-
-The reusable Music Assistant client (websocket transport and envelopes, tolerant
-wire models, reconnect/backoff, auth flows, Bonjour discovery) lives in a local
-Swift package at [`Packages/MusicAssistantKit`](Packages/MusicAssistantKit)
-(platforms: tvOS 17, iOS 17, macOS 14). It builds and tests standalone:
-
-```sh
-swift test --package-path Packages/MusicAssistantKit
-```
-
-App-specific policy stays in the app target: the launch-URI contract, dashboard
-session lifecycle, Keychain token storage, views and idle-timer handling.
+- The reusable client (websocket transport, tolerant wire models, auth, discovery) lives in the local Swift package [`Packages/MusicAssistantKit`](Packages/MusicAssistantKit); the app layers the launch-URI handling, dashboard routing, Keychain storage and the SwiftUI screens on top.
+- The server↔app launch contract is documented in [`docs/launch-contract.md`](docs/launch-contract.md).
+- Cutting TestFlight/App Store builds: see [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## License
 
