@@ -14,6 +14,8 @@ require "tmpdir"
 default_platform(:tvos)
 
 APP_IDENTIFIER = "io.music-assistant.tvos".freeze
+APP_TARGET     = "MusicAssistant".freeze
+XCODE_PROJECT  = "MusicAssistant.xcodeproj".freeze
 INFO_PLIST     = "MusicAssistant/Info.plist".freeze
 OUTPUT_DIR     = "build".freeze
 IPA_NAME       = "MusicAssistant.ipa".freeze
@@ -72,11 +74,7 @@ platform :tvos do
     stamp_version(version: options[:version], build: options[:build])
     signing = configure_code_signing(api_key: api_key)
 
-    xcargs = [
-      "DEVELOPMENT_TEAM=#{fetch_env('APPLE_TEAM_ID')}",
-      "CODE_SIGNING_ALLOWED=YES",
-      "CODE_SIGNING_REQUIRED=YES"
-    ]
+    xcargs = ["CODE_SIGNING_ALLOWED=YES"]
     export_options = {
       signingStyle: signing[:style],
       teamID: fetch_env("APPLE_TEAM_ID"),
@@ -86,12 +84,25 @@ platform :tvos do
     }
 
     if signing[:style] == "manual"
-      xcargs << "CODE_SIGN_STYLE=Manual"
-      xcargs << 'CODE_SIGN_IDENTITY="Apple Distribution"'
-      xcargs << %(PROVISIONING_PROFILE_SPECIFIER="#{signing[:profile_name]}")
+      # Scope signing to the app target: passing a profile as a global build
+      # setting also hits the Swift package targets, which reject profiles.
+      update_code_signing_settings(
+        path: XCODE_PROJECT,
+        targets: [APP_TARGET],
+        use_automatic_signing: false,
+        team_id: fetch_env("APPLE_TEAM_ID"),
+        code_sign_identity: "Apple Distribution",
+        bundle_identifier: APP_IDENTIFIER,
+        profile_name: signing[:profile_name]
+      )
       export_options[:provisioningProfiles] = { APP_IDENTIFIER => signing[:profile_name] }
     else
-      xcargs << "CODE_SIGN_STYLE=Automatic"
+      update_code_signing_settings(
+        path: XCODE_PROJECT,
+        targets: [APP_TARGET],
+        use_automatic_signing: true,
+        team_id: fetch_env("APPLE_TEAM_ID")
+      )
       xcargs << "-allowProvisioningUpdates"
     end
 
