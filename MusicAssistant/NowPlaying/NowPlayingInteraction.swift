@@ -1,3 +1,4 @@
+import MusicAssistantKit
 import SwiftUI
 
 /// Pure mapping from a Siri Remote input to a Now Playing overlay transition and
@@ -53,16 +54,23 @@ enum NowPlayingInteraction {
         }
     }
 
-    /// Resolve the dedicated Play/Pause remote button. It toggles playback
-    /// whenever the capability exists and surfaces the transport bar for visual
-    /// confirmation, except while the picker is open, which keeps its focus.
+    /// Resolve the dedicated Play/Pause remote button. It dispatches the center
+    /// control's action — play/pause, or Stop while a live stream is playing —
+    /// whenever a center control exists, and surfaces the transport bar for
+    /// visual confirmation, except while the picker is open, which keeps focus.
     ///
     /// :param overlay: The overlay currently shown.
     /// :param controls: The displayed player's transport capabilities.
-    static func onPlayPause(overlay: Overlay, controls: TransportCapabilities) -> Outcome {
-        guard controls.canPlayPause else { return Outcome(overlay: overlay, action: nil) }
+    /// :param playbackState: The current effective playback state, which decides
+    ///   whether the button pauses or stops a live stream.
+    static func onPlayPause(
+        overlay: Overlay, controls: TransportCapabilities, playbackState: PlaybackState
+    ) -> Outcome {
+        guard let center = controls.centerControl(playbackState: playbackState) else {
+            return Outcome(overlay: overlay, action: nil)
+        }
         let resolved: Overlay = overlay == .picker ? .picker : .transport
-        return Outcome(overlay: resolved, action: .playPause)
+        return Outcome(overlay: resolved, action: center.action)
     }
 
     /// Resolve a select/click on the ambient surface: reveal the transport bar

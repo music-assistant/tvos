@@ -30,6 +30,8 @@ public struct UpNextInfo: Sendable, Equatable {
 /// then sent to the server, which reconciles through its regular events.
 public enum TransportAction: Sendable, Equatable {
     case playPause
+    /// Terminate playback (live/radio streams that stop rather than pause).
+    case stop
     case next
     case previous
     case seek(position: Double)
@@ -38,15 +40,61 @@ public enum TransportAction: Sendable, Equatable {
 /// Which transport controls are meaningful for the displayed player and queue.
 public struct TransportCapabilities: Sendable, Equatable {
     public var canPlayPause: Bool
+    /// Whether the center control surfaces a Stop (terminating playback) instead
+    /// of Pause while a live/radio stream is playing. Mirrors the frontend
+    /// PlayBtn `showStop`: a live source that can't be paused is stopped instead.
+    public var showStop: Bool
     public var canPrevious: Bool
     public var canNext: Bool
     public var canSeek: Bool
 
-    public var any: Bool { canPlayPause || canPrevious || canNext || canSeek }
+    public init(
+        canPlayPause: Bool,
+        showStop: Bool = false,
+        canPrevious: Bool,
+        canNext: Bool,
+        canSeek: Bool
+    ) {
+        self.canPlayPause = canPlayPause
+        self.showStop = showStop
+        self.canPrevious = canPrevious
+        self.canNext = canNext
+        self.canSeek = canSeek
+    }
+
+    /// Whether a center play/pause/stop control should be offered at all.
+    public var hasPlayPauseControl: Bool { canPlayPause || showStop }
+
+    public var any: Bool { hasPlayPauseControl || canPrevious || canNext || canSeek }
 
     public static let none = TransportCapabilities(
         canPlayPause: false, canPrevious: false, canNext: false, canSeek: false
     )
+
+    /// How the center control should render and behave for a given state.
+    public struct CenterControl: Sendable, Equatable {
+        /// The action the button dispatches when pressed.
+        public var action: TransportAction
+        /// Whether it renders and acts as a Stop rather than play/pause.
+        public var isStop: Bool
+
+        public init(action: TransportAction, isStop: Bool) {
+            self.action = action
+            self.isStop = isStop
+        }
+    }
+
+    /// Resolve the center control for the given playback state, or nil when no
+    /// center control applies. A live stream surfaces Stop while playing — kept
+    /// available even without the pause feature — otherwise the button is a
+    /// normal play/pause gated on `canPlayPause`. Mirrors the frontend PlayBtn.
+    public func centerControl(playbackState: PlaybackState) -> CenterControl? {
+        if showStop, playbackState == .playing {
+            return CenterControl(action: .stop, isStop: true)
+        }
+        guard canPlayPause else { return nil }
+        return CenterControl(action: .playPause, isStop: false)
+    }
 }
 
 /// State source for the Now Playing dashboard: applies an authoritative
@@ -163,40 +211,74 @@ public final class NowPlayingModel {
     // MARK: - Transport
 
     /// Which transport controls the displayed player/queue supports, mirroring
-    /// the frontend's control buttons. On an active MA queue, next/previous come
+    /// the frontend's control buttons and their capability priority.
+    ///
+    /// Priority (NextBtn / PreviousBtn / PlayBtn.vue): an active AudioSource's
+    /// own flags win; otherwise the player's active source (resolved from
+    /// `source_list`) flags win; otherwise it falls back to the queue / native
+    /// player tier. In that fallback, on an active MA queue next/previous come
     /// from the queue position (a following / earlier item, or repeat-all), so a
-    /// single live/radio stream at index 0 hides previous; seeking needs a known
-    /// item duration (live radio has none). For a non-queue source they fall back
-    /// to the native `next_previous` / `seek` features, but only while the player
-    /// is actually playing something (`current_media`). Play/pause needs the
+    /// single live/radio stream at index 0 hides previous, and seeking needs a
+    /// known item duration (live radio has none); for a non-queue source they
+    /// fall back to the native `next_previous` / `seek` features while the player
+    /// is actually playing something (`current_media`), and play/pause needs the
     /// player's `pause` feature.
-    /// (A source that advertises its own `can_next_previous`/`can_seek` — e.g.
-    /// Spotify Connect — isn't modelled yet and would override this.)
     public var controls: TransportCapabilities {
         guard let player, player.available else { return .none }
-        let queueActive = queue?.active == true
-        let canPlayPause = player.supports(.pause)
+
+        let canPlayPause: Bool
         let canPrevious: Bool
         let canNext: Bool
         let canSeek: Bool
-        if queueActive {
+
+        if let sourceCaps = activeSourceCapabilities {
+            // Primary signal: the active (audio) source advertises its own flags.
+            canPlayPause = sourceCaps.canPlayPause
+            canPrevious = sourceCaps.canNextPrevious
+            canNext = sourceCaps.canNextPrevious
+            canSeek = sourceCaps.canSeek
+        } else if queue?.active == true {
             let index = queue?.currentIndex ?? 0
             let itemCount = queue?.items ?? 0
+            canPlayPause = player.supports(.pause)
             canPrevious = index > 0 || queue?.repeatMode == .all
             canNext = index < itemCount - 1 || queue?.nextItem != nil || queue?.repeatMode == .all
             canSeek = (currentItemDuration ?? 0) > 0
         } else {
             let hasMedia = player.currentMedia != nil
+            canPlayPause = player.supports(.pause)
             canPrevious = hasMedia && player.supports(.nextPrevious)
             canNext = hasMedia && player.supports(.nextPrevious)
             canSeek = hasMedia && player.supports(.seek)
         }
+
         return TransportCapabilities(
             canPlayPause: canPlayPause,
+            showStop: resolveShowStop(player: player),
             canPrevious: canPrevious,
             canNext: canNext,
             canSeek: canSeek
         )
+    }
+
+    /// The active audio source (music_assistant_models AudioSource): the current
+    /// queue item's media item when that item is itself a plugin AudioSource,
+    /// whose own capability flags drive the transport controls. Nil otherwise.
+    /// Mirrors the frontend `useActiveAudioSource` composable.
+    public var activeAudioSource: MediaItemRef? {
+        guard let media = currentItem?.mediaItem, media.isAudioSource else { return nil }
+        return media
+    }
+
+    /// The player's active source entry, resolved from its source list (frontend
+    /// `useActiveSource`).
+    public var activeSourceEntry: PlayerSource? { player?.activeSourceEntry }
+
+    /// Capability flags of the active-source tier — the active AudioSource first,
+    /// then the player's active source — or nil when neither is present, which is
+    /// where the controls fall back to the queue / native player tier.
+    public var activeSourceCapabilities: SourceCapabilities? {
+        activeAudioSource?.sourceCapabilities ?? activeSourceEntry?.capabilities
     }
 
     /// Apply a transport action to local state ahead of the server round-trip,
@@ -216,6 +298,18 @@ public final class NowPlayingModel {
                     capturedAt: now,
                     speed: anchor.speed,
                     isPlaying: target == .playing
+                )
+            }
+        case .stop:
+            // Stopping terminates playback: reflect idle and freeze the anchor.
+            optimisticState = .idle
+            optimisticExpiresAt = now.addingTimeInterval(Self.optimisticLifetime)
+            if let anchor {
+                self.anchor = ProgressAnchor(
+                    elapsed: anchor.elapsed(at: now),
+                    capturedAt: now,
+                    speed: anchor.speed,
+                    isPlaying: false
                 )
             }
         case .next, .previous:
@@ -313,6 +407,24 @@ public final class NowPlayingModel {
     /// Duration of the current queue item, if known.
     private var currentItemDuration: Double? {
         currentItem?.duration ?? currentItem?.mediaItem?.duration
+    }
+
+    /// Mirror the frontend PlayBtn `showStop`: while a live stream is playing,
+    /// the center control surfaces a Stop instead of Pause. An active AudioSource
+    /// or active source that can't pause stops; radio `current_media` always
+    /// stops. The order matches the frontend (audio source, then radio, then
+    /// the player's active source).
+    private func resolveShowStop(player: Player) -> Bool {
+        if let audio = activeAudioSource {
+            return !audio.sourceCapabilities.canPlayPause
+        }
+        if player.currentMedia?.mediaType == .radio {
+            return true
+        }
+        if let source = activeSourceEntry {
+            return !source.canPlayPause
+        }
+        return false
     }
 
     private func clearOptimisticState() {

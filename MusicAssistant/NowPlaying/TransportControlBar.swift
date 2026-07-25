@@ -35,13 +35,13 @@ struct TransportControlBar: View {
                     onSeekRelative(-15)
                 }
             }
-            if capabilities.canPlayPause {
+            if let center = capabilities.centerControl(playbackState: playbackState) {
                 controlButton(
                     .playPause,
-                    systemImage: playbackState == .playing ? "pause.fill" : "play.fill",
+                    systemImage: centerGlyph(center),
                     prominent: true
                 ) {
-                    onAction(.playPause)
+                    onAction(center.action)
                 }
             }
             if capabilities.canSeek {
@@ -67,10 +67,16 @@ struct TransportControlBar: View {
 
     /// Where focus should land when the bar appears.
     private var defaultControl: Control {
-        if capabilities.canPlayPause { return .playPause }
+        if capabilities.centerControl(playbackState: playbackState) != nil { return .playPause }
         if capabilities.canNext { return .next }
         if capabilities.canPrevious { return .previous }
         return .seekForward
+    }
+
+    /// Glyph for the center control: Stop for a live stream, else pause/play.
+    private func centerGlyph(_ center: TransportCapabilities.CenterControl) -> String {
+        if center.isStop { return "stop.fill" }
+        return playbackState == .playing ? "pause.fill" : "play.fill"
     }
 
     @ViewBuilder

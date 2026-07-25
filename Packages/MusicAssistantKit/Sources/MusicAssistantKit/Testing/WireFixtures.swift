@@ -115,6 +115,11 @@ public enum WireFixtures {
 
     /// A Player as serialized by the server (including alias keys and
     /// deliberately unknown future fields).
+    ///
+    /// :param sourceList: Raw JSON array for the player's `source_list` (build
+    ///   entries with `playerSourceJSON`); empty by default.
+    /// :param currentMediaType: `media_type` for `current_media` — set to
+    ///   `"radio"` to exercise the live-stream Stop behavior.
     public static func playerJSON(
         playerId: String = "ap1234567890ab",
         state: String = "playing",
@@ -123,7 +128,9 @@ public enum WireFixtures {
         type: String = "player",
         available: Bool = true,
         hideInUI: Bool = false,
-        supportedFeatures: [String] = ["pause", "volume_set", "some_future_feature"]
+        supportedFeatures: [String] = ["pause", "volume_set", "some_future_feature"],
+        sourceList: String = "[]",
+        currentMediaType: String = "track"
     ) -> String {
         let source = activeSource.map { "\"\($0)\"" } ?? "null"
         let features = supportedFeatures.map { "\"\($0)\"" }.joined(separator: ",")
@@ -138,7 +145,9 @@ public enum WireFixtures {
             "volume_level":40,"volume_muted":false,"group_members":[],\
             "static_group_members":[],"can_group_with":[],"synced_to":null,\
             "active_source":\(source),"active_group":null,\
-            "current_media":{"uri":"library://track/123","media_type":"track",\
+            "source_list":\(sourceList),\
+            "current_media":{"uri":"library://track/123",\
+            "media_type":"\(currentMediaType)",\
             "title":"Song Title","artist":"Artist One","album":"Album Name",\
             "image_url":"/imageproxy/cc33dd44?size=512","duration":300,\
             "queue_item_id":"qi1"},"enabled":true,"hide_in_ui":\(hideInUI),\
@@ -146,6 +155,41 @@ public enum WireFixtures {
             "display_name":"\(name)","group_childs":[],\
             "some_future_field":{"nested":[1,2,3]}}
             """
+    }
+
+    /// A PlayerSource entry for a player's `source_list`, with its capability
+    /// flags (music_assistant_models PlayerSource).
+    public static func playerSourceJSON(
+        id: String,
+        name: String = "Spotify",
+        passive: Bool = false,
+        canPlayPause: Bool = true,
+        canSeek: Bool = true,
+        canNextPrevious: Bool = true
+    ) -> String {
+        """
+        {"id":"\(id)","name":"\(name)","passive":\(passive),\
+        "can_play_pause":\(canPlayPause),"can_seek":\(canSeek),\
+        "can_next_previous":\(canNextPrevious),"future_source_field":true}
+        """
+    }
+
+    /// A QueueItem whose media item is itself a plugin AudioSource carrying its
+    /// own capability flags (Spotify Connect, AirPlay receiver, Snapcast, …).
+    public static func audioSourceQueueItemJSON(
+        canPlayPause: Bool = true,
+        canSeek: Bool = false,
+        canNextPrevious: Bool = true
+    ) -> String {
+        """
+        {"queue_id":"ap1234567890ab","queue_item_id":"qas1",\
+        "name":"Spotify Connect","duration":null,\
+        "media_item":{"item_id":"as1","provider":"spotify",\
+        "name":"Spotify Connect","uri":"spotify://connect",\
+        "media_type":"audio_source","can_play_pause":\(canPlayPause),\
+        "can_seek":\(canSeek),"can_next_previous":\(canNextPrevious)},\
+        "available":true}
+        """
     }
 
     /// An EventMessage wrapper around arbitrary data JSON.

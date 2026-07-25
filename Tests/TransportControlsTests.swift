@@ -130,6 +130,146 @@ struct TransportCapabilityTests {
         empty.applySnapshot(players: [], queues: [], now: now)
         #expect(empty.controls == .none)
     }
+
+    // MARK: - Active-source capability flags (frontend priority)
+
+    /// A one-entry `source_list` whose sole source advertises the given flags.
+    private func sourceListJSON(
+        canPlayPause: Bool, canSeek: Bool, canNextPrevious: Bool
+    ) -> String {
+        "[\(WireFixtures.playerSourceJSON(id: "spotify", canPlayPause: canPlayPause, canSeek: canSeek, canNextPrevious: canNextPrevious))]"
+    }
+
+    @Test("an active source's flags override the queue/player fallback (enabled)")
+    func activeSourceEnablesOverFallback() {
+        // A single radio item at index 0 with only the pause feature would gate
+        // every skip/seek off in the fallback tier...
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "spotify",
+                supportedFeatures: ["pause"],
+                sourceList: sourceListJSON(
+                    canPlayPause: true, canSeek: true, canNextPrevious: true)
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: Self.radioItemJSON, items: 1, currentIndex: 0)
+        )
+        // ...but the active source advertises all capabilities, so they win.
+        let c = model.controls
+        #expect(c.canPlayPause)
+        #expect(c.canPrevious)
+        #expect(c.canNext)
+        #expect(c.canSeek)
+    }
+
+    @Test("an active source's flags override the queue/player fallback (disabled)")
+    func activeSourceDisablesOverFallback() {
+        // Mid-queue with the full native feature set would enable everything...
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "spotify",
+                supportedFeatures: ["pause", "seek", "next_previous"],
+                sourceList: sourceListJSON(
+                    canPlayPause: false, canSeek: false, canNextPrevious: false)
+            )
+        )
+        // ...but the active source disables them all.
+        let c = model.controls
+        #expect(!c.canPlayPause)
+        #expect(!c.canPrevious)
+        #expect(!c.canNext)
+        #expect(!c.canSeek)
+    }
+
+    @Test("seek follows the active source's can_seek flag")
+    func seekFollowsActiveSource() {
+        // Seekable source over an unseekable (no-duration) radio item.
+        let seekable = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "spotify", supportedFeatures: ["pause"],
+                sourceList: sourceListJSON(
+                    canPlayPause: true, canSeek: true, canNextPrevious: false)
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: Self.radioItemJSON, items: 1, currentIndex: 0)
+        )
+        #expect(seekable.controls.canSeek)
+        // Unseekable source over a 300s item the fallback would happily seek.
+        let unseekable = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "spotify", supportedFeatures: ["pause", "seek"],
+                sourceList: sourceListJSON(
+                    canPlayPause: true, canSeek: false, canNextPrevious: false)
+            )
+        )
+        #expect(!unseekable.controls.canSeek)
+    }
+
+    @Test("an active audio source takes priority over the player's active source")
+    func audioSourceBeatsPlayerSource() {
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "spotify",
+                supportedFeatures: ["pause", "seek", "next_previous"],
+                sourceList: sourceListJSON(
+                    canPlayPause: false, canSeek: true, canNextPrevious: false)
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: WireFixtures.audioSourceQueueItemJSON(
+                    canPlayPause: true, canSeek: false, canNextPrevious: true))
+        )
+        // The audio source (current queue item) wins over the player source.
+        let c = model.controls
+        #expect(c.canPlayPause)  // audio source true vs player source false
+        #expect(c.canNext)  // audio source true vs player source false
+        #expect(c.canPrevious)
+        #expect(!c.canSeek)  // audio source false vs player source true
+    }
+
+    // MARK: - Live-stream Stop control (frontend PlayBtn showStop)
+
+    @Test("a live radio surfaces Stop and stays available without the pause feature")
+    func radioSurfacesStop() {
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                supportedFeatures: ["volume_set"], currentMediaType: "radio"),
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: Self.radioItemJSON, items: 1, currentIndex: 0)
+        )
+        let c = model.controls
+        #expect(c.showStop)
+        #expect(!c.canPlayPause)
+        // The center control stays available even without pause: it stops.
+        #expect(c.hasPlayPauseControl)
+        #expect(
+            c.centerControl(playbackState: .playing) == .init(action: .stop, isStop: true))
+        // Stop is only offered while playing; paused offers no center control.
+        #expect(c.centerControl(playbackState: .paused) == nil)
+    }
+
+    @Test("an audio source that can't pause surfaces Stop while playing")
+    func unpausableAudioSourceSurfacesStop() {
+        let model = makeModel(
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: WireFixtures.audioSourceQueueItemJSON(
+                    canPlayPause: false, canSeek: false, canNextPrevious: true))
+        )
+        let c = model.controls
+        #expect(c.showStop)
+        #expect(!c.canPlayPause)
+        #expect(c.centerControl(playbackState: .playing)?.action == .stop)
+    }
+
+    @Test("non-live media keeps play/pause, never Stop")
+    func nonLiveKeepsPlayPause() {
+        let c = makeModel().controls
+        #expect(!c.showStop)
+        #expect(c.canPlayPause)
+        #expect(
+            c.centerControl(playbackState: .playing) == .init(action: .playPause, isStop: false))
+        #expect(
+            c.centerControl(playbackState: .paused) == .init(action: .playPause, isStop: false))
+    }
 }
 
 @MainActor
@@ -217,6 +357,15 @@ struct OptimisticTransportTests {
         model.applyOptimistic(.next, now: now)
         #expect(model.anchor?.elapsed == 0)
         #expect(model.anchor?.isPlaying == true)
+    }
+
+    @Test("stop optimistically reflects idle and freezes the anchor")
+    func stopGoesIdle() {
+        let model = makeModel()
+        #expect(model.effectivePlaybackState(now: now) == .playing)
+        model.applyOptimistic(.stop, now: now)
+        #expect(model.effectivePlaybackState(now: now) == .idle)
+        #expect(model.anchor?.isPlaying == false)
     }
 
     @Test("seek re-anchors at the target position")

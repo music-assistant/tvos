@@ -43,7 +43,12 @@ struct NowPlayingView: View {
         }
         .dashboardBackground { background }
         .onPlayPauseCommand {
-            apply(NowPlayingInteraction.onPlayPause(overlay: overlay, controls: controls))
+            apply(
+                NowPlayingInteraction.onPlayPause(
+                    overlay: overlay, controls: controls,
+                    playbackState: presentation.playbackState
+                )
+            )
         }
         .task(id: AutoHideKey(showingTransport: overlay == .transport, stamp: lastInteraction)) {
             await autoHideControls()

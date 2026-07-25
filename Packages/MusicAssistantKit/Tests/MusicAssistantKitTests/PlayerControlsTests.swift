@@ -29,6 +29,15 @@ struct PlayerControlsTests {
         #expect(sent?.args == ["player_id": .string("ap1234567890ab")])
     }
 
+    @Test("stop targets the player id")
+    func stop() async throws {
+        let (controls, connection) = try await makeControls()
+        try await controls.stop(playerId: "ap1234567890ab")
+        let sent = lastCommand(on: connection)
+        #expect(sent?.command == "players/cmd/stop")
+        #expect(sent?.args == ["player_id": .string("ap1234567890ab")])
+    }
+
     @Test("next targets the player id")
     func next() async throws {
         let (controls, connection) = try await makeControls()
@@ -115,5 +124,35 @@ struct PlayerCapabilityDecodingTests {
         #expect(!player.hideInUI)
         #expect(player.supportedFeatures.isEmpty)
         #expect(!player.supports(.pause))
+        #expect(player.sourceList.isEmpty)
+        #expect(player.activeSourceEntry == nil)
+    }
+
+    @Test("source_list decodes tolerantly and resolves the active source")
+    func sourceListDecoding() throws {
+        let player = try decodePlayer(
+            WireFixtures.playerJSON(
+                activeSource: "spotify",
+                sourceList: """
+                    [\(WireFixtures.playerSourceJSON(
+                    id: "spotify", name: "Spotify",
+                    canPlayPause: true, canSeek: false, canNextPrevious: true))]
+                    """
+            )
+        )
+        #expect(player.sourceList.count == 1)
+        // active_source picks the matching entry (frontend useActiveSource).
+        let active = player.activeSourceEntry
+        #expect(active?.id == "spotify")
+        #expect(active?.capabilities == SourceCapabilities(
+            canPlayPause: true, canSeek: false, canNextPrevious: true))
+        // An unmatched active_source resolves to nil.
+        let orphan = try decodePlayer(
+            WireFixtures.playerJSON(
+                activeSource: "aux",
+                sourceList: "[\(WireFixtures.playerSourceJSON(id: "spotify"))]"
+            )
+        )
+        #expect(orphan.activeSourceEntry == nil)
     }
 }

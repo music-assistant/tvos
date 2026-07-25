@@ -17,6 +17,10 @@ struct NowPlayingInteractionTests {
     private let playPauseOnly = TransportCapabilities(
         canPlayPause: true, canPrevious: false, canNext: false, canSeek: false
     )
+    /// A live/radio stream: no pause, but a Stop is offered while playing.
+    private let liveStream = TransportCapabilities(
+        canPlayPause: false, showStop: true, canPrevious: false, canNext: false, canSeek: false
+    )
 
     @Test("swiping down opens the picker when more than one player is switchable")
     func downOpensPicker() {
@@ -91,7 +95,8 @@ struct NowPlayingInteractionTests {
     @Test("the play/pause button toggles and reveals the transport bar")
     func playPauseFromAmbient() {
         #expect(
-            NowPlayingInteraction.onPlayPause(overlay: .none, controls: full)
+            NowPlayingInteraction.onPlayPause(
+                overlay: .none, controls: full, playbackState: .playing)
                 == .init(overlay: .transport, action: .playPause)
         )
     }
@@ -99,7 +104,8 @@ struct NowPlayingInteractionTests {
     @Test("play/pause keeps the picker focused instead of stealing to transport")
     func playPauseKeepsPicker() {
         #expect(
-            NowPlayingInteraction.onPlayPause(overlay: .picker, controls: full)
+            NowPlayingInteraction.onPlayPause(
+                overlay: .picker, controls: full, playbackState: .playing)
                 == .init(overlay: .picker, action: .playPause)
         )
     }
@@ -107,7 +113,23 @@ struct NowPlayingInteractionTests {
     @Test("play/pause is inert when the player cannot pause")
     func playPauseGated() {
         #expect(
-            NowPlayingInteraction.onPlayPause(overlay: .none, controls: skipOnly)
+            NowPlayingInteraction.onPlayPause(
+                overlay: .none, controls: skipOnly, playbackState: .playing)
+                == .init(overlay: .none, action: nil)
+        )
+    }
+
+    @Test("play/pause stops a playing live stream and reveals the transport bar")
+    func playPauseStopsLiveStream() {
+        #expect(
+            NowPlayingInteraction.onPlayPause(
+                overlay: .none, controls: liveStream, playbackState: .playing)
+                == .init(overlay: .transport, action: .stop)
+        )
+        // Paused with no pause feature has nothing to dispatch.
+        #expect(
+            NowPlayingInteraction.onPlayPause(
+                overlay: .none, controls: liveStream, playbackState: .paused)
                 == .init(overlay: .none, action: nil)
         )
     }

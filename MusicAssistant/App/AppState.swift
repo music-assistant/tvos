@@ -453,6 +453,8 @@ final class AppState: DashboardRouterDelegate {
                 switch action {
                 case .playPause:
                     try await controls.playPause(playerId: targetId)
+                case .stop:
+                    try await controls.stop(playerId: targetId)
                 case .next:
                     try await controls.next(playerId: targetId)
                 case .previous:

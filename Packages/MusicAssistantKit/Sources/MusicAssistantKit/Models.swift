@@ -21,6 +21,9 @@ public enum MAMediaType: String, Sendable, Equatable {
     case audiobook, podcast
     case podcastEpisode = "podcast_episode"
     case flowStream = "flow_stream"
+    /// A first-class plugin source (Spotify Connect, AirPlay receiver, …)
+    /// enqueued as a single live item that carries its own capability flags.
+    case audioSource = "audio_source"
     case unknown
 }
 
@@ -103,6 +106,23 @@ extension PlayerFeature: Codable {
     public init(from decoder: Decoder) throws {
         let raw = try decoder.singleValueContainer().decode(String.self)
         self = PlayerFeature(rawValue: raw) ?? .unknown
+    }
+}
+
+/// The transport capability flags a player source or audio source advertises
+/// (music_assistant_models PlayerSource / AudioSource `can_*` fields): whether
+/// Music Assistant can pause/resume, seek within, and skip inside the source.
+public struct SourceCapabilities: Sendable, Equatable {
+    public let canPlayPause: Bool
+    public let canSeek: Bool
+    public let canNextPrevious: Bool
+
+    public init(
+        canPlayPause: Bool = false, canSeek: Bool = false, canNextPrevious: Bool = false
+    ) {
+        self.canPlayPause = canPlayPause
+        self.canSeek = canSeek
+        self.canNextPrevious = canNextPrevious
     }
 }
 
@@ -200,11 +220,19 @@ public struct MediaItemRef: Codable, Sendable, Equatable {
     public let duration: Double?
     public let image: MediaItemImage?
     public let metadata: MediaItemMetadata?
+    /// AudioSource capability flags (present only when this item is itself a
+    /// plugin AudioSource); read them through `sourceCapabilities`.
+    public let canPlayPause: Bool?
+    public let canSeek: Bool?
+    public let canNextPrevious: Bool?
 
     enum CodingKeys: String, CodingKey {
         case name, version, uri
         case mediaType = "media_type"
         case artists, album, duration, image, metadata
+        case canPlayPause = "can_play_pause"
+        case canSeek = "can_seek"
+        case canNextPrevious = "can_next_previous"
     }
 
     public init(
@@ -216,7 +244,10 @@ public struct MediaItemRef: Codable, Sendable, Equatable {
         album: AlbumRef? = nil,
         duration: Double? = nil,
         image: MediaItemImage? = nil,
-        metadata: MediaItemMetadata? = nil
+        metadata: MediaItemMetadata? = nil,
+        canPlayPause: Bool? = nil,
+        canSeek: Bool? = nil,
+        canNextPrevious: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -227,6 +258,23 @@ public struct MediaItemRef: Codable, Sendable, Equatable {
         self.duration = duration
         self.image = image
         self.metadata = metadata
+        self.canPlayPause = canPlayPause
+        self.canSeek = canSeek
+        self.canNextPrevious = canNextPrevious
+    }
+
+    /// Whether this media item is itself a plugin AudioSource, in which case
+    /// its own capability flags drive the transport controls.
+    public var isAudioSource: Bool { mediaType == .audioSource }
+
+    /// This item's transport capability flags. Only meaningful when it is an
+    /// AudioSource; absent flags default to false.
+    public var sourceCapabilities: SourceCapabilities {
+        SourceCapabilities(
+            canPlayPause: canPlayPause ?? false,
+            canSeek: canSeek ?? false,
+            canNextPrevious: canNextPrevious ?? false
+        )
     }
 
     /// Display name of all artists joined, if any.
@@ -454,6 +502,62 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
     }
 }
 
+/// One selectable/native source a player exposes (music_assistant_models
+/// PlayerSource). When it is the player's active source, its capability flags
+/// are the primary signal for which transport controls the UI surfaces.
+/// Decoded tolerantly: only `id` is required, all flags default to false and
+/// unknown fields are ignored.
+public struct PlayerSource: Codable, Sendable, Equatable {
+    public let id: String
+    public let name: String?
+    /// A passive source can't be selected/activated by the user.
+    public let passive: Bool
+    public let canPlayPause: Bool
+    public let canSeek: Bool
+    public let canNextPrevious: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, passive
+        case canPlayPause = "can_play_pause"
+        case canSeek = "can_seek"
+        case canNextPrevious = "can_next_previous"
+    }
+
+    public init(
+        id: String,
+        name: String? = nil,
+        passive: Bool = false,
+        canPlayPause: Bool = false,
+        canSeek: Bool = false,
+        canNextPrevious: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.passive = passive
+        self.canPlayPause = canPlayPause
+        self.canSeek = canSeek
+        self.canNextPrevious = canNextPrevious
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        passive = try container.decodeIfPresent(Bool.self, forKey: .passive) ?? false
+        canPlayPause = try container.decodeIfPresent(Bool.self, forKey: .canPlayPause) ?? false
+        canSeek = try container.decodeIfPresent(Bool.self, forKey: .canSeek) ?? false
+        canNextPrevious =
+            try container.decodeIfPresent(Bool.self, forKey: .canNextPrevious) ?? false
+    }
+
+    /// This source's transport capability flags.
+    public var capabilities: SourceCapabilities {
+        SourceCapabilities(
+            canPlayPause: canPlayPause, canSeek: canSeek, canNextPrevious: canNextPrevious
+        )
+    }
+}
+
 /// A player (music_assistant_models Player), reduced to what the dashboards need.
 public struct Player: Codable, Sendable, Equatable {
     public let playerId: String
@@ -468,6 +572,9 @@ public struct Player: Codable, Sendable, Equatable {
     public let volumeLevel: Int?
     public let activeSource: String?
     public let currentMedia: PlayerMedia?
+    /// The player's native/selectable sources; their capability flags gate the
+    /// transport controls when one of them is the active source.
+    public let sourceList: [PlayerSource]
 
     enum CodingKeys: String, CodingKey {
         case playerId = "player_id"
@@ -481,6 +588,7 @@ public struct Player: Codable, Sendable, Equatable {
         case volumeLevel = "volume_level"
         case activeSource = "active_source"
         case currentMedia = "current_media"
+        case sourceList = "source_list"
     }
 
     public init(
@@ -495,7 +603,8 @@ public struct Player: Codable, Sendable, Equatable {
         powered: Bool? = nil,
         volumeLevel: Int? = nil,
         activeSource: String? = nil,
-        currentMedia: PlayerMedia? = nil
+        currentMedia: PlayerMedia? = nil,
+        sourceList: [PlayerSource] = []
     ) {
         self.playerId = playerId
         self.provider = provider
@@ -509,6 +618,7 @@ public struct Player: Codable, Sendable, Equatable {
         self.volumeLevel = volumeLevel
         self.activeSource = activeSource
         self.currentMedia = currentMedia
+        self.sourceList = sourceList
     }
 
     public init(from decoder: Decoder) throws {
@@ -532,6 +642,7 @@ public struct Player: Codable, Sendable, Equatable {
         volumeLevel = try container.decodeIfPresent(Int.self, forKey: .volumeLevel)
         activeSource = try container.decodeIfPresent(String.self, forKey: .activeSource)
         currentMedia = try container.decodeIfPresent(PlayerMedia.self, forKey: .currentMedia)
+        sourceList = try container.decodeIfPresent([PlayerSource].self, forKey: .sourceList) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -550,11 +661,22 @@ public struct Player: Codable, Sendable, Equatable {
         try container.encodeIfPresent(volumeLevel, forKey: .volumeLevel)
         try container.encodeIfPresent(activeSource, forKey: .activeSource)
         try container.encodeIfPresent(currentMedia, forKey: .currentMedia)
+        try container.encode(sourceList, forKey: .sourceList)
     }
 
     /// Whether the player advertises the given capability.
     public func supports(_ feature: PlayerFeature) -> Bool {
         supportedFeatures.contains(feature)
+    }
+
+    /// The player's active source resolved against `source_list`, mirroring the
+    /// frontend `useActiveSource` composable: the entry whose id matches
+    /// `active_source`, falling back to the player's own id. Nil when the
+    /// player exposes no matching source.
+    public var activeSourceEntry: PlayerSource? {
+        guard !sourceList.isEmpty else { return nil }
+        let activeId = activeSource ?? playerId
+        return sourceList.first(where: { $0.id == activeId })
     }
 }
 

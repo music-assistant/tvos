@@ -27,6 +27,18 @@ public struct PlayerControls: Sendable {
         )
     }
 
+    /// Stop playback on the player (`players/cmd/stop`).
+    ///
+    /// Used for live/radio streams and other sources that terminate rather than
+    /// pause; the server tears the stream down and resets the queue.
+    ///
+    /// :param playerId: The player (or displayed queue) to control.
+    public func stop(playerId: String) async throws {
+        _ = try await connection.rawRequest(
+            "players/cmd/stop", args: ["player_id": .string(playerId)]
+        )
+    }
+
     /// Skip to the next track (`players/cmd/next`).
     ///
     /// :param playerId: The player (or displayed queue) to control.
