@@ -120,7 +120,7 @@ struct MusicQuizDashboardView: View {
             Text(playerCountLabel)
                 .font(.system(size: 34))
                 .foregroundStyle(.white.opacity(0.6))
-            if let deadline = model.state?.autoStartAt ?? model.info?.autoStartAt {
+            if let deadline = model.autoStartAt {
                 countdownPill(deadline: deadline, label: "Starts in")
             }
             if !model.leaderboard.isEmpty {

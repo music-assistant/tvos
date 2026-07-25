@@ -4,17 +4,17 @@ import MusicAssistantKit
 /// State source for the Music Quiz dashboard display.
 ///
 /// The display is not a quiz participant — it renders the guest-safe *public*
-/// state. On show (and after every reconnect) it fetches `music_quiz/info` for
-/// an initial metadata render, then reduces `game_updated` / `game_removed`
-/// provider events into the full public game state. Events arriving before the
-/// initial fetch are dropped, so the display never applies an event to state it
-/// has not yet established.
+/// state. On show (and after every reconnect) it fetches
+/// `music_quiz/public_state` for a complete initial render (a cold launch
+/// mid-round shows the running round straight away), then reduces
+/// `game_updated` / `game_removed` provider events into that same state. Events
+/// arriving before the initial fetch are dropped, so the display never applies
+/// an event to state it has not yet established.
 @MainActor
 @Observable
 public final class MusicQuizDashboardModel {
-    /// Metadata from `music_quiz/info` (name, phase, counts); the render baseline.
-    public private(set) var info: QuizGameInfo?
-    /// Full public state from the latest `game_updated` event, when received.
+    /// The public game state, from the initial fetch and later `game_updated`
+    /// events. Nil while no game exists.
     public private(set) var state: QuizState?
     public private(set) var hasSnapshot = false
     /// Set when the game was removed; the app returns to idle.
@@ -22,12 +22,20 @@ public final class MusicQuizDashboardModel {
 
     public init() {}
 
-    /// Apply the initial info fetched on show/reconnect (`music_quiz/info`).
+    /// Apply the state fetched on show/reconnect (`music_quiz/public_state`).
     ///
     /// Establishes the render baseline so the view never depends on a future
-    /// event to render something. A nil `info` means no game currently exists.
-    public func applyInitialState(info: QuizGameInfo?) {
-        self.info = info
+    /// event to render something. A nil `state` means no game currently exists.
+    public func applyInitialState(_ state: QuizState?) {
+        self.state = state
+        hasSnapshot = true
+    }
+
+    /// Establish the render baseline when the initial fetch failed.
+    ///
+    /// Any state carried over from an earlier connection is kept, so a
+    /// transient failure does not blank the display; events take over from here.
+    public func markSnapshotUnavailable() {
         hasSnapshot = true
     }
 
@@ -52,17 +60,18 @@ public final class MusicQuizDashboardModel {
 
     // MARK: - Derived state
 
-    /// Current phase, from live state when present, else the initial metadata.
-    public var phase: QuizPhase { state?.phase ?? info?.phase ?? .unknown }
+    public var phase: QuizPhase { state?.phase ?? .unknown }
 
-    public var gameName: String? { state?.name ?? info?.name }
+    public var gameName: String? { state?.name }
 
-    public var quizType: String { state?.quizType ?? info?.quizType ?? "" }
+    public var quizType: String { state?.quizType ?? "" }
 
-    public var roundCount: Int { state?.roundCount ?? info?.roundCount ?? 0 }
+    public var roundCount: Int { state?.roundCount ?? 0 }
 
-    /// Number of players, from live state when present, else the initial metadata.
-    public var playerCount: Int { state?.players.count ?? info?.playerCount ?? 0 }
+    public var playerCount: Int { state?.players.count ?? 0 }
+
+    /// Lobby-countdown deadline (epoch seconds) when a replay is scheduled.
+    public var autoStartAt: Double? { state?.autoStartAt }
 
     /// The current round, if one is in progress.
     public var currentRound: QuizRound? { state?.currentRound }

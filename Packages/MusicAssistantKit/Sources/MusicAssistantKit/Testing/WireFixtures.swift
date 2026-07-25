@@ -237,17 +237,29 @@ public enum WireFixtures {
         """
     }
 
-    /// A multiple-choice (guess-the-song) public game state (`_public_state`)
-    /// for the given phase, suitable for a `game_updated` event payload.
-    public static func quizStateJSON(phase: String = "answering") -> String {
+    /// A multiple-choice public game state (server `_public_state`) for the
+    /// given phase — the `music_quiz/public_state` result and, verbatim, the
+    /// `game_updated` event payload. Carries the answer-type
+    /// (`suggestion_count`) and quiz-type config keys the server merges in.
+    /// Only Trivia rounds carry a `question`, so it defaults to null.
+    public static func quizPublicStateJSON(
+        phase: String = "answering",
+        quizType: String = "guess_the_song",
+        question: String? = nil
+    ) -> String {
         let revealed = phase == "reveal" || phase == "finished"
+        let questionJSON = question.map { "\"\($0)\"" } ?? "null"
+        let quizConfig =
+            quizType == "trivia"
+            ? "\"include_similar_music\":true,\"language\":\"en\",\"play_reveal_audio\":true"
+            : "\"include_similar_music\":true"
         let currentRound: String
         if phase == "lobby" {
             currentRound = "null"
         } else if revealed {
             currentRound = """
                 {"round_index":2,"started_at":1753221000.0,"deadline":1753221030.0,\
-                "auto_advance_at":1753221045.0,"question":null,\
+                "auto_advance_at":1753221045.0,"question":\(questionJSON),\
                 "suggestions":[{"suggestion_id":"s1","label":"Bohemian Rhapsody"},\
                 {"suggestion_id":"s2","label":"We Will Rock You"},\
                 {"suggestion_id":"s3","label":"Somebody to Love"},\
@@ -259,7 +271,7 @@ public enum WireFixtures {
         } else {
             currentRound = """
                 {"round_index":2,"started_at":1753221000.0,"deadline":1753221030.0,\
-                "auto_advance_at":null,"question":null,\
+                "auto_advance_at":null,"question":\(questionJSON),\
                 "suggestions":[{"suggestion_id":"s1","label":"Bohemian Rhapsody"},\
                 {"suggestion_id":"s2","label":"We Will Rock You"},\
                 {"suggestion_id":"s3","label":"Somebody to Love"},\
@@ -268,9 +280,10 @@ public enum WireFixtures {
         }
         let players = quizPlayersJSON(revealed: revealed, answering: phase == "answering")
         return """
-            {"phase":"\(phase)","name":"Friday Night Quiz","quiz_type":"guess_the_song",\
+            {"phase":"\(phase)","name":"Friday Night Quiz","quiz_type":"\(quizType)",\
             "answer_type":"multiple_choice","mode":"venue","round_count":5,\
             "answer_duration":30,"auto_start_at":null,"suggestion_count":4,\
+            \(quizConfig),\
             "players":\(players),"current_round":\(currentRound)}
             """
     }
@@ -283,7 +296,7 @@ public enum WireFixtures {
         eventJSON(
             event: "provider_event",
             objectId: objectId,
-            data: "{\"event\":\"game_updated\",\"state\":\(quizStateJSON(phase: phase))}"
+            data: "{\"event\":\"game_updated\",\"state\":\(quizPublicStateJSON(phase: phase))}"
         )
     }
 

@@ -260,8 +260,9 @@ public struct QuizRound: Codable, Sendable, Equatable {
     }
 }
 
-/// The guest-safe public game state broadcast in a `game_updated` event
-/// (server `_public_state`). Decoded tolerantly across quiz/answer types.
+/// The guest-safe public game state (server `_public_state`), broadcast in a
+/// `game_updated` event and returned by `music_quiz/public_state`. Decoded
+/// tolerantly across quiz/answer types.
 public struct QuizState: Codable, Sendable, Equatable {
     public let phase: QuizPhase
     public let name: String?
@@ -333,9 +334,9 @@ public struct QuizState: Codable, Sendable, Equatable {
     }
 }
 
-/// Metadata returned by the guest-safe `music_quiz/info` command. Unlike the
-/// broadcast `QuizState`, this carries no round/player detail — only enough to
-/// render a lobby/waiting screen on show without waiting for the first event.
+/// Metadata returned by the guest-safe `music_quiz/info` command. Unlike
+/// `QuizState`, this carries no round or per-player detail — only enough to
+/// render a join/lobby screen.
 public struct QuizGameInfo: Codable, Sendable, Equatable {
     public let name: String?
     public let quizType: String
@@ -427,10 +428,11 @@ extension EventMessage {
     }
 }
 
-/// Guest-safe read command for the Music Quiz dashboard.
+/// Guest-safe read commands for the Music Quiz dashboard.
 ///
-/// The big-screen display is not a participant, so it uses only `music_quiz/info`
-/// for its initial render and then follows `PROVIDER_EVENT` game updates.
+/// The big-screen display is not a participant, so it takes no player id: it
+/// fetches the full public state for its initial render and then follows
+/// `PROVIDER_EVENT` game updates.
 public struct MusicQuizDashboardClient: Sendable {
     private let connection: any MACommandSending
 
@@ -441,13 +443,30 @@ public struct MusicQuizDashboardClient: Sendable {
         self.connection = connection
     }
 
+    /// Fetch the full guest-safe public game state (`music_quiz/public_state`).
+    ///
+    /// Returns the same payload as the `game_updated` broadcast, so a display
+    /// can render a running round on cold launch without waiting for an event.
+    ///
+    /// :returns: The public game state, or nil when no game currently exists.
+    public func publicState() async throws -> QuizState? {
+        try await decode(QuizState.self, command: "music_quiz/public_state")
+    }
+
     /// Fetch public game metadata (`music_quiz/info`).
+    ///
+    /// A lightweight alternative to ``publicState()`` for join/lobby screens
+    /// that need no round or player detail.
     ///
     /// :returns: The game metadata, or nil when no game currently exists.
     public func gameInfo() async throws -> QuizGameInfo? {
-        let result = try await connection.rawRequest("music_quiz/info", args: nil)
+        try await decode(QuizGameInfo.self, command: "music_quiz/info")
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, command: String) async throws -> T? {
+        let result = try await connection.rawRequest(command, args: nil)
         if case .null = result { return nil }
         let data = try JSONEncoder().encode(result)
-        return try JSONDecoder().decode(QuizGameInfo.self, from: data)
+        return try JSONDecoder().decode(T.self, from: data)
     }
 }

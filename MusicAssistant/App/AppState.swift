@@ -281,16 +281,25 @@ final class AppState: DashboardRouterDelegate {
         }
     }
 
-    /// Fetch the Music Quiz initial metadata (`music_quiz/info`) so the display
-    /// renders before any event arrives. Any failure still establishes the
-    /// baseline (from event-carried state) rather than blocking rendering.
+    /// Fetch the Music Quiz public state (`music_quiz/public_state`) so the
+    /// display renders the running game — round, options, players — before any
+    /// event arrives. Any failure still establishes the baseline (keeping state
+    /// carried over from an earlier connection) rather than blocking rendering.
+    /// Guarded by the model's identity so a snapshot for a replaced dashboard is
+    /// discarded.
     private func fetchQuizSnapshot(
         connection: any MACommandSending, model: MusicQuizDashboardModel
     ) async {
         let client = MusicQuizDashboardClient(connection: connection)
-        let info = try? await client.gameInfo()
-        guard musicQuiz === model else { return }
-        model.applyInitialState(info: info)
+        do {
+            let state = try await client.publicState()
+            guard musicQuiz === model else { return }
+            model.applyInitialState(state)
+        } catch {
+            Log.dashboard.warning("Quiz snapshot fetch failed: \(error)")
+            guard musicQuiz === model else { return }
+            model.markSnapshotUnavailable()
+        }
     }
 
     private func fetchNowPlayingSnapshot(

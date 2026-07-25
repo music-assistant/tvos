@@ -102,7 +102,7 @@ struct PartyQuizRoutingTests {
         // Show the quiz and build up some live state.
         appState.routerShowDashboard(intent(Fixtures.musicQuizLaunchURI), generation: UUID())
         let quiz = appState.musicQuiz
-        quiz?.applyInitialState(info: nil)
+        quiz?.applyInitialState(nil)
         appState.applyServerEvent(quizEvent("answering"))
         #expect(quiz?.state != nil)
 
