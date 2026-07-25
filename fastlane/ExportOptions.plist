@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Reference ExportOptions.plist for a manual App Store export, e.g.
+
+      xcodebuild -exportArchive \
+        -archivePath build/MusicAssistant.xcarchive \
+        -exportPath build \
+        -exportOptionsPlist fastlane/ExportOptions.plist \
+        -allowProvisioningUpdates
+
+  The automated `fastlane beta` / `fastlane release` lanes generate their own
+  export options (with the team id injected from the APPLE_TEAM_ID secret), so
+  this file is only needed for manual exports. For manual, non-API-key runs add
+  a <key>teamID</key> entry with your 10-character Apple Developer Team ID.
+
+  On Xcode < 15.3 use <string>app-store</string> for the method value.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>export</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>uploadBitcode</key>
+	<false/>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+</dict>
+</plist>

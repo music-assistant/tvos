@@ -1,0 +1,17 @@
+# Shared build_app (gym) configuration for archiving the tvOS app.
+# The Fastfile supplies the dynamic bits (signing, API key, version xcargs).
+
+project("MusicAssistant.xcodeproj")
+scheme("MusicAssistant")
+configuration("Release")
+
+# Archive for a real device / distribution, not the simulator.
+destination("generic/platform=tvOS")
+export_method("app-store")
+
+clean(true)
+output_directory("build")
+output_name("MusicAssistant.ipa")
+
+# Keep DerivedData inside the workspace so CI can archive it if needed.
+derived_data_path("build/DerivedData")

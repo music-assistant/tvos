@@ -1,0 +1,184 @@
+# Release automation for the Music Assistant tvOS app.
+#
+# Lanes:
+#   fastlane beta      Build a signed App Store .ipa and upload it to TestFlight.
+#   fastlane release   Build a signed App Store .ipa and upload it to App Store Connect.
+#
+# Both lanes authenticate with an App Store Connect API key and read their
+# configuration from environment variables (see docs/RELEASING.md for the exact
+# GitHub Secrets). No secrets are stored in this repository.
+
+require "base64"
+require "tmpdir"
+
+default_platform(:tvos)
+
+APP_IDENTIFIER = "io.music-assistant.tvos".freeze
+INFO_PLIST     = "MusicAssistant/Info.plist".freeze
+OUTPUT_DIR     = "build".freeze
+IPA_NAME       = "MusicAssistant.ipa".freeze
+
+platform :tvos do
+  before_all do
+    # Create a throwaway keychain on CI so an imported certificate never touches
+    # the login keychain. No-op locally.
+    setup_ci if ENV["CI"]
+  end
+
+  desc "Build a signed App Store .ipa and upload it to TestFlight"
+  lane :beta do |options|
+    api_key = api_key_from_env
+    build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
+    upload_to_testflight(
+      api_key: api_key,
+      app_identifier: APP_IDENTIFIER,
+      app_platform: "appletvos",
+      ipa: File.join(OUTPUT_DIR, IPA_NAME),
+      changelog: ENV["RELEASE_CHANGELOG"].to_s.empty? ? nil : ENV["RELEASE_CHANGELOG"],
+      distribute_external: false,
+      skip_waiting_for_build_processing: true
+    )
+  end
+
+  desc "Build a signed App Store .ipa and upload it to App Store Connect"
+  lane :release do |options|
+    api_key = api_key_from_env
+    build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: APP_IDENTIFIER,
+      platform: "appletvos",
+      ipa: File.join(OUTPUT_DIR, IPA_NAME),
+      # Metadata and screenshots are managed manually in App Store Connect for
+      # now (see docs/RELEASING.md). Only the binary is uploaded here.
+      skip_metadata: true,
+      skip_screenshots: true,
+      # Only submit for review when explicitly requested. The first release has
+      # to be submitted by hand once metadata and screenshots exist.
+      submit_for_review: ENV["APPSTORE_SUBMIT_FOR_REVIEW"] == "true",
+      automatic_release: false,
+      run_precheck_before_submit: false,
+      force: true,
+      precheck_include_in_app_purchases: false
+    )
+  end
+
+  # --- private helpers -------------------------------------------------------
+
+  desc "Archive and export a signed app-store .ipa into build/"
+  private_lane :build_signed_ipa do |options|
+    api_key = options[:api_key]
+
+    stamp_version(version: options[:version], build: options[:build])
+    signing = configure_code_signing(api_key: api_key)
+
+    xcargs = [
+      "DEVELOPMENT_TEAM=#{fetch_env('APPLE_TEAM_ID')}",
+      "CODE_SIGNING_ALLOWED=YES",
+      "CODE_SIGNING_REQUIRED=YES"
+    ]
+    export_options = {
+      signingStyle: signing[:style],
+      teamID: fetch_env("APPLE_TEAM_ID"),
+      uploadSymbols: true,
+      uploadBitcode: false,
+      manageAppVersionAndBuildNumber: false
+    }
+
+    if signing[:style] == "manual"
+      xcargs << "CODE_SIGN_STYLE=Manual"
+      xcargs << 'CODE_SIGN_IDENTITY="Apple Distribution"'
+      xcargs << %(PROVISIONING_PROFILE_SPECIFIER="#{signing[:profile_name]}")
+      export_options[:provisioningProfiles] = { APP_IDENTIFIER => signing[:profile_name] }
+    else
+      xcargs << "CODE_SIGN_STYLE=Automatic"
+      xcargs << "-allowProvisioningUpdates"
+    end
+
+    build_app(
+      output_directory: OUTPUT_DIR,
+      output_name: IPA_NAME,
+      api_key: api_key,
+      xcargs: xcargs.join(" "),
+      export_options: export_options
+    )
+  end
+
+  desc "Write the marketing version and build number into the generated Info.plist"
+  private_lane :stamp_version do |options|
+    version = options[:version] || ENV["RELEASE_VERSION"]
+    build   = options[:build] || ENV["BUILD_NUMBER"]
+
+    unless version.to_s.empty?
+      set_info_plist_value(path: INFO_PLIST, key: "CFBundleShortVersionString", value: version.to_s)
+      UI.message("Marketing version set to #{version}")
+    end
+    unless build.to_s.empty?
+      set_info_plist_value(path: INFO_PLIST, key: "CFBundleVersion", value: build.to_s)
+      UI.message("Build number set to #{build}")
+    end
+  end
+
+  # Prepares code signing and returns { style:, profile_name: }.
+  desc "Prepare code signing from either fastlane match or an imported .p12"
+  private_lane :configure_code_signing do |options|
+    api_key = options[:api_key]
+
+    if !ENV["MATCH_GIT_URL"].to_s.strip.empty?
+      # Certificates and profiles are managed by fastlane match in a private git repo.
+      match(
+        type: "appstore",
+        app_identifier: APP_IDENTIFIER,
+        git_url: fetch_env("MATCH_GIT_URL"),
+        api_key: api_key,
+        readonly: true
+      )
+      { style: "manual", profile_name: "match AppStore #{APP_IDENTIFIER}" }
+    elsif !ENV["BUILD_CERTIFICATE_P12_BASE64"].to_s.strip.empty?
+      # Distribution certificate provided as a base64 .p12 secret. The App Store
+      # provisioning profile is created/updated automatically at archive time
+      # via -allowProvisioningUpdates and the App Store Connect API key.
+      import_distribution_certificate
+      { style: "automatic", profile_name: nil }
+    else
+      UI.user_error!(
+        "No code signing configured. Set MATCH_GIT_URL (fastlane match) or " \
+        "BUILD_CERTIFICATE_P12_BASE64 + P12_PASSWORD (manual). See docs/RELEASING.md."
+      )
+    end
+  end
+
+  desc "Import a base64-encoded distribution .p12 into the CI keychain"
+  private_lane :import_distribution_certificate do
+    cert_path = File.join(Dir.tmpdir, "ma_tvos_dist.p12")
+    File.binwrite(cert_path, Base64.decode64(fetch_env("BUILD_CERTIFICATE_P12_BASE64")))
+    begin
+      import_certificate(
+        certificate_path: cert_path,
+        certificate_password: ENV["P12_PASSWORD"].to_s,
+        keychain_name: ENV["MATCH_KEYCHAIN_NAME"] || "login.keychain",
+        keychain_password: ENV["MATCH_KEYCHAIN_PASSWORD"].to_s
+      )
+    ensure
+      File.delete(cert_path) if File.exist?(cert_path)
+    end
+  end
+
+  desc "Build an App Store Connect API key token from environment secrets"
+  private_lane :api_key_from_env do
+    app_store_connect_api_key(
+      key_id: fetch_env("ASC_KEY_ID"),
+      issuer_id: fetch_env("ASC_ISSUER_ID"),
+      key_content: fetch_env("ASC_KEY_P8_BASE64"),
+      is_key_content_base64: true,
+      in_house: false
+    )
+  end
+end
+
+# Pure-Ruby helper: fetch a required environment variable or fail clearly.
+def fetch_env(name)
+  value = ENV[name].to_s
+  UI.user_error!("Missing required environment variable #{name}. See docs/RELEASING.md.") if value.strip.empty?
+  value
+end

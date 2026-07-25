@@ -1,0 +1,13 @@
+# Optional: fastlane match configuration (git-based certificates & profiles).
+# Only used when MATCH_GIT_URL is set; the manual .p12 path ignores this file.
+# See docs/RELEASING.md for how to bootstrap a match repo.
+
+git_url(ENV["MATCH_GIT_URL"]) if ENV["MATCH_GIT_URL"]
+storage_mode("git")
+
+type("appstore")
+app_identifier(["io.music-assistant.tvos"])
+platform("tvos")
+
+# CI must never modify the certificates repo.
+readonly(true)
