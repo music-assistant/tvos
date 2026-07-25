@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Music Assistant tvOS app icon - back layer.
+  Generated renditions live in MusicAssistant/Assets.xcassets; run
+  Design/generate-assets.sh after editing. Do not add rounded corners: tvOS
+  icons are full-bleed rectangles and the system applies its own mask.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <defs>
+    <linearGradient id="field" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="240">
+      <stop offset="0" stop-color="#12405E"/>
+      <stop offset="0.55" stop-color="#0A2437"/>
+      <stop offset="1" stop-color="#050D14"/>
+    </linearGradient>
+    <radialGradient id="bloom" gradientUnits="userSpaceOnUse" cx="200" cy="110" r="190">
+      <stop offset="0" stop-color="#18BCF2" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#18BCF2" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#18BCF2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Opaque full-bleed field: the back layer of a tvOS image stack may not be transparent. -->
+  <rect width="400" height="240" fill="url(#field)"/>
+  <rect width="400" height="240" fill="url(#bloom)"/>
+</svg>

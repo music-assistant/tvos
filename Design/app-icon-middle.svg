@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Music Assistant tvOS app icon - middle layer.
+  Generated renditions live in MusicAssistant/Assets.xcassets; run
+  Design/generate-assets.sh after editing. Do not add rounded corners: tvOS
+  icons are full-bleed rectangles and the system applies its own mask.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <defs>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#45D4FC"/>
+      <stop offset="1" stop-color="#0FA3DE"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#02090F" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <g filter="url(#lift)">
+    <g transform="translate(121.6095,40.8313) scale(0.6532543)">
+      <path d="m 109.394,4.3814 c 5.848,-5.84187 15.394,-5.84187 21.212,0 l 98.788,98.8876 c 5.848,5.842 10.606,17.374 10.606,25.638 v 90.11 l -0.005,0.356 c -0.206,8.086 -6.881,14.628 -14.995,14.628 H 15 C 6.75759,234.001 2.40473e-5,227.22 0,218.987 v -90.11 c 1.20331e-4,-8.264 4.78834,-19.796 10.6064,-25.638 z" fill="url(#mark)"/>
+    </g>
+  </g>
+</svg>

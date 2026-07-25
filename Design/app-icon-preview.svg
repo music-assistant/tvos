@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Music Assistant tvOS app icon - flattened preview layer.
+  Generated renditions live in MusicAssistant/Assets.xcassets; run
+  Design/generate-assets.sh after editing. Do not add rounded corners: tvOS
+  icons are full-bleed rectangles and the system applies its own mask.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240" viewBox="0 0 400 240">
+  <defs>
+    <linearGradient id="field" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="240">
+      <stop offset="0" stop-color="#12405E"/>
+      <stop offset="0.55" stop-color="#0A2437"/>
+      <stop offset="1" stop-color="#050D14"/>
+    </linearGradient>
+    <radialGradient id="bloom" gradientUnits="userSpaceOnUse" cx="200" cy="110" r="190">
+      <stop offset="0" stop-color="#18BCF2" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#18BCF2" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#18BCF2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#45D4FC"/>
+      <stop offset="1" stop-color="#0FA3DE"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#02090F" flood-opacity="0.55"/>
+    </filter>
+    <filter id="liftBars" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#04384F" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect width="400" height="240" fill="url(#field)"/>
+  <rect width="400" height="240" fill="url(#bloom)"/>
+  <g filter="url(#lift)">
+    <g transform="translate(121.6095,40.8313) scale(0.6532543)">
+      <path d="m 109.394,4.3814 c 5.848,-5.84187 15.394,-5.84187 21.212,0 l 98.788,98.8876 c 5.848,5.842 10.606,17.374 10.606,25.638 v 90.11 l -0.005,0.356 c -0.206,8.086 -6.881,14.628 -14.995,14.628 H 15 C 6.75759,234.001 2.40473e-5,227.22 0,218.987 v -90.11 c 1.20331e-4,-8.264 4.78834,-19.796 10.6064,-25.638 z" fill="url(#mark)"/>
+    </g>
+  </g>
+  <g filter="url(#liftBars)">
+    <g transform="translate(121.6095,40.8313) scale(0.6532543)">
+      <path d="M 36,120.001 c -4.4183,0 -8,3.581 -8,8 v 78 h 16 v -78 c 0,-4.419 -3.5817,-8 -8,-8 z m 32,0 c -4.4183,0 -8,3.581 -8,8 v 78 h 16 v -78 c 0,-4.419 -3.5817,-8 -8,-8 z m 32,0 c -4.4183,0 -8,3.581 -8,8 v 78 h 16 v -78 c 0,-4.419 -3.582,-8 -8,-8 z m 58.393,0.426 c -4.193,-1.395 -8.722,0.873 -10.118,5.065 l -26.796,80.509 h 16.863 l 25.114,-75.457 c 1.395,-4.192 -0.872,-8.721 -5.063,-10.117 z m 30.315,5.065 c -1.395,-4.192 -5.925,-6.46 -10.117,-5.065 -4.192,1.396 -6.46,5.925 -5.065,10.117 l 25.116,75.457 h 16.862 z" fill="#F2F4F9"/>
+    </g>
+  </g>
+</svg>

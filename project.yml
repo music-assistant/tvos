@@ -48,6 +48,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.music-assistant.tvos
         TARGETED_DEVICE_FAMILY: "3"
         INFOPLIST_KEY_UILaunchScreen_Generation: true
+        # Name of the .brandassets group in MusicAssistant/Assets.xcassets that
+        # holds the layered app icon and the Top Shelf images.
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
 
   MusicAssistantTests:
     type: bundle.unit-test

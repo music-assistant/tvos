@@ -184,6 +184,24 @@ workflow manually with **submit_for_review** checked.
 
 ---
 
+## App icon and Top Shelf images
+
+Apple rejects a tvOS build that has no app icon or Top Shelf image, so these ship
+in the repository and need no manual step at release time. They live in
+`MusicAssistant/Assets.xcassets/App Icon & Top Shelf Image.brandassets` and cover
+everything App Store Connect asks for: the layered home-screen icon (400×240 @1x
+and @2x), the layered 1280×768 App Store icon, and both Top Shelf images (1920×720
+and 2320×720, each @1x and @2x).
+
+The PNGs are generated — the editable vector sources and the rules the artwork has
+to follow are in [`Design/README.md`](../Design/README.md). After changing any of
+them run `Design/generate-assets.sh` and commit the regenerated PNGs.
+
+This is separate from the **App Store screenshots**, which are still manual (see
+below).
+
+---
+
 ## What still has to be done by hand
 
 Some steps can't be automated, or only make sense to do once:
