@@ -36,6 +36,12 @@ struct PlayerPickerModelTests {
                     WireFixtures.playerJSON(playerId: "matrix", name: "Matrix", type: "visualizer")
                 ),
                 decodePlayer(
+                    WireFixtures.playerJSON(playerId: "knob", name: "Knob", type: "controller")
+                ),
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "mc", name: "Zone", type: "multi_channel")
+                ),
+                decodePlayer(
                     WireFixtures.playerJSON(playerId: "offline", name: "Offline", available: false)
                 ),
             ],
@@ -48,7 +54,7 @@ struct PlayerPickerModelTests {
     func filteringAndSorting() {
         let model = makePopulatedModel()
         let entries = model.entries(selectedPlayerId: nil)
-        #expect(entries.map(\.playerId) == ["bedroom", "kitchen"])
+        #expect(entries.map(\.playerId) == ["bedroom", "kitchen", "mc"])
         #expect(model.hasSnapshot)
     }
 
@@ -67,7 +73,7 @@ struct PlayerPickerModelTests {
     func selectedPlayerAlwaysListed() {
         let model = makePopulatedModel()
         let entries = model.entries(selectedPlayerId: "offline")
-        #expect(entries.map(\.playerId) == ["bedroom", "kitchen", "offline"])
+        #expect(entries.map(\.playerId) == ["bedroom", "kitchen", "offline", "mc"])
     }
 
     @Test("player_added and player_removed keep the list live")

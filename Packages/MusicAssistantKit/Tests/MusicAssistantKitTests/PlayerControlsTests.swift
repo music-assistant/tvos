@@ -113,6 +113,10 @@ struct PlayerCapabilityDecodingTests {
         )
         #expect(hidden.type == .protocolPlayer)
         #expect(hidden.hideInUI)
+        let controller = try decodePlayer(WireFixtures.playerJSON(type: "controller"))
+        #expect(controller.type == .controller)
+        let multiChannel = try decodePlayer(WireFixtures.playerJSON(type: "multi_channel"))
+        #expect(multiChannel.type == .unknown)
         let future = try decodePlayer(WireFixtures.playerJSON(type: "hologram"))
         #expect(future.type == .unknown)
     }
