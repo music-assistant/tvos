@@ -70,6 +70,7 @@ public enum MAPlayerType: String, Sendable, Equatable {
     case display
     case visualizer
     case light
+    case controller
     case unknown
 }
 
