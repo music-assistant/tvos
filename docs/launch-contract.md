@@ -77,7 +77,7 @@ http(s)://<host>:<port>/?dashboard=<viewer-code>&path=<route>
   `dashboard_viewer` guest user). It is the only sign-in credential in the URL; it contains
   no long-lived secret.
 - `path`: the dashboard route, URL-encoded: `/party`, `/music-quiz/dashboard`, or
-  `/now-playing?player=<player_id>`. Every route also carries the `dashboard_id` and
+  `/now-playing?player=<player_id>`. A current server also adds the `dashboard_id` and
   `viewer_key` query values (e.g. `/party?dashboard_id=<id>&viewer_key=<key>`); `viewer_key`
   is a per-cast secret. The app derives `player_id` for `now_playing` from this route's
   `player` query value; if `type=now_playing` and no player can be derived, the URI is

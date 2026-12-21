@@ -3,13 +3,14 @@ import MusicAssistantKit
 
 /// Fullscreen Now Playing dashboard, designed for TV viewing distance.
 ///
-/// The resting screen shows the artwork, metadata and a dimmed transport bar so
-/// a viewer knows what is controllable. Interacting with the Siri Remote reveals
-/// focusable overlays: a swipe up (or select) brightens the transport bar into
-/// its live, focusable form, a swipe down brings up the player picker, horizontal
-/// swipes skip tracks and the dedicated Play/Pause button toggles playback. After
-/// a spell of inactivity the live bar relaxes back to its dimmed resting state
-/// (never fully hidden); Menu dismisses an overlay back to the resting screen.
+/// The resting screen shows the artwork, metadata and, for a user who may
+/// control players, a dimmed transport bar that shows what is controllable.
+/// Interacting with the Siri Remote reveals focusable overlays: a swipe up (or
+/// select) brightens the transport bar into its live, focusable form, a swipe
+/// down brings up the player picker, horizontal swipes skip tracks and the
+/// dedicated Play/Pause button toggles playback. After a spell of inactivity
+/// the live bar relaxes back to its dimmed resting state (never fully hidden);
+/// Menu dismisses an overlay back to the resting screen.
 struct NowPlayingView: View {
     let model: NowPlayingModel
     let serverOrigin: URL

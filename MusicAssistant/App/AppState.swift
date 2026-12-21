@@ -102,9 +102,8 @@ final class AppState: DashboardRouterDelegate {
     public func routerAdoptSession(type: DashboardType, playerId: String?, generation: UUID) {
         guard let session else { return }
         if type == .nowPlaying, playerId == nil {
-            teardownSession()
-            setPhase(
-                .unsupported(reason: "The \(type.rawValue) dashboard is not available yet")
+            routerEnterUnsupported(
+                reason: "The \(type.rawValue) dashboard is not available yet"
             )
             return
         }
