@@ -217,6 +217,23 @@ enum GalleryFixtures {
         "Kim", "Lena",
     ]
 
+    /// `count` distinct player names for a crowded game: `quizNames` first, then
+    /// more names, repeated with a last initial once they run out.
+    static func quizCrowd(_ count: Int) -> [String] {
+        let more = [
+            "Mats", "Nora", "Oscar", "Priya", "Quinn", "Ruben", "Sofia", "Timo", "Uma",
+            "Grandma Josephine from across the street", "Victor", "Wendy", "Xander", "Yara",
+            "Zoe", "Anouk", "Bram", "Chloé", "Daan", "Elif", "Finn", "Hanna", "Isaac", "Jasmijn",
+            "Koen", "Lotte", "Milan", "Noah", "Olivia", "Pieter",
+        ]
+        let initials = ["", " B.", " D.", " K."]
+        return (0..<count).map { index in
+            guard index >= quizNames.count else { return quizNames[index] }
+            let extra = index - quizNames.count
+            return more[extra % more.count] + initials[extra / more.count]
+        }
+    }
+
     /// A public quiz player; `fields` adds the answer type's own progress and results.
     static func quizPlayer(
         _ name: String, score: Int, activeFromRound: Int = 0, fields: [String: Any] = [:]

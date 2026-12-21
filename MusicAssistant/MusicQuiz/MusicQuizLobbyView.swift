@@ -101,27 +101,57 @@ struct MusicQuizLobbyView: View {
                     .font(.system(size: 28))
                     .foregroundStyle(.white.opacity(0.6))
             } else {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 128, maximum: 150), spacing: 14)],
-                    alignment: .leading, spacing: 22
-                ) {
-                    ForEach(names, id: \.self) { name in
-                        VStack(spacing: 10) {
-                            QuizAvatar(name: name, size: 92)
-                            Text(name)
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                        }
-                        .transition(
-                            reduceMotion
-                                ? .opacity : .scale(scale: 0.4).combined(with: .opacity)
+                ViewThatFits(in: .vertical) {
+                    playerGrid(names, chip: .roomy)
+                    GeometryReader { geometry in
+                        let grid = QuizLobbyGrid(count: names.count, size: geometry.size)
+                        playerGrid(
+                            Array(names.prefix(grid.visibleCount)), chip: .small,
+                            hidden: grid.hiddenCount
                         )
                     }
                 }
-                .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.4), value: names)
             }
         }
+    }
+
+    /// The players' chips, and a last one counting `hidden` players who do not fit.
+    private func playerGrid(
+        _ names: [String], chip: QuizLobbyGrid.Chip, hidden: Int = 0
+    ) -> some View {
+        LazyVGrid(
+            columns: [
+                GridItem(
+                    .adaptive(minimum: chip.size.width, maximum: chip.maxWidth),
+                    spacing: chip.spacing.width
+                )
+            ],
+            alignment: .leading, spacing: chip.spacing.height
+        ) {
+            ForEach(names, id: \.self) { name in
+                VStack(spacing: chip.gap) {
+                    QuizAvatar(name: name, size: chip.avatar)
+                    Text(name)
+                        .font(.system(size: chip.nameSize, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+                .frame(height: chip.size.height, alignment: .top)
+                .transition(
+                    reduceMotion
+                        ? .opacity : .scale(scale: 0.4).combined(with: .opacity)
+                )
+            }
+            if hidden > 0 {
+                Text("+\(hidden)")
+                    .font(.system(size: chip.avatar * 0.36, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.8))
+                    .frame(width: chip.avatar, height: chip.avatar)
+                    .background(Circle().fill(.white.opacity(0.12)))
+                    .frame(height: chip.size.height, alignment: .top)
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.4), value: names)
     }
 }
 
@@ -157,5 +187,51 @@ struct MusicQuizWaitingView: View {
                 .foregroundStyle(.white.opacity(0.8))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// How many of the lobby's players get a chip in a box of `size` once the
+/// roomy chips do not fit: smaller chips for all of them, or for the rows that
+/// fit with the last place counting the players left out.
+struct QuizLobbyGrid {
+    /// A player chip's look and the room it takes.
+    struct Chip {
+        /// Smallest width and the height of a chip.
+        let size: CGSize
+        let maxWidth: CGFloat
+        /// Room between chips.
+        let spacing: CGSize
+        let avatar: CGFloat
+        /// Room between the avatar and the name.
+        let gap: CGFloat
+        let nameSize: CGFloat
+
+        static let roomy = Chip(
+            size: CGSize(width: 128, height: 130), maxWidth: 150,
+            spacing: CGSize(width: 14, height: 22), avatar: 92, gap: 10, nameSize: 22
+        )
+        /// The chips of a crowded lobby.
+        static let small = Chip(
+            size: CGSize(width: 100, height: 96), maxWidth: 120,
+            spacing: CGSize(width: 12, height: 16), avatar: 64, gap: 8, nameSize: 20
+        )
+    }
+
+    /// Players shown with a chip of their own.
+    let visibleCount: Int
+    /// Players counted on the last chip; 0 when everyone fits.
+    let hiddenCount: Int
+
+    init(count: Int, size: CGSize) {
+        let chip = Chip.small
+        let columns = max(
+            1, Int((size.width + chip.spacing.width) / (chip.size.width + chip.spacing.width))
+        )
+        let rows = max(
+            1, Int((size.height + chip.spacing.height) / (chip.size.height + chip.spacing.height))
+        )
+        let places = columns * rows
+        visibleCount = count <= places ? count : places - 1
+        hiddenCount = count - visibleCount
     }
 }

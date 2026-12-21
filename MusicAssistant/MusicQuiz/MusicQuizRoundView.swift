@@ -96,13 +96,15 @@ struct MusicQuizRoundView: View {
 
     @ViewBuilder
     private var revealHero: some View {
+        let compact =
+            QuizOptionsLayout(count: round.suggestions?.count ?? 0, revealed: true).compactsHero
         switch model.game {
         case .trivia:
-            QuizTriviaRevealHero(round: round)
+            QuizTriviaRevealHero(round: round, compact: compact)
         case .musicTimeline where round.revealedEntry != nil:
             QuizTimelineRevealHero(round: round)
         default:
-            QuizSongRevealHero(round: round)
+            QuizSongRevealHero(round: round, compact: compact)
         }
     }
 
@@ -161,13 +163,14 @@ struct QuizQuestionHero: View {
 }
 
 /// The revealed song: artwork, how the room did, the round's question (if it
-/// had one), the answer and the fastest player.
+/// had one), the answer and the fastest player; `compact` draws it smaller.
 struct QuizSongRevealHero: View {
     let round: QuizRound
+    var compact = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 44) {
-            QuizArtwork(path: round.imageUrl, side: 330, cornerRadius: 30)
+            QuizArtwork(path: round.imageUrl, side: compact ? 220 : 330, cornerRadius: 30)
                 .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
             VStack(alignment: .leading, spacing: 16) {
                 if let result = round.result {
@@ -181,9 +184,9 @@ struct QuizSongRevealHero: View {
                         .minimumScaleFactor(0.7)
                 }
                 Text(round.answerLabel ?? "—")
-                    .font(.system(size: 58, weight: .heavy))
+                    .font(.system(size: compact ? 44 : 58, weight: .heavy))
                     .foregroundStyle(.white)
-                    .lineLimit(3)
+                    .lineLimit(compact ? 2 : 3)
                     .minimumScaleFactor(0.6)
                 if let fastest = round.fastest {
                     QuizFastestPill(fastest: fastest)
@@ -194,26 +197,27 @@ struct QuizSongRevealHero: View {
     }
 }
 
-/// The revealed trivia answer under its question.
+/// The revealed trivia answer under its question; `compact` draws it smaller.
 struct QuizTriviaRevealHero: View {
     let round: QuizRound
+    var compact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let question = round.question, !question.isEmpty {
                 Text(question)
-                    .font(.system(size: 36, weight: .semibold))
+                    .font(.system(size: compact ? 28 : 36, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.75))
-                    .lineLimit(3)
+                    .lineLimit(compact ? 2 : 3)
                     .minimumScaleFactor(0.7)
             }
             Text("The answer was")
                 .quizCaption()
                 .padding(.top, 12)
             Text(round.answerLabel ?? "—")
-                .font(.system(size: 66, weight: .heavy))
+                .font(.system(size: compact ? 48 : 66, weight: .heavy))
                 .foregroundStyle(.white)
-                .lineLimit(2)
+                .lineLimit(compact ? 1 : 2)
                 .minimumScaleFactor(0.6)
             HStack(spacing: 24) {
                 if let result = round.result {

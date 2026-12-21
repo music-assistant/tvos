@@ -65,12 +65,28 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case quizLobby = "quiz-lobby"
     case quizLobbyTwo = "quiz-lobby-2"
     case quizLobbyTwelve = "quiz-lobby-12"
+    case quizLobbyThirty = "quiz-lobby-30"
+    case quizLobbyHundred = "quiz-lobby-100"
     case quizAnswering = "quiz-answering"
+    case quizAnsweringSixOptions = "quiz-answering-6-options"
+    case quizAnsweringNineOptions = "quiz-answering-9-options"
+    case quizAnsweringTwelveOptions = "quiz-answering-12-options"
     case quizReveal = "quiz-reveal"
     case quizRevealTwo = "quiz-reveal-2"
     case quizRevealTwelve = "quiz-reveal-12"
+    case quizRevealThirty = "quiz-reveal-30"
+    case quizRevealHundred = "quiz-reveal-100"
+    case quizRevealSixOptions = "quiz-reveal-6-options"
+    case quizRevealNineOptions = "quiz-reveal-9-options"
+    case quizRevealTwelveOptions = "quiz-reveal-12-options"
     case quizTriviaAnswering = "quiz-trivia-answering"
+    case quizTriviaAnsweringSixOptions = "quiz-trivia-answering-6-options"
+    case quizTriviaAnsweringNineOptions = "quiz-trivia-answering-9-options"
+    case quizTriviaAnsweringTwelveOptions = "quiz-trivia-answering-12-options"
     case quizTriviaReveal = "quiz-trivia-reveal"
+    case quizTriviaRevealSixOptions = "quiz-trivia-reveal-6-options"
+    case quizTriviaRevealNineOptions = "quiz-trivia-reveal-9-options"
+    case quizTriviaRevealTwelveOptions = "quiz-trivia-reveal-12-options"
     case quizTimelineAnswering = "quiz-timeline-answering"
     case quizTimelineReveal = "quiz-timeline-reveal"
     case quizTimelineAnsweringLong = "quiz-timeline-answering-long"
@@ -82,6 +98,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case quizFinished = "quiz-finished"
     case quizFinishedTwo = "quiz-finished-2"
     case quizFinishedTwelve = "quiz-finished-12"
+    case quizFinishedThirty = "quiz-finished-30"
+    case quizFinishedHundred = "quiz-finished-100"
     case quizFinishedNoWinner = "quiz-finished-no-winner"
 
     /// The scene requested on the command line, if any.
@@ -258,11 +276,17 @@ enum GalleryScene: String, CaseIterable, Sendable {
             .partyKaraokeNoLyrics, .partyKaraokePlainLyrics, .partyKaraokeNoGuests:
             return try partyState(now: now)
         case .quizWaiting, .quizPreparing, .quizLobby, .quizLobbyTwo, .quizLobbyTwelve,
-            .quizAnswering, .quizReveal, .quizRevealTwo, .quizRevealTwelve, .quizTriviaAnswering,
-            .quizTriviaReveal, .quizTimelineAnswering, .quizTimelineReveal,
-            .quizTimelineAnsweringLong, .quizTimelineRevealLong, .quizTitleRevealAnswering,
-            .quizTitleRevealReveal, .quizGenericAnswering, .quizGenericReveal, .quizFinished,
-            .quizFinishedTwo, .quizFinishedTwelve, .quizFinishedNoWinner:
+            .quizLobbyThirty, .quizLobbyHundred, .quizAnswering, .quizAnsweringSixOptions,
+            .quizAnsweringNineOptions, .quizAnsweringTwelveOptions, .quizReveal, .quizRevealTwo,
+            .quizRevealTwelve, .quizRevealThirty, .quizRevealHundred, .quizRevealSixOptions,
+            .quizRevealNineOptions, .quizRevealTwelveOptions, .quizTriviaAnswering,
+            .quizTriviaAnsweringSixOptions, .quizTriviaAnsweringNineOptions,
+            .quizTriviaAnsweringTwelveOptions, .quizTriviaReveal, .quizTriviaRevealSixOptions,
+            .quizTriviaRevealNineOptions, .quizTriviaRevealTwelveOptions, .quizTimelineAnswering,
+            .quizTimelineReveal, .quizTimelineAnsweringLong, .quizTimelineRevealLong,
+            .quizTitleRevealAnswering, .quizTitleRevealReveal, .quizGenericAnswering,
+            .quizGenericReveal, .quizFinished, .quizFinishedTwo, .quizFinishedTwelve,
+            .quizFinishedThirty, .quizFinishedHundred, .quizFinishedNoWinner:
             let model = MusicQuizDashboardModel()
             model.applyInitialState(try quizState(now: now))
             return GalleryState(phase: .showingDashboard(.musicQuiz), musicQuiz: model)
