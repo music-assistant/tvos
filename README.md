@@ -63,7 +63,7 @@ xcodebuild test -project MusicAssistant.xcodeproj -scheme MusicAssistant \
 - The reusable client (websocket transport, tolerant wire models, auth, discovery) lives in the local Swift package [`Packages/MusicAssistantKit`](Packages/MusicAssistantKit); the app layers the launch-URI handling, dashboard routing, Keychain storage and the SwiftUI screens on top.
 - The server↔app launch contract is documented in [`docs/launch-contract.md`](docs/launch-contract.md).
 - The layered app icon and Top Shelf images are generated from the vector sources in [`Design/`](Design/README.md) — edit the SVGs there and run `Design/generate-assets.sh`, never the PNGs in the asset catalog.
-- Cutting TestFlight/App Store builds: see [`docs/RELEASING.md`](docs/RELEASING.md). CI and release builds use the Xcode version pinned in `.github/workflows/`, and the privacy manifest lives in `MusicAssistant/PrivacyInfo.xcprivacy`.
+- Cutting TestFlight/App Store builds: see [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## License
 
