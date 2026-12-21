@@ -1,0 +1,330 @@
+import MusicAssistantKit
+import SwiftUI
+
+/// The multiple-choice options. Unrevealed they are neutral; revealed, the
+/// right one is marked and every option lists who picked it.
+struct QuizOptionsGrid: View {
+    let suggestions: [QuizSuggestion]
+    /// The correct option once revealed; nil while answering.
+    var correctId: String?
+    /// Who picked an option, shown once revealed.
+    var pickers: (String) -> [String] = { _ in [] }
+
+    var body: some View {
+        let revealed = correctId != nil
+        // At most two rows while answering so the hero above keeps its room.
+        let columnCount = revealed ? 2 : max(2, (suggestions.count + 1) / 2)
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columnCount),
+            spacing: 20
+        ) {
+            ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
+                tile(
+                    index: index, label: suggestion.label,
+                    tone: !revealed
+                        ? .neutral : suggestion.suggestionId == correctId ? .correct : .wrong,
+                    pickers: revealed ? pickers(suggestion.suggestionId) : [],
+                    compact: revealed || columnCount > 2
+                )
+            }
+        }
+    }
+
+    // MARK: - Private
+
+    private enum Tone { case neutral, correct, wrong }
+
+    /// Avatars beyond this collapse into "+N", so a popular option keeps its label.
+    private static let maxPickers = 4
+
+    private func tile(
+        index: Int, label: String, tone: Tone, pickers: [String], compact: Bool
+    ) -> some View {
+        HStack(spacing: 20) {
+            Group {
+                if tone == .correct {
+                    Image(systemName: "checkmark").font(.system(size: 24, weight: .black))
+                } else {
+                    Text(Self.letter(index)).font(.system(size: 26, weight: .heavy))
+                }
+            }
+            .foregroundStyle(tone == .correct ? .white : .white.opacity(0.85))
+            .frame(width: 54, height: 54)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(tone == .correct ? QuizPalette.correct : .white.opacity(0.12))
+            )
+            Text(label)
+                .font(.system(size: compact ? 30 : 36, weight: .semibold))
+                .foregroundStyle(.white.opacity(tone == .wrong ? 0.55 : 1))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !pickers.isEmpty {
+                pickerStack(pickers)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, compact ? 14 : 20)
+        .frame(maxWidth: .infinity, minHeight: compact ? 84 : 100)
+        .background(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(
+                    tone == .correct
+                        ? QuizPalette.correct.opacity(0.22)
+                        : .white.opacity(tone == .wrong ? 0.04 : 0.1)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(tone == .correct ? QuizPalette.correct : .clear, lineWidth: 4)
+        )
+        .scaleEffect(tone == .correct ? 1.02 : 1)
+    }
+
+    private func pickerStack(_ names: [String]) -> some View {
+        HStack(spacing: -14) {
+            ForEach(names.prefix(Self.maxPickers), id: \.self) { name in
+                QuizAvatar(name: name, size: 46)
+                    .overlay(Circle().strokeBorder(.black.opacity(0.55), lineWidth: 3))
+            }
+            if names.count > Self.maxPickers {
+                Text("+\(names.count - Self.maxPickers)")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(Circle().fill(Color(white: 0.3)))
+            }
+        }
+    }
+
+    private static func letter(_ index: Int) -> String {
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        return letters.indices.contains(index) ? String(letters[index]) : "\(index + 1)"
+    }
+}
+
+/// The title with its hidden letters as blanks; letters pop in as hints uncover them.
+struct QuizTitleMask: View {
+    let mask: [String?]
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let cell = cellSize
+        QuizFlowLayout(spacing: cell.width * 0.9, lineSpacing: cell.height * 0.3) {
+            ForEach(Array(words.enumerated()), id: \.offset) { _, word in
+                HStack(spacing: cell.width * 0.12) {
+                    ForEach(word, id: \.index) { letter in
+                        cellView(letter.character, size: cell)
+                    }
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.45), value: mask)
+    }
+
+    // MARK: - Private
+
+    private struct Letter {
+        let index: Int
+        let character: String?
+    }
+
+    /// The mask split into words, so a title only wraps between words.
+    private var words: [[Letter]] {
+        var words: [[Letter]] = []
+        var current: [Letter] = []
+        for (index, character) in mask.enumerated() {
+            if character == " " {
+                if !current.isEmpty { words.append(current) }
+                current = []
+            } else {
+                current.append(Letter(index: index, character: character))
+            }
+        }
+        if !current.isEmpty { words.append(current) }
+        return words
+    }
+
+    /// Smaller cells for longer titles, so the server's longest still fits.
+    private var cellSize: CGSize {
+        switch mask.count {
+        case ...18: CGSize(width: 64, height: 92)
+        case ...32: CGSize(width: 52, height: 76)
+        default: CGSize(width: 40, height: 60)
+        }
+    }
+
+    private func cellView(_ character: String?, size: CGSize) -> some View {
+        ZStack(alignment: .bottom) {
+            if let character {
+                Text(character)
+                    .font(.system(size: size.height * 0.62, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, size.height * 0.1)
+                    .transition(.scale(scale: 1.6).combined(with: .opacity))
+            }
+            Capsule()
+                .fill(character == nil ? .white.opacity(0.35) : QuizPalette.accent)
+                .frame(height: 5)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+}
+
+/// Hint progress for a title reveal: a bar and how strict the spelling is.
+struct QuizHintStatus: View {
+    let revealed: Int
+    let total: Int
+    let allowedTypos: Int?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ProgressView(value: Double(revealed), total: Double(max(total, 1)))
+                .tint(QuizPalette.accent)
+                .frame(width: 760)
+            HStack(spacing: 12) {
+                Text("\(revealed) of \(total) hints revealed")
+                Text("·")
+                typoText
+            }
+            .font(.system(size: 26, weight: .medium))
+            .foregroundStyle(.white.opacity(0.65))
+        }
+    }
+
+    private var typoText: Text {
+        switch allowedTypos ?? 0 {
+        case 0: Text("Exact spelling required")
+        case 1: Text("Up to 1 typo allowed")
+        case let count: Text("Up to \(count) typos allowed")
+        }
+    }
+}
+
+/// The shared timeline, oldest left; at the reveal the new entry stands out.
+struct QuizTimelineStrip: View {
+    let entries: [QuizTimelineEntry]
+    var highlightedId: String?
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Text("Older")
+                Image(systemName: "arrow.right")
+                Text("Newer")
+            }
+            .quizCaption(size: 18)
+            GeometryReader { geometry in
+                let spacing: CGFloat = 14
+                let fitted =
+                    (geometry.size.width - spacing * CGFloat(max(entries.count - 1, 0)))
+                    / CGFloat(max(entries.count, 1))
+                let width = min(250, max(110, fitted))
+                HStack(spacing: spacing) {
+                    ForEach(entries) { entry in
+                        card(entry, width: width, highlighted: entry.entryId == highlightedId)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .frame(height: 150)
+        }
+    }
+
+    // MARK: - Private
+
+    private func card(_ entry: QuizTimelineEntry, width: CGFloat, highlighted: Bool) -> some View {
+        HStack(spacing: 12) {
+            if width >= 210 {
+                QuizArtwork(path: entry.imageUrl, side: 64, cornerRadius: 12)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.releaseYear.map { String($0) } ?? "—")
+                    .font(.system(size: 34, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(highlighted ? QuizPalette.accent : .white)
+                Text(entry.title ?? "")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(2)
+                Text(entry.artist ?? "")
+                    .font(.system(size: 17))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(14)
+        .frame(width: width, height: 136, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(highlighted ? QuizPalette.accent.opacity(0.2) : QuizPalette.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(highlighted ? QuizPalette.accent : .clear, lineWidth: 3)
+        )
+        .shadow(color: highlighted ? QuizPalette.accent.opacity(0.5) : .clear, radius: 18)
+    }
+}
+
+/// Lays its children out in rows, wrapping to the next row when one is full;
+/// every row is centred.
+struct QuizFlowLayout: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = rows(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map(\.width).max() ?? 0
+        let height =
+            rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        var y = bounds.minY
+        for row in rows(width: bounds.width, subviews: subviews) {
+            var x = bounds.midX - row.width / 2
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(
+                    at: CGPoint(x: x, y: y + (row.height - size.height) / 2),
+                    proposal: ProposedViewSize(size)
+                )
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    // MARK: - Private
+
+    private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func rows(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let needed = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            if needed > width, !row.indices.isEmpty {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.indices.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
+    }
+}
