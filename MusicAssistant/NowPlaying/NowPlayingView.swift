@@ -45,8 +45,8 @@ struct NowPlayingView: View {
         let controls = canControl && presentation.kind == .playing ? model.controls : .none
         GeometryReader { geometry in
             ZStack {
-                content(presentation: presentation, size: geometry.size)
-                interactionLayer(controls: controls, presentation: presentation)
+                content(presentation: presentation, controls: controls, size: geometry.size)
+                interactionLayer(controls: controls)
             }
         }
         .dashboardBackground { background }
@@ -94,12 +94,14 @@ struct NowPlayingView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private func content(presentation: NowPlayingPresentation, size: CGSize) -> some View {
+    private func content(
+        presentation: NowPlayingPresentation, controls: TransportCapabilities, size: CGSize
+    ) -> some View {
         switch presentation.kind {
         case .nothingPlaying:
             nothingPlaying(presentation: presentation)
         case .playing:
-            playing(presentation: presentation, size: size)
+            playing(presentation: presentation, controls: controls, size: size)
         }
     }
 
@@ -121,13 +123,18 @@ struct NowPlayingView: View {
         .dashboardContentPadding()
     }
 
-    private func playing(presentation: NowPlayingPresentation, size: CGSize) -> some View {
+    private func playing(
+        presentation: NowPlayingPresentation, controls: TransportCapabilities, size: CGSize
+    ) -> some View {
         HStack(spacing: 80) {
             artworkView(side: min(size.height * 0.6, size.width * 0.4))
             VStack(alignment: .leading, spacing: 36) {
                 trackInfo(presentation: presentation)
                 progressSection(presentation: presentation)
                 metadataRow(presentation: presentation)
+                if controls.any {
+                    transportBar(controls: controls, presentation: presentation)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -301,53 +308,37 @@ struct NowPlayingView: View {
     // MARK: - Interaction overlays
 
     @ViewBuilder
-    private func interactionLayer(
-        controls: TransportCapabilities, presentation: NowPlayingPresentation
-    ) -> some View {
+    private func interactionLayer(controls: TransportCapabilities) -> some View {
         ZStack {
             if overlay == .none {
                 ambientCatcher(controls: controls)
-            }
-            // Resting hint: the transport bar stays visible (dimmed) at rest so a
-            // viewer knows the controls exist; a swipe up/select reveals the live,
-            // focusable bar in its place.
-            if overlay == .none, presentation.kind == .playing, controls.any {
-                restingControls(controls: controls, presentation: presentation)
             }
             if overlay == .picker {
                 Color.black.opacity(0.5)
                     .ignoresSafeArea()
                     .transition(.opacity)
-            }
-            if overlay == .transport {
-                transportOverlay(controls: controls, presentation: presentation)
-            }
-            if overlay == .picker {
                 pickerOverlay
             }
         }
     }
 
-    /// Dimmed, non-interactive transport bar shown on the resting screen. It sits
-    /// where the live bar appears so revealing the controls reads as a brighten
-    /// in place rather than a bar sliding in from nowhere.
-    private func restingControls(
+    /// Transport bar under the metadata. At rest it stays visible (dimmed) so a
+    /// viewer knows the controls exist; a swipe up/select brightens it in place
+    /// into its live, focusable form.
+    private func transportBar(
         controls: TransportCapabilities, presentation: NowPlayingPresentation
     ) -> some View {
-        VStack {
-            Spacer()
-            TransportControlBar(
-                capabilities: controls,
-                playbackState: presentation.playbackState,
-                isActive: false,
-                onAction: { _ in },
-                onSeekRelative: { _ in },
-                onInteraction: {}
-            )
-            .padding(.bottom, 40)
+        TransportControlBar(
+            capabilities: controls,
+            playbackState: presentation.playbackState,
+            isActive: overlay == .transport,
+            onAction: { onTransport($0) },
+            onSeekRelative: { onSeekRelative($0) },
+            onInteraction: { registerInteraction() }
+        )
+        .onExitCommand {
+            hideOverlay()
         }
-        .allowsHitTesting(false)
-        .transition(.opacity)
     }
 
     /// Invisible focusable surface that captures ambient remote input.
@@ -366,26 +357,6 @@ struct NowPlayingView: View {
             .onTapGesture {
                 apply(NowPlayingInteraction.onSelect(controls: controls))
             }
-    }
-
-    private func transportOverlay(
-        controls: TransportCapabilities, presentation: NowPlayingPresentation
-    ) -> some View {
-        VStack {
-            Spacer()
-            TransportControlBar(
-                capabilities: controls,
-                playbackState: presentation.playbackState,
-                onAction: { onTransport($0) },
-                onSeekRelative: { onSeekRelative($0) },
-                onInteraction: { registerInteraction() }
-            )
-            .padding(.bottom, 40)
-        }
-        .transition(.opacity)
-        .onExitCommand {
-            hideOverlay()
-        }
     }
 
     private var pickerOverlay: some View {
