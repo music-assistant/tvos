@@ -12,7 +12,7 @@ enum GalleryFixtures {
 
     /// The server the home screen reports as configured.
     static let configuredServer = ConfiguredServer(
-        serverId: "3aeb2810c1b34a52", origin: origin, name: "Music Assistant"
+        serverId: "3aeb2810c1b34a52", origin: origin, name: "Music Assistant (homeassistant)"
     )
 
     /// A playable item: its id seeds the generated artwork.

@@ -45,6 +45,17 @@ struct HomeView: View {
         }
     }
 
+    /// What a server's name adds to the app's name, shown under the title: the
+    /// hostname of the default "Music Assistant (<hostname>)", nothing for a bare
+    /// "Music Assistant", any other name as it is.
+    static func serverSubtitle(for name: String) -> String? {
+        let appName = "Music Assistant"
+        guard name != appName else { return nil }
+        let defaultPrefix = "\(appName) ("
+        guard name.hasPrefix(defaultPrefix), name.hasSuffix(")") else { return name }
+        return String(name.dropFirst(defaultPrefix.count).dropLast())
+    }
+
     // MARK: - Layout
 
     private func content(home: HomeModel, server: ConfiguredServer) -> some View {
@@ -93,9 +104,8 @@ struct HomeView: View {
                 Text("Music Assistant")
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(.white.opacity(0.95))
-                // A server with the default name would repeat the title.
-                if server.name != "Music Assistant" {
-                    Label(server.name, systemImage: "server.rack")
+                if let subtitle = Self.serverSubtitle(for: server.name) {
+                    Label(subtitle, systemImage: "server.rack")
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
