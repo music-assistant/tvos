@@ -465,6 +465,25 @@ struct HomeSessionTests {
         appState.signOut()
     }
 
+    @Test("a player opened while home is down keeps the screen awake once the reconnect fills it")
+    func openWhileDownAwakeAfterSnapshot() async {
+        let server = MockServer()
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(server, idleTimer: idleTimer)
+        server.lastConnection?.drop()
+        await waitUntil("home is reconnecting") { appState.home?.connection == .reconnecting }
+
+        appState.openPlayer("kitchen")
+        #expect(appState.phase == .showingDashboard(.nowPlaying))
+        #expect(!idleTimer.isDisabled)
+        // The mock server sends no events, so only the snapshot can wake the screen.
+        await waitUntil("the reconnect's snapshot is in") {
+            appState.nowPlaying?.hasSnapshot == true
+        }
+        #expect(idleTimer.isDisabled)
+        appState.signOut()
+    }
+
     @Test("a cast keeps the screen awake while it shows")
     func castAwake() async {
         let server = MockServer()
