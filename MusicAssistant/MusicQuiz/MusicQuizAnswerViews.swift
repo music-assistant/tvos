@@ -2,7 +2,8 @@ import MusicAssistantKit
 import SwiftUI
 
 /// The multiple-choice options. Unrevealed they are neutral; revealed, the
-/// right one is marked and every option lists who picked it.
+/// right one is marked and every option lists who picked it, under its label
+/// when the picks would crowd it.
 struct QuizOptionsGrid: View {
     let suggestions: [QuizSuggestion]
     /// The correct option once revealed; nil while answering.
@@ -14,6 +15,9 @@ struct QuizOptionsGrid: View {
         let revealed = correctId != nil
         // At most two rows while answering so the hero above keeps its room.
         let columnCount = revealed ? 2 : max(2, (suggestions.count + 1) / 2)
+        let stacked =
+            revealed
+            && Self.stacksPickers(pickerCounts: suggestions.map { pickers($0.suggestionId).count })
         LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columnCount),
             spacing: 20
@@ -24,10 +28,17 @@ struct QuizOptionsGrid: View {
                     tone: !revealed
                         ? .neutral : suggestion.suggestionId == correctId ? .correct : .wrong,
                     pickers: revealed ? pickers(suggestion.suggestionId) : [],
-                    compact: revealed || columnCount > 2
+                    compact: revealed || columnCount > 2, stacked: stacked
                 )
             }
         }
+    }
+
+    /// Whether a revealed grid lists the pickers under each label, given how
+    /// many players picked each option: when some option has more picks than fit
+    /// beside its label, as long as there are few enough options for the extra row.
+    static func stacksPickers(pickerCounts: [Int]) -> Bool {
+        pickerCounts.count <= 4 && pickerCounts.contains { $0 > maxPickersBeside }
     }
 
     // MARK: - Private
@@ -36,32 +47,31 @@ struct QuizOptionsGrid: View {
 
     /// Avatars beyond this collapse into "+N", so a popular option keeps its label.
     private static let maxPickers = 4
+    /// More picks than this go under the label, so it keeps room for one line.
+    private static let maxPickersBeside = 2
+    private static let pickerSide: CGFloat = 46
 
     private func tile(
-        index: Int, label: String, tone: Tone, pickers: [String], compact: Bool
+        index: Int, label: String, tone: Tone, pickers: [String], compact: Bool, stacked: Bool
     ) -> some View {
-        HStack(spacing: 20) {
-            Group {
-                if tone == .correct {
-                    Image(systemName: "checkmark").font(.system(size: 24, weight: .black))
-                } else {
-                    Text(Self.letter(index)).font(.system(size: 26, weight: .heavy))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 20) {
+                letterBox(index: index, tone: tone)
+                Text(label)
+                    .font(.system(size: compact ? 30 : 36, weight: .semibold))
+                    .foregroundStyle(.white.opacity(tone == .wrong ? 0.55 : 1))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !stacked, !pickers.isEmpty {
+                    pickerStack(pickers, spacing: -14)
                 }
             }
-            .foregroundStyle(tone == .correct ? .white : .white.opacity(0.85))
-            .frame(width: 54, height: 54)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(tone == .correct ? QuizPalette.correct : .white.opacity(0.12))
-            )
-            Text(label)
-                .font(.system(size: compact ? 30 : 36, weight: .semibold))
-                .foregroundStyle(.white.opacity(tone == .wrong ? 0.55 : 1))
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !pickers.isEmpty {
-                pickerStack(pickers)
+            if stacked {
+                // Every tile keeps the row, so the tiles stay the same height.
+                pickerStack(pickers, spacing: 8)
+                    .frame(height: Self.pickerSide)
+                    .padding(.leading, 74)
             }
         }
         .padding(.horizontal, 24)
@@ -82,17 +92,34 @@ struct QuizOptionsGrid: View {
         .scaleEffect(tone == .correct ? 1.02 : 1)
     }
 
-    private func pickerStack(_ names: [String]) -> some View {
-        HStack(spacing: -14) {
+    private func letterBox(index: Int, tone: Tone) -> some View {
+        Group {
+            if tone == .correct {
+                Image(systemName: "checkmark").font(.system(size: 24, weight: .black))
+            } else {
+                Text(Self.letter(index)).font(.system(size: 26, weight: .heavy))
+            }
+        }
+        .foregroundStyle(tone == .correct ? .white : .white.opacity(0.85))
+        .frame(width: 54, height: 54)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(tone == .correct ? QuizPalette.correct : .white.opacity(0.12))
+        )
+    }
+
+    /// The pickers' avatars; a negative `spacing` overlaps them.
+    private func pickerStack(_ names: [String], spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             ForEach(names.prefix(Self.maxPickers), id: \.self) { name in
-                QuizAvatar(name: name, size: 46)
+                QuizAvatar(name: name, size: Self.pickerSide)
                     .overlay(Circle().strokeBorder(.black.opacity(0.55), lineWidth: 3))
             }
             if names.count > Self.maxPickers {
                 Text("+\(names.count - Self.maxPickers)")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 46, height: 46)
+                    .frame(width: Self.pickerSide, height: Self.pickerSide)
                     .background(Circle().fill(Color(white: 0.3)))
             }
         }

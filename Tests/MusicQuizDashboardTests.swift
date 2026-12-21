@@ -400,3 +400,16 @@ struct MusicQuizCountdownTests {
         }
     }
 }
+
+@MainActor
+@Suite("Music Quiz answer layouts")
+struct MusicQuizAnswerLayoutTests {
+    @Test("the reveal lists pickers under the labels only when picks crowd a label")
+    func picksUnderLabels() {
+        #expect(!QuizOptionsGrid.stacksPickers(pickerCounts: [1, 2, 0, 2]))
+        #expect(QuizOptionsGrid.stacksPickers(pickerCounts: [1, 3, 0, 1]))
+        #expect(QuizOptionsGrid.stacksPickers(pickerCounts: [0, 62]))
+        // More options than four keep the picks beside the labels.
+        #expect(!QuizOptionsGrid.stacksPickers(pickerCounts: [5, 5, 0, 1, 1]))
+    }
+}
