@@ -3,8 +3,8 @@
 This app ships to the Apple **App Store**, with pre-releases going to **TestFlight**.
 Building, signing and uploading are automated by
 [`.github/workflows/release.yml`](../.github/workflows/release.yml), driven by
-[fastlane](../fastlane/Fastfile). CI (`ci.yml`) still runs the tests on every push
-and PR — the release workflow is separate and only runs on tags, releases, or a
+[fastlane](../fastlane/Fastfile). CI (`ci.yml`) still runs the tests on `main`
+and on every PR — the release workflow is separate and only runs on tags, releases, or a
 manual trigger.
 
 No certificates, keys, or passwords live in the repository. Everything Apple-side
