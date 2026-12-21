@@ -214,12 +214,17 @@ final class AppState: DashboardRouterDelegate {
         return nil
     }
 
-    /// Reduce a status of the home session. A token the server refuses for good
-    /// means the saved sign-in is gone: back to setup to sign in again.
+    /// Reduce a status of the home session. A server this app cannot work with
+    /// shows the unsupported state. A token the server refuses for good means
+    /// the saved sign-in is gone: back to setup to sign in again.
     func handleHomeSessionStatus(_ status: MASessionStatus) {
         home?.apply(status)
         switch status {
-        case .connected(_, let auth):
+        case .connected(let info, let auth):
+            if let reason = Self.incompatibility(of: info) {
+                routerEnterUnsupported(reason: reason)
+                return
+            }
             applySignIn(auth)
         case .stopped(.authFailed):
             let serverName = configuredServer?.name ?? "the server"
@@ -245,19 +250,9 @@ final class AppState: DashboardRouterDelegate {
                 return
             }
             guard self.router.generation == generation else { return }
-            switch ServerCompatibility.check(info) {
-            case .serverTooOld:
-                self.routerEnterUnsupported(
-                    reason: "The Music Assistant server is too old for this app; please update it"
-                )
+            if let reason = Self.incompatibility(of: info) {
+                self.routerEnterUnsupported(reason: reason)
                 return
-            case .appTooOld:
-                self.routerEnterUnsupported(
-                    reason: "This app is too old for the Music Assistant server; please update it"
-                )
-                return
-            case .compatible:
-                break
             }
             self.launchSession(intent: intent, origin: origin)
         }
@@ -751,6 +746,18 @@ final class AppState: DashboardRouterDelegate {
         let token = auth.token
         Task { [artworkLoader] in
             await artworkLoader.configure(origin: origin, bearerToken: token)
+        }
+    }
+
+    /// Why this app cannot work with the server, or nil when it can.
+    private static func incompatibility(of info: ServerInfo) -> String? {
+        switch ServerCompatibility.check(info) {
+        case .compatible:
+            nil
+        case .serverTooOld:
+            "The Music Assistant server is too old for this app; please update it"
+        case .appTooOld:
+            "This app is too old for the Music Assistant server; please update it"
         }
     }
 

@@ -15,9 +15,16 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _role = "user"
     private var _providers = ["party", "music_quiz"]
     private var _refusesToken = false
+    private var _greeting = WireFixtures.serverInfoJSON
     private var _partyPlayer: String?
     private var _holdsPlayers = false
     private var heldReplies: [(MockConnection, String)] = []
+
+    /// The server info every new connection greets with.
+    var greeting: String {
+        get { lock.withLock { _greeting } }
+        set { lock.withLock { _greeting = newValue } }
+    }
 
     /// The signed-in user's role in the `auth` answer.
     var role: String {
@@ -62,7 +69,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     var lastConnection: MockConnection? { lock.withLock { connections.last } }
 
     func open(url: URL) async throws -> any MATransportConnection {
-        let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
+        let connection = MockConnection(greeting: greeting)
         connection.onSend { [weak self] text, connection in
             guard let self, let command = SentCommand.parse(text) else { return }
             self.answer(command, on: connection)
@@ -449,6 +456,28 @@ struct HomeSessionTests {
         #expect(tokens.token(forServer: Self.serverId) == nil)
         try await Task.sleep(for: .milliseconds(100))
         #expect(server.openCount == 1)
+    }
+
+    @Test("a server this app cannot work with shows the unsupported state",
+        arguments: [
+            (
+                #""schema_version":38"#, #""schema_version":20"#,
+                "The Music Assistant server is too old for this app; please update it"
+            ),
+            (
+                #""min_supported_schema_version":28"#, #""min_supported_schema_version":99"#,
+                "This app is too old for the Music Assistant server; please update it"
+            ),
+        ])
+    func incompatibleServer(field: String, value: String, reason: String) async {
+        let server = MockServer()
+        server.greeting = WireFixtures.serverInfoJSON.replacingOccurrences(of: field, with: value)
+        let (appState, _) = makeAppState(server: server)
+        await waitUntil("the unsupported state shows") {
+            appState.phase == .unsupported(reason: reason)
+        }
+        #expect(appState.home == nil)
+        await waitUntil("the connection closed") { server.lastConnection?.isClosed == true }
     }
 
     // MARK: - Features and role
