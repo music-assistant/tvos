@@ -41,15 +41,13 @@ is supplied through **GitHub Secrets**.
 You need membership in the **Apple Developer Program** and access to
 **App Store Connect** with the *App Manager* (or *Admin*) role.
 
-### 1. Create the App Store Connect app record
+### 1. Check the App Store Connect app record
 
-1. App Store Connect → **Apps** → **+** → **New App**.
-2. Platform **tvOS**, Bundle ID **`io.music-assistant.tvos`**
-   (register it first under *Certificates, Identifiers & Profiles → Identifiers*
-   if it isn't listed), SKU e.g. `music-assistant-tvos`, primary language English.
-
-The app record must exist before the first upload — fastlane uploads to it, it
-does not create it.
+The record for **`io.music-assistant.tvos`** already exists; fastlane uploads to
+it and does not create it. A team setting this up from scratch creates it under
+App Store Connect → **Apps** → **+** → **New App**: platform **tvOS**, that bundle
+ID (register it first under *Certificates, Identifiers & Profiles → Identifiers*),
+a SKU such as `music-assistant-tvos`, primary language English.
 
 ### 2. Create an App Store Connect API key
 
@@ -202,24 +200,48 @@ below).
 
 ---
 
+## Toolchain
+
+`ci.yml` and `release.yml` select the same Xcode with `maxim-lobanov/setup-xcode`
+(the `xcode-version` input) on the `macos-15` runner. To change it, set the same
+version in both files; it has to be one the
+[runner image](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md)
+ships. Apple only accepts uploads built with the Xcode and SDK generation it
+currently requires, so move the pin when that requirement changes.
+
+---
+
+## Privacy manifest and export compliance
+
+- **Privacy manifest:** `MusicAssistant/PrivacyInfo.xcprivacy` is part of the app
+  target's sources, so XcodeGen copies it into the app bundle. It declares no
+  tracking, no tracking domains, no collected data, and one required-reason API:
+  `UserDefaults` (reason `CA92.1`, app settings). When the app starts using another
+  [required-reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)
+  (file timestamps, system boot time, disk space, active keyboards, or
+  `UserDefaults` for another purpose), add its category and reason there. If the
+  app starts collecting data or tracking, also update the manifest's data and
+  tracking entries and the App Privacy answers in App Store Connect.
+- **Export compliance:** `ITSAppUsesNonExemptEncryption` is `false` in
+  `project.yml`, so App Store Connect does not ask about encryption for each build.
+  Change it if the app ever ships its own (non-standard) encryption.
+
+---
+
 ## What still has to be done by hand
 
-Some steps can't be automated, or only make sense to do once:
-
-1. **App record & bundle id** — created once (see above).
-2. **Export compliance** — on the first TestFlight/App Store build, App Store
-   Connect asks about encryption. The app uses only standard networking, so the
-   usual answer is "no non-exempt encryption". You can make this permanent by
-   adding `ITSAppUsesNonExemptEncryption = false` to the app's Info section in
-   `project.yml` if desired.
-3. **TestFlight test info** — for **external** testers, fill in the test
+1. **TestFlight test info** — for **external** testers, fill in the test
    information and beta app description, and pass Apple's one-time Beta App Review.
    Internal testers (your team) get builds immediately with no review.
-4. **App Store metadata & screenshots** — name, subtitle, description, keywords,
-   support URL, category, age rating, privacy details, and **Apple TV
-   screenshots** (1920×1080 or 3840×2160). Enter these in App Store Connect before
-   the first App Store submission.
-5. **Submit for review** — the first App Store submission is best done by hand in
+2. **App Store Connect, before the first submission:**
+   - Age rating questionnaire.
+   - App Privacy answers: **Data Not Collected**.
+   - Privacy policy URL and support URL.
+   - Category.
+   - Description, keywords and the other store text.
+   - Apple TV screenshots (1920×1080 or 3840×2160).
+   - App Review notes.
+3. **Submit for review** — the first App Store submission is best done by hand in
    App Store Connect once everything above is in place. After that you can use the
    manual `submit_for_review` option.
 
