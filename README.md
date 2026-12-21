@@ -29,11 +29,15 @@ The app is in active development. A TestFlight beta and an App Store release are
 3. The Apple TV connects to your server:
    - if it already has a saved account for that server, it reuses it;
    - otherwise it joins with the short-lived guest access from the cast, scoped to just that screen.
-4. Switch or hide the screen from Music Assistant at any time — the Apple TV returns to idle on its own.
+4. Switch or hide the screen from Music Assistant at any time — the Apple TV returns to its home screen on its own.
 
-**On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in.
+**On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in. After that the app opens on its home screen:
 
-**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; Menu returns to idle. The app never hijacks normal tvOS navigation.
+- **Players** — every player with what it's playing; pick one to show its Now Playing screen.
+- **Party** and **Music Quiz** — shown when your server has them; pick one to put it on the TV.
+- **Settings** — your server, who you're signed in as, the app version and the privacy policy. Sign out there to use another server.
+
+**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; Menu first closes the controls, then goes back to the home screen (on the home screen it leaves the app as usual). The app never hijacks normal tvOS navigation.
 
 **If casting doesn't launch the app automatically**, just open Music Assistant on the Apple TV and trigger the cast again — that's the manual fallback.
 

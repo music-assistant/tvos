@@ -9,7 +9,7 @@ public protocol DashboardRouterDelegate: AnyObject {
     /// Switch the displayed dashboard in place (server-side replacement observed
     /// via the session list; the connection and credentials stay as they are).
     func routerAdoptSession(type: DashboardType, playerId: String?, generation: UUID)
-    /// Return to idle: cancel subscriptions, tear down a guest-only session.
+    /// Return to the home screen: cancel subscriptions, tear down a guest-only session.
     func routerHideDashboard()
     /// Present the unsupported-dashboard state.
     func routerEnterUnsupported(reason: String)
@@ -114,7 +114,7 @@ public final class DashboardRouter {
         Log.dashboard.info("Server has no dashboard session commands; URI-only lifecycle")
     }
 
-    /// Hide: return to idle and drop all session state.
+    /// Hide: return to the home screen and drop all session state.
     public func hide() {
         guard isShowing else { return }
         activeKey = nil
