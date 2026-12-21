@@ -7,6 +7,8 @@ struct QuizPlayerRail: View {
     /// What a finished player has done, e.g. "answered".
     let doneLabel: Text
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         let done = players.filter { $0.status == .done }.count
         let partial = players.filter { $0.status == .partial }.count
@@ -43,7 +45,7 @@ struct QuizPlayerRail: View {
         .padding(.horizontal, 32)
         .padding(.vertical, 14)
         .quizCard()
-        .animation(.easeOut(duration: 0.35), value: players)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: players)
     }
 
     // MARK: - Private
@@ -88,6 +90,8 @@ struct QuizLeaderboard: View {
     let standings: [QuizStanding]
     var roundStats = false
     var rowHeight: CGFloat = 66
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let topScore = standings.first?.score ?? 0
@@ -137,7 +141,7 @@ struct QuizLeaderboard: View {
         .padding(.vertical, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .quizCard()
-        .animation(.easeInOut(duration: 0.45), value: standings)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: standings)
     }
 
     // MARK: - Private

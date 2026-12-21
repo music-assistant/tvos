@@ -29,6 +29,8 @@ struct QuizHeaderClock: View {
 
     let kind: Kind
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         TimelineView(quizCountdownSchedule(until: deadline)) { context in
             content(at: context.date)
@@ -77,7 +79,7 @@ struct QuizHeaderClock: View {
                 .lineLimit(1)
         }
         .frame(minWidth: 140)
-        .animation(.easeOut(duration: 0.3), value: value)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: value)
     }
 }
 
