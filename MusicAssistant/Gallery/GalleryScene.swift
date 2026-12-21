@@ -31,6 +31,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case homeConnecting = "home-connecting"
     case homeReconnecting = "home-reconnecting"
     case homeUnreachable = "home-unreachable"
+    case homeSignInFailed = "home-sign-in-failed"
     case settings
     case settingsSignOut = "settings-sign-out"
     case privacyPolicy = "privacy-policy"
@@ -200,6 +201,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return try homeState(connection: .reconnecting)
         case .homeUnreachable:
             return try homeState(connection: .unreachable)
+        case .homeSignInFailed:
+            return try homeState(connection: .signInFailed)
         case .connecting:
             return GalleryState(phase: .connecting)
         case .reconnecting:
@@ -365,6 +368,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
             home.apply(.reconnecting(attempt: 0, delay: 1))
         case .unreachable:
             home.apply(.reconnecting(attempt: HomeModel.unreachableAfterAttempts - 1, delay: 4))
+        case .signInFailed:
+            home.apply(.stopped(.authFailed("no credentials available for this server")))
         case .connecting, .connected:
             break
         }

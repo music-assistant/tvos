@@ -56,6 +56,8 @@ struct GallerySceneTests {
             #expect(state.home?.playerEntries.isEmpty == false)
         case .homeUnreachable:
             #expect(state.home?.connection == .unreachable)
+        case .homeSignInFailed:
+            #expect(state.home?.connection == .signInFailed)
         case .connecting, .error, .unsupported:
             #expect(state.nowPlaying == nil)
             #expect(state.home == nil)

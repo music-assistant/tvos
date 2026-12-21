@@ -222,7 +222,7 @@ final class AppState: DashboardRouterDelegate {
     /// Reduce a status of the home session. A server this app cannot work with
     /// shows the unsupported state. When the server refused the stored token the
     /// saved sign-in is gone: back to setup to sign in again. Any other failed
-    /// sign-in keeps it, and home shows the server as unreachable.
+    /// sign-in keeps it, and home shows that the server refused the sign-in.
     func handleHomeSessionStatus(_ status: MASessionStatus) {
         home?.apply(status)
         switch status {

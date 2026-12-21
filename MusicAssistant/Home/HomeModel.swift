@@ -13,9 +13,10 @@ final class HomeModel {
         case connected
         /// The connection dropped; the session is retrying.
         case reconnecting
-        /// Several attempts in a row failed (the session keeps retrying), or the
-        /// server did not accept the sign-in.
+        /// Several attempts in a row failed; the session keeps retrying.
         case unreachable
+        /// The server did not accept the sign-in; the session stopped.
+        case signInFailed
     }
 
     /// Something on the home screen a dashboard was opened from.
@@ -60,8 +61,8 @@ final class HomeModel {
         return player.map { .player($0.playerId) }
     }
 
-    /// Reduce a status of the home session. A failed sign-in reads as
-    /// unreachable; whether the saved sign-in is gone is the app's to decide.
+    /// Reduce a status of the home session. Whether a failed sign-in also
+    /// removed the saved sign-in is the app's to decide.
     func apply(_ status: MASessionStatus) {
         switch status {
         case .connected(_, let auth):
@@ -74,7 +75,7 @@ final class HomeModel {
                 connection = .reconnecting
             }
         case .stopped(.authFailed):
-            connection = .unreachable
+            connection = .signInFailed
         case .connecting, .stopped(.requested):
             break
         }

@@ -57,6 +57,13 @@ struct HomeModelTests {
         #expect(home.connection == .unreachable)
     }
 
+    @Test("a refused sign-in reads as such, not as an unreachable server")
+    func signInFailed() {
+        let home = HomeModel()
+        home.apply(.stopped(.authFailed("no credentials available for this server")))
+        #expect(home.connection == .signInFailed)
+    }
+
     @Test("Party and Music Quiz follow the loaded providers")
     func features() {
         let home = HomeModel()

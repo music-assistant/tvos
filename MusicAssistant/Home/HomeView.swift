@@ -146,7 +146,17 @@ struct HomeView: View {
             sectionTitle("Players")
             switch home.connection {
             case .unreachable:
-                unreachablePanel(server: server)
+                problemPanel(
+                    systemImage: "wifi.exclamationmark",
+                    title: "Can’t reach \(server.name)",
+                    detail: "Check that the server is running. The Apple TV keeps trying."
+                )
+            case .signInFailed:
+                problemPanel(
+                    systemImage: "person.crop.circle.badge.exclamationmark",
+                    title: "Can’t sign in to \(server.name)",
+                    detail: "The server refused the sign-in. Try again, or sign out in Settings."
+                )
             case .connecting where !home.players.hasSnapshot:
                 messagePanel(
                     progress: true, title: "Connecting to \(server.name)…", detail: nil
@@ -186,16 +196,17 @@ struct HomeView: View {
         .focusSection()
     }
 
-    private func unreachablePanel(server: ConfiguredServer) -> some View {
+    /// Why home shows no players, with a button to start the home session afresh.
+    private func problemPanel(systemImage: String, title: String, detail: String) -> some View {
         HStack(alignment: .center, spacing: 36) {
-            Image(systemName: "wifi.exclamationmark")
+            Image(systemName: systemImage)
                 .font(.system(size: 56, weight: .light))
                 .foregroundStyle(.orange.opacity(0.85))
             VStack(alignment: .leading, spacing: 10) {
-                Text("Can’t reach \(server.name)")
+                Text(title)
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
-                Text("Check that the server is running. The Apple TV keeps trying.")
+                Text(detail)
                     .font(.system(size: 26))
                     .foregroundStyle(.white.opacity(0.55))
             }
@@ -241,7 +252,10 @@ struct HomeView: View {
     // MARK: - Party and Music Quiz
 
     private func showsTiles(_ home: HomeModel) -> Bool {
-        home.connection != .unreachable && (home.hasParty || home.hasMusicQuiz)
+        switch home.connection {
+        case .unreachable, .signInFailed: false
+        case .connecting, .connected, .reconnecting: home.hasParty || home.hasMusicQuiz
+        }
     }
 
     private func tilesSection(home: HomeModel) -> some View {
