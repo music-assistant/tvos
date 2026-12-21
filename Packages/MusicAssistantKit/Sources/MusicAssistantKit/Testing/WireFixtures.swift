@@ -207,18 +207,48 @@ public enum WireFixtures {
         qrText: String = "Scan to add songs",
         mode: String = "venue",
         showProgressBar: Bool = true,
-        karaokeMode: Bool = false
+        karaokeMode: Bool = false,
+        enableSkipSong: Bool = false,
+        skipVotesRequired: Int = 1
     ) -> String {
         """
         {"enable_rate_limiting":true,"enable_add_queue":true,"enable_boost":true,\
-        "enable_skip_song":false,"add_queue_limit":10,"add_queue_refill_minutes":15,\
-        "boost_limit":3,"boost_refill_minutes":30,"skip_song_limit":2,\
-        "skip_song_refill_minutes":20,"karaoke_mode":\(karaokeMode),\
+        "enable_skip_song":\(enableSkipSong),"add_queue_limit":10,\
+        "add_queue_refill_minutes":15,"boost_limit":3,"boost_refill_minutes":30,\
+        "skip_song_limit":2,"skip_song_refill_minutes":20,\
+        "skip_votes_required":\(skipVotesRequired),"karaoke_mode":\(karaokeMode),\
         "highlight_ahead":true,"request_badge_color":"#2196F3",\
         "boost_badge_color":"#FF5722","anti_burn_in":true,\
         "party_name":"\(partyName)","qr_text":"\(qrText)","hide_back_button":false,\
         "show_progress_bar":\(showProgressBar),"prevent_duplicate_tracks":true,\
         "mode":"\(mode)"}
+        """
+    }
+
+    /// A party queue item (`player_queues/items`) whose `extra_attributes`
+    /// carry the party marks, as the party provider stores them.
+    ///
+    /// :param extraAttributes: Raw JSON object for `extra_attributes`.
+    /// :param metadata: Raw JSON object for the media item's `metadata`.
+    public static func partyQueueItemJSON(
+        queueItemId: String = "qi7",
+        index: Int = 7,
+        title: String = "Guest Song",
+        extraAttributes: String = #"{"party_guest":true}"#,
+        metadata: String = #"{"images":[]}"#
+    ) -> String {
+        """
+        {"queue_id":"ap1234567890ab","queue_item_id":"\(queueItemId)",\
+        "name":"Guest Artist - \(title)","duration":187,"sort_index":\(index),\
+        "streamdetails":null,\
+        "media_item":{"item_id":"\(queueItemId)-track","provider":"spotify",\
+        "name":"\(title)","version":"","uri":"spotify://track/\(queueItemId)",\
+        "media_type":"track","duration":187,"metadata":\(metadata),\
+        "artists":[{"item_id":"a1","provider":"spotify","name":"Guest Artist",\
+        "version":"","uri":"spotify://artist/a1","media_type":"artist"}],\
+        "album":null,"provider_mappings":[]},\
+        "image":null,"index":\(index),"available":true,\
+        "extra_attributes":\(extraAttributes)}
         """
     }
 

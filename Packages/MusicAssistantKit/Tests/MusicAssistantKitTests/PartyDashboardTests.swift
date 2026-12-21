@@ -26,6 +26,16 @@ struct PartyConfigDecodingTests {
         #expect(config.requestBadgeColor == "#2196F3")
     }
 
+    @Test("skip voting and lyric highlighting settings decode")
+    func skipAndHighlightDecode() throws {
+        let config = try decode(
+            WireFixtures.partyConfigJSON(enableSkipSong: true, skipVotesRequired: 3)
+        )
+        #expect(config.enableSkipSong)
+        #expect(config.skipVotesRequired == 3)
+        #expect(config.highlightAhead)
+    }
+
     @Test("empty custom strings normalize to nil")
     func emptyStringsBecomeNil() throws {
         let config = try decode(WireFixtures.partyConfigJSON(partyName: "", qrText: ""))
@@ -40,6 +50,84 @@ struct PartyConfigDecodingTests {
         #expect(config.partyName == nil)
         #expect(!config.showProgressBar)
         #expect(config.antiBurnIn)
+        #expect(!config.enableSkipSong)
+        #expect(config.skipVotesRequired == 1)
+        #expect(config.highlightAhead)
+    }
+}
+
+@Suite("Party queue entry decoding")
+struct PartyQueueEntryDecodingTests {
+    private func decode(_ json: String) throws -> PartyQueueEntry {
+        try JSONDecoder().decode(PartyQueueEntry.self, from: Data(json.utf8))
+    }
+
+    @Test("a guest request decodes with its queue item")
+    func guestRequest() throws {
+        let entry = try decode(WireFixtures.partyQueueItemJSON())
+        #expect(entry.id == "qi7")
+        #expect(entry.item.mediaItem?.name == "Guest Song")
+        #expect(entry.isGuestRequest)
+        #expect(!entry.isBoosted)
+        #expect(entry.skipVotes == 0)
+        #expect(entry.isTrack)
+        #expect(entry.mediaItemJSON?["uri"]?.stringValue == "spotify://track/qi7")
+    }
+
+    @Test("boost and skip votes decode, the voter list is ignored")
+    func boostAndVotes() throws {
+        let entry = try decode(
+            WireFixtures.partyQueueItemJSON(
+                extraAttributes: #"""
+                    {"party_guest":true,"party_boosted":true,"party_skip_votes":2,                    "party_skip_voters":"u1,u2"}
+                    """#
+            )
+        )
+        #expect(entry.isGuestRequest)
+        #expect(entry.isBoosted)
+        #expect(entry.skipVotes == 2)
+    }
+
+    @Test("missing, unknown or malformed marks read as absent")
+    func tolerantMarks() throws {
+        let plain = try decode(WireFixtures.queueItemJSON)
+        #expect(!plain.isGuestRequest)
+        #expect(!plain.isBoosted)
+        #expect(plain.skipVotes == 0)
+
+        let odd = try decode(
+            WireFixtures.partyQueueItemJSON(
+                extraAttributes: #"{"party_guest":"yes","party_skip_votes":"two","other":1}"#
+            )
+        )
+        #expect(!odd.isGuestRequest)
+        #expect(odd.skipVotes == 0)
+
+        let notAnObject = try decode(WireFixtures.partyQueueItemJSON(extraAttributes: "[]"))
+        #expect(!notAnObject.isGuestRequest)
+
+        let missing = try decode(
+            WireFixtures.partyQueueItemJSON().replacingOccurrences(
+                of: #","extra_attributes":{"party_guest":true}"#, with: ""
+            )
+        )
+        #expect(!missing.isGuestRequest)
+    }
+
+    @Test("lyrics in the media item's metadata are picked up, blank ones are not")
+    func embeddedLyrics() throws {
+        let entry = try decode(
+            WireFixtures.partyQueueItemJSON(
+                metadata: #"{"lyrics":"Line one\nLine two","lrc_lyrics":"[00:01.00]Line one"}"#
+            )
+        )
+        #expect(entry.embeddedLyrics.plain == "Line one\nLine two")
+        #expect(entry.embeddedLyrics.synced == "[00:01.00]Line one")
+
+        let blank = try decode(
+            WireFixtures.partyQueueItemJSON(metadata: #"{"lyrics":"  ","lrc_lyrics":null}"#)
+        )
+        #expect(blank.embeddedLyrics.isEmpty)
     }
 }
 
@@ -96,7 +184,7 @@ struct PartyDashboardClientTests {
         #expect(url == nil)
     }
 
-    @Test("partyPlayerId() requests party/player and returns the queue id")
+    @Test("partyPlayerId() requests party/player and returns the player id")
     func partyPlayerCommand() async throws {
         let (client, connection) = try await connectedClient { command, connection in
             connection.push(
@@ -108,5 +196,40 @@ struct PartyDashboardClientTests {
         let id = try await PartyDashboardClient(connection: client).partyPlayerId()
         #expect(id == "ap1234567890ab")
         #expect(connection.sent.last.flatMap(SentCommand.parse)?.command == "party/player")
+    }
+
+    @Test("queueItems() sends the slice arguments and skips an undecodable item")
+    func queueItemsCommand() async throws {
+        let items = "[\(WireFixtures.partyQueueItemJSON()),{\"bogus\":true}]"
+        let (client, connection) = try await connectedClient { command, connection in
+            connection.push(MockReplies.success(messageId: command.messageId, resultJSON: items))
+        }
+        let entries = try await PartyDashboardClient(connection: client).queueItems(
+            queueId: "ap1234567890ab", limit: 6, offset: 5
+        )
+        #expect(entries.map(\.id) == ["qi7"])
+        let sent = try #require(connection.sent.last.flatMap(SentCommand.parse))
+        #expect(sent.command == "player_queues/items")
+        #expect(sent.args?["queue_id"]?.stringValue == "ap1234567890ab")
+        #expect(sent.args?["limit"]?.numberValue == 6)
+        #expect(sent.args?["offset"]?.numberValue == 5)
+    }
+
+    @Test("trackLyrics() hands the track back and reads the (plain, synced) pair")
+    func trackLyricsCommand() async throws {
+        let (client, connection) = try await connectedClient { command, connection in
+            connection.push(
+                MockReplies.success(
+                    messageId: command.messageId, resultJSON: #"[null,"[00:01.00]Hello"]"#
+                )
+            )
+        }
+        let track: JSONValue = ["uri": "spotify://track/qi7", "media_type": "track"]
+        let lyrics = try await PartyDashboardClient(connection: client).trackLyrics(track: track)
+        #expect(lyrics.plain == nil)
+        #expect(lyrics.synced == "[00:01.00]Hello")
+        let sent = try #require(connection.sent.last.flatMap(SentCommand.parse))
+        #expect(sent.command == "metadata/get_track_lyrics")
+        #expect(sent.args?["track"] == track)
     }
 }
