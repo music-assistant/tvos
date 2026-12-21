@@ -262,12 +262,21 @@ final class AppState: DashboardRouterDelegate {
     }
 
     /// Fetch the Party dashboard's public state: configuration, join URL, the
-    /// party queue's playback and what is queued around the current song.
+    /// party queue's playback and what is queued around the current song. The
+    /// karaoke lyrics follow in the background.
     private func fetchPartySnapshot(
         connection: any MACommandSending, model: PartyDashboardModel
     ) async {
         let client = PartyDashboardClient(connection: connection)
         await PartyDashboardSync.refresh(model, client: client)
+        startPartySync(model)
+    }
+
+    /// Start the Party dashboard's pending work, if any, without waiting for it.
+    private func startPartySync(_ model: PartyDashboardModel) {
+        guard !model.pendingWork.isEmpty, let session else { return }
+        let client = PartyDashboardClient(connection: session)
+        Task { await PartyDashboardSync.run(model, client: client) }
     }
 
     /// Fetch the Music Quiz public state (`music_quiz/public_state`) so the
@@ -364,10 +373,7 @@ final class AppState: DashboardRouterDelegate {
     func applyServerEvent(_ event: EventMessage, now: Date = Date()) {
         if let party = partyDashboard {
             party.apply(event: event, now: now)
-            if !party.pendingWork.isEmpty, let session {
-                let client = PartyDashboardClient(connection: session)
-                Task { await PartyDashboardSync.run(party, client: client) }
-            }
+            startPartySync(party)
             return
         }
         if let quiz = musicQuiz {

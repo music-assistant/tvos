@@ -68,12 +68,16 @@ struct PartyDashboardSyncTests {
         #expect(model.lyrics == .none)
     }
 
-    @Test("In karaoke mode a refresh also fetches the current song's lyrics")
+    @Test("In karaoke mode a refresh leaves the lyrics as pending work for the next run")
     func karaokeLyrics() async throws {
         let server = server(karaoke: true)
         let model = PartyDashboardModel()
-        await PartyDashboardSync.refresh(model, client: PartyDashboardClient(connection: server))
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+        #expect(await server.commands.last == "player_queues/items")
+        #expect(model.pendingWork == .lyrics)
 
+        await PartyDashboardSync.run(model, client: client)
         #expect(await server.commands.last == "metadata/get_track_lyrics")
         let args = try #require(await server.sent.last?.args)
         #expect(args["track"]?["item_id"]?.stringValue == "qi5-track")

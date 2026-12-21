@@ -6,16 +6,29 @@ import MusicAssistantKit
 /// one a guest viewer may make; the display never sends party commands.
 @MainActor
 enum PartyDashboardSync {
-    /// Load the whole party state: configuration, join URL, party player,
-    /// its playback, the queue slice and, in karaoke mode, the lyrics.
+    /// Load the whole party state: configuration, join URL, party player, its
+    /// playback and the queue slice. Lyrics the screen needs are left as
+    /// pending work, since a lookup can take seconds.
     static func refresh(_ model: PartyDashboardModel, client: PartyDashboardClient) async {
         model.requestWork(.reload)
-        await run(model, client: client)
+        await load(model.takePendingWork(), model: model, client: client)
+        if model.entryNeedingLyrics != nil {
+            model.requestWork(.lyrics)
+        }
     }
 
     /// Perform the work events have marked as pending, if any.
     static func run(_ model: PartyDashboardModel, client: PartyDashboardClient) async {
-        let work = model.takePendingWork()
+        await load(model.takePendingWork(), model: model, client: client)
+        await loadLyricsIfNeeded(model, client: client)
+    }
+
+    // MARK: - Private
+
+    /// Perform `work`, except for the lyrics.
+    private static func load(
+        _ work: PartySyncWork, model: PartyDashboardModel, client: PartyDashboardClient
+    ) async {
         if work.contains(.reload) {
             await loadConfig(model, client: client)
         }
@@ -32,10 +45,7 @@ enum PartyDashboardSync {
         if needsQueue {
             await loadQueueSlice(model, client: client)
         }
-        await loadLyricsIfNeeded(model, client: client)
     }
-
-    // MARK: - Private
 
     private static func loadConfig(_ model: PartyDashboardModel, client: PartyDashboardClient)
         async
