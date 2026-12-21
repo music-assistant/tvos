@@ -71,7 +71,7 @@ struct PartyDashboardView: View {
     private func main(swapped: Bool, size: CGSize) -> some View {
         if let qrContent = model.qrContent {
             let panels: [Panel] = swapped ? [.songs, .join] : [.join, .songs]
-            HStack(spacing: model.isKaraoke ? 70 : 100) {
+            HStack(spacing: showsLyrics ? 70 : 100) {
                 ForEach(panels, id: \.self) { panel in
                     switch panel {
                     case .join:
@@ -89,14 +89,20 @@ struct PartyDashboardView: View {
         } else {
             // No join address: the songs take the whole width.
             songs
-                .frame(maxWidth: model.isKaraoke ? .infinity : 1180, maxHeight: .infinity)
+                .frame(maxWidth: showsLyrics ? .infinity : 1180, maxHeight: .infinity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
+    /// Whether the songs side shows the lyrics above a compact stack: in karaoke
+    /// mode, while there are songs to show.
+    private var showsLyrics: Bool {
+        model.isKaraoke && model.content == .queue
+    }
+
     @ViewBuilder
     private var songs: some View {
-        if model.isKaraoke {
+        if showsLyrics {
             VStack(spacing: 36) {
                 PartyLyricsView(
                     model: model, serverOrigin: serverOrigin, artworkLoader: artworkLoader
@@ -118,7 +124,7 @@ struct PartyDashboardView: View {
 
     /// The QR side: as large as the main area allows, with room for the hint.
     private func qrSide(for size: CGSize) -> CGFloat {
-        let limit: CGFloat = model.isKaraoke ? 340 : 460
+        let limit: CGFloat = showsLyrics ? 340 : 460
         return min(limit, size.height - 170)
     }
 
