@@ -65,6 +65,20 @@ xcodebuild test -project MusicAssistant.xcodeproj -scheme MusicAssistant \
 - The layered app icon and Top Shelf images are generated from the vector sources in [`Design/`](Design/README.md) — edit the SVGs there and run `Design/generate-assets.sh`, never the PNGs in the asset catalog.
 - Cutting TestFlight/App Store builds: see [`docs/RELEASING.md`](docs/RELEASING.md).
 
+### Screen gallery
+
+Debug builds can start straight into any screen with canned data and generated artwork, without a server, party or quiz, so UI work can be checked and reviewed in the simulator. Release builds contain none of it.
+
+```sh
+# one scene in the installed Debug app (--gallery-list prints the scene names)
+xcrun simctl launch --terminate-running-process booted io.music-assistant.tvos --gallery now-playing
+
+# a PNG per scene (default: all); device defaults to a booted or the first tvOS simulator
+scripts/gallery-screenshots.sh [--device <udid-or-name>] [--out <dir>] [scene ...]
+```
+
+Progress bars and countdowns are anchored to the launch moment, so screenshots of a scene look the same on every run.
+
 ## License
 
 Apache 2.0 — see [LICENSE](LICENSE).

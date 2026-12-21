@@ -10,12 +10,17 @@ struct SetupView: View {
     @State private var username = ""
     @State private var password = ""
 
-    /// True in the unit-test host (XCTest env) or the UI-test app process
-    /// (`--uitest-reset`), where network discovery must stay off.
-    private static var isRunningUnderTests: Bool {
+    /// True in the unit-test host (XCTest env), the UI-test app process
+    /// (`--uitest-reset`) or a gallery scene, where network discovery must stay off.
+    private static var isOfflineRun: Bool {
+        #if DEBUG
         let info = ProcessInfo.processInfo
         return info.environment["XCTestConfigurationFilePath"] != nil
             || info.arguments.contains("--uitest-reset")
+            || GalleryScene.launched != nil
+        #else
+        return false
+        #endif
     }
 
     var body: some View {
@@ -34,9 +39,9 @@ struct SetupView: View {
         .background(Color.black.ignoresSafeArea())
         .onAppear {
             // Never browse the LAN under automated tests (unit-test host or the
-            // UI-test app process): verification stays fully offline and cannot
-            // disturb other devices on the network.
-            if !Self.isRunningUnderTests {
+            // UI-test app process) or in a gallery scene: verification stays fully
+            // offline and cannot disturb other devices on the network.
+            if !Self.isOfflineRun {
                 appState.discovery.start()
             }
         }

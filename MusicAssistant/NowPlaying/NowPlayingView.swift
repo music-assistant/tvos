@@ -30,7 +30,11 @@ struct NowPlayingView: View {
     @State private var artworkURL: URL?
     @State private var upNextArtwork: UIImage?
     @State private var upNextArtworkURL: URL?
+    #if DEBUG
+    @State private var overlay = GalleryScene.launched?.nowPlayingOverlay ?? .none
+    #else
     @State private var overlay: NowPlayingInteraction.Overlay = .none
+    #endif
     @State private var lastInteraction = Date()
 
     /// How long the transport bar lingers without interaction before hiding.
@@ -425,6 +429,10 @@ struct NowPlayingView: View {
 
     private func autoHideControls() async {
         guard overlay == .transport else { return }
+        #if DEBUG
+        // A gallery scene keeps its preset overlay for the screenshot.
+        if GalleryScene.launched != nil { return }
+        #endif
         try? await Task.sleep(for: .seconds(Self.controlsAutoHideSeconds))
         guard !Task.isCancelled, overlay == .transport else { return }
         hideOverlay()

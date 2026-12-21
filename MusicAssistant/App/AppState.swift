@@ -36,7 +36,11 @@ final class AppState: DashboardRouterDelegate {
 
     let router = DashboardRouter()
     let discovery = ServerDiscovery()
+    #if DEBUG
+    let artworkLoader = ArtworkLoader(protocolClasses: GalleryArtworkProtocol.protocolClasses)
+    #else
     let artworkLoader = ArtworkLoader()
+    #endif
     public private(set) var nowPlaying: NowPlayingModel?
     public private(set) var playerPicker: PlayerPickerModel?
     public private(set) var partyDashboard: PartyDashboardModel?
@@ -63,13 +67,20 @@ final class AppState: DashboardRouterDelegate {
         self.defaults = defaults
         self.identityProbe = identityProbe
         self.router.delegate = self
-        if ProcessInfo.processInfo.arguments.contains("--uitest-reset") {
+        #if DEBUG
+        if let galleryState = GalleryScene.launchState() {
+            showGallery(galleryState)
+            return
+        }
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--uitest-reset") {
             clearConfiguredServer()
         }
+        #endif
         phase = configuredServer == nil ? .setup : .idle
+        #if DEBUG
         // Test hook: deliver a launch URI from the command line, bypassing the
         // system open-URL confirmation dialog in UI/simulator testing.
-        let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "--uitest-open-url"),
             arguments.indices.contains(index + 1),
             let url = URL(string: arguments[index + 1])
@@ -78,6 +89,7 @@ final class AppState: DashboardRouterDelegate {
                 self?.handleOpenURL(url)
             }
         }
+        #endif
     }
 
     // MARK: - Launch URI handling (cold + warm)
@@ -600,3 +612,30 @@ final class AppState: DashboardRouterDelegate {
         UIApplication.shared.isIdleTimerDisabled = dashboardVisible
     }
 }
+
+#if DEBUG
+// MARK: - Screen gallery
+
+extension AppState {
+    /// Show a screen-gallery scene: canned state, no network.
+    func showGallery(_ state: GalleryState) {
+        if let server = state.configuredServer {
+            // The registration domain is volatile: nothing is persisted.
+            defaults.register(defaults: [
+                "server.id": server.serverId,
+                "server.origin": server.origin.absoluteString,
+                "server.name": server.name,
+            ])
+        }
+        discovery.showCandidates(state.discoveredServers)
+        pendingServer = state.pendingServer
+        pendingOrigin = state.pendingServer == nil ? nil : state.serverOrigin
+        activeServerOrigin = state.serverOrigin
+        nowPlaying = state.nowPlaying
+        playerPicker = state.playerPicker
+        partyDashboard = state.partyDashboard
+        musicQuiz = state.musicQuiz
+        setPhase(state.phase)
+    }
+}
+#endif
