@@ -46,14 +46,46 @@ struct GallerySceneTests {
             #expect(model.presentation.title == "Low Tide")
             #expect(model.presentation.duration == nil)
             #expect(model.controls.showStop)
-        case .party:
+        case .party, .partySwapped:
             let party = try #require(state.partyDashboard)
             #expect(party.qrContent != nil)
             #expect(party.playback?.presentation.kind == .playing)
+            #expect(party.content == .queue)
+            #expect(party.stack.count == 5)
+            #expect(party.currentEntry?.skipVotes == 2)
+            #expect(party.skipVotesRequired == 3)
+            #expect(party.isSwapped(at: now) == (scene == .partySwapped))
         case .partyNoGuests:
             let party = try #require(state.partyDashboard)
             #expect(party.qrContent == nil)
             #expect(party.playback?.presentation.kind == .playing)
+            #expect(party.stack.count == 5)
+        case .partyPaused:
+            let party = try #require(state.partyDashboard)
+            #expect(party.playback?.presentation.playbackState == .paused)
+            #expect(party.content == .queue)
+        case .partyEmpty:
+            #expect(state.partyDashboard?.content == .empty)
+        case .partyNoAccess:
+            #expect(state.partyDashboard?.content == .playerUnavailable)
+        case .partyLongTitles:
+            let party = try #require(state.partyDashboard)
+            #expect(party.stack.count == 5)
+            #expect(party.currentEntry?.item.mediaItem?.name == GalleryFixtures.longDrive.title)
+        case .partyKaraoke, .partyKaraokeIntro, .partyKaraokeNoGuests:
+            let party = try #require(state.partyDashboard)
+            #expect(party.isKaraoke)
+            #expect(party.stack.count == 2)
+            #expect((party.qrContent == nil) == (scene == .partyKaraokeNoGuests))
+            guard case .loaded(_, let lyrics?) = party.lyrics else {
+                Issue.record("Expected lyrics in \(scene)")
+                return
+            }
+            let elapsed = party.playback?.anchor?.elapsed(at: now) ?? 0
+            #expect(lyrics.showsIntro(at: elapsed) == (scene == .partyKaraokeIntro))
+        case .partyKaraokeNoLyrics:
+            let party = try #require(state.partyDashboard)
+            #expect(party.lyrics == .loaded(itemId: party.currentEntry?.id ?? "", nil))
         case .quizWaiting:
             #expect(state.musicQuiz?.screen == .waiting)
         case .quizPreparing:
