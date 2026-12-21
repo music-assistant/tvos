@@ -332,7 +332,8 @@ public enum WireFixtures {
         return """
             {"phase":"\(phase)","name":"Decades Night","quiz_type":"music_timeline",\
             "answer_type":"timeline","mode":"venue","round_count":6,"answer_duration":45,\
-            "auto_start_at":null,"preparing":false,"join_url":"http://mass.local:8095/join/ABCD",\
+            "auto_start_at":null,"preparing":false,\
+            "join_url":"http://mass.local:8095/?join=ABCDEFGH2345",\
             "artist_bonus_mode":"free_text","title_bonus_mode":"off","include_similar_music":false,\
             "players":[{"name":"Alice","score":2250,"ready":false,"active_from_round":0,\
             "answered":true,"placed":true,"artist_bonus_answered":true,\
@@ -391,7 +392,7 @@ public enum WireFixtures {
             {"phase":"finished","name":"Friday Night Quiz","quiz_type":"guess_the_song",\
             "answer_type":"multiple_choice","mode":"venue","round_count":5,\
             "answer_duration":30,"auto_start_at":null,"preparing":false,\
-            "join_url":"http://mass.local:8095/join/ABCD","suggestion_count":4,\
+            "join_url":"http://mass.local:8095/?join=ABCDEFGH2345","suggestion_count":4,\
             "include_similar_music":true,\
             "players":[{"name":"Alice","score":3400,"ready":false,"active_from_round":0,\
             "answered":true,"last_answer":{"suggestion_id":"s1","correct":true,"points":900},\

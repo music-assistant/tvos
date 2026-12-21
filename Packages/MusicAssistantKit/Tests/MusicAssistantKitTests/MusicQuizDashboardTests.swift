@@ -208,7 +208,7 @@ struct MusicQuizGameTypeDecodingTests {
     func timelineAnswering() throws {
         let state = try state(WireFixtures.quizTimelineStateJSON(phase: "answering"))
         #expect(state.answerType == .timeline)
-        #expect(state.joinUrl == "http://mass.local:8095/join/ABCD")
+        #expect(state.joinUrl == "http://mass.local:8095/?join=ABCDEFGH2345")
         #expect(state.currentRound?.timeline?.map(\.releaseYear) == [1975, 1999])
         #expect(state.currentRound?.revealedEntry == nil)
         #expect(state.players.map(\.placed) == [true, true])

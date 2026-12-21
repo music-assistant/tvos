@@ -339,7 +339,7 @@ struct MusicQuizDisplayStateTests {
     @Test("the late-join code shows during a round, except the last one")
     func lateJoin() {
         let timeline = model(WireFixtures.quizTimelineStateJSON(phase: "answering"))
-        #expect(timeline.lateJoinURL == "http://mass.local:8095/join/ABCD")
+        #expect(timeline.lateJoinURL == "http://mass.local:8095/?join=ABCDEFGH2345")
         let lastRound = WireFixtures.quizTimelineStateJSON(phase: "answering")
             .replacingOccurrences(of: "\"round_count\":6", with: "\"round_count\":2")
         #expect(model(lastRound).isFinalRound)

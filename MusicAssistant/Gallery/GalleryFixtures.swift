@@ -182,7 +182,7 @@ enum GalleryFixtures {
     }
 
     /// The address the quiz scenes' join QR codes encode.
-    static let quizJoinURL = "http://192.0.2.10:8095/?join=QUIZ42&path=%2Fguest-quiz"
+    static let quizJoinURL = "http://192.0.2.10:8095/?join=K7MPQ2XRT9WB"
 
     /// Player names for the quiz scenes, in join order.
     static let quizNames = [
