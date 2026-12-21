@@ -66,6 +66,11 @@ xcodebuild build -quiet \
     -destination "id=$udid" -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO
 
 echo "==> Booting and installing"
+# Leave the simulator as it was found.
+booted="$(xcrun simctl list devices booted)"
+if [[ "$booted" != *"$udid"* ]]; then
+    trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true' EXIT
+fi
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" "$derived_data/Build/Products/Debug-appletvsimulator/MusicAssistant.app"
 
@@ -112,7 +117,11 @@ for scene in "${scenes[@]}"; do
         failed+=("$scene")
         continue
     fi
-    xcrun simctl io "$udid" screenshot --type=png "$out/$scene.png" >/dev/null 2>&1
+    if ! shot="$(xcrun simctl io "$udid" screenshot --type=png "$out/$scene.png" 2>&1)"; then
+        echo "error: $scene screenshot failed: $shot" >&2
+        failed+=("$scene")
+        continue
+    fi
     echo "    $scene"
 done
 stop_app

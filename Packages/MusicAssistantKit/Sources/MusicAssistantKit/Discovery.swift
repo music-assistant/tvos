@@ -104,7 +104,7 @@ public final class ServerDiscovery {
     }
 
     #if DEBUG
-    /// Show a fixed candidate list without browsing (screen gallery, previews).
+    /// Show a fixed candidate list without browsing (screen gallery).
     public func showCandidates(_ servers: [DiscoveredServer]) {
         self.servers = servers
     }

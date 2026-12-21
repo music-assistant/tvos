@@ -89,11 +89,11 @@ enum GalleryScene: String, CaseIterable, Sendable {
             let records = [
                 [
                     "server_id": "3aeb2810c1b34a52", "name": "Music Assistant",
-                    "internal_url": "http://192.168.1.10:8095",
+                    "internal_url": "http://192.0.2.10:8095",
                 ],
                 [
                     "server_id": "9f41c07d2e8a6b13", "name": "Studio",
-                    "base_url": "http://192.168.1.24:8095",
+                    "base_url": "http://192.0.2.24:8095",
                 ],
             ]
             let servers = records.compactMap(DiscoveryParsing.candidate(fromTXT:))
@@ -160,7 +160,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
                 PartyConfig.self, from: WireFixtures.partyConfigJSON(partyName: "Rooftop Party")
             )
             let joinURL =
-                self == .party ? "http://192.168.1.10:8095/?dashboard=JOIN42&path=%2Fparty" : nil
+                self == .party ? "http://192.0.2.10:8095/?dashboard=JOIN42&path=%2Fparty" : nil
             party.applyConfig(config, joinURL: joinURL)
             let track = self == .party ? F.sunsetParade : F.velvetStatic
             let snapshot = try F.snapshot(

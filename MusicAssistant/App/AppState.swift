@@ -69,6 +69,9 @@ final class AppState: DashboardRouterDelegate {
         self.router.delegate = self
         #if DEBUG
         if let galleryState = GalleryScene.launchState() {
+            if let server = galleryState.configuredServer {
+                overrideConfiguredServer(server)
+            }
             showGallery(galleryState)
             return
         }
@@ -619,14 +622,6 @@ final class AppState: DashboardRouterDelegate {
 extension AppState {
     /// Show a screen-gallery scene: canned state, no network.
     func showGallery(_ state: GalleryState) {
-        if let server = state.configuredServer {
-            // The registration domain is volatile: nothing is persisted.
-            defaults.register(defaults: [
-                "server.id": server.serverId,
-                "server.origin": server.origin.absoluteString,
-                "server.name": server.name,
-            ])
-        }
         discovery.showCandidates(state.discoveredServers)
         pendingServer = state.pendingServer
         pendingOrigin = state.pendingServer == nil ? nil : state.serverOrigin
@@ -637,6 +632,16 @@ extension AppState {
         musicQuiz = state.musicQuiz
         canControlPlayers = state.canControlPlayers
         setPhase(state.phase)
+    }
+
+    /// Report `server` as the configured server for this process only.
+    private func overrideConfiguredServer(_ server: ConfiguredServer) {
+        // The argument domain outranks a saved server and is never written to disk.
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments["server.id"] = server.serverId
+        arguments["server.origin"] = server.origin.absoluteString
+        arguments["server.name"] = server.name
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
     }
 }
 #endif

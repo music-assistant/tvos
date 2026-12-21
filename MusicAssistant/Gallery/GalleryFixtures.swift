@@ -6,8 +6,9 @@ import MusicAssistantKit
 /// the server would send it and decoded by the real wire models, so a model
 /// change that breaks a fixture fails the gallery tests.
 enum GalleryFixtures {
-    /// Origin of the imaginary server every gallery scene talks to.
-    static let origin = URL(string: "http://192.168.1.10:8095")!
+    /// Origin of the imaginary server every gallery scene talks to. A
+    /// documentation address (RFC 5737), so nothing on a real network answers.
+    static let origin = URL(string: "http://192.0.2.10:8095")!
 
     /// The server the idle screen reports as configured.
     static let configuredServer = ConfiguredServer(
