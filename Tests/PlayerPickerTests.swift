@@ -25,7 +25,11 @@ struct PlayerPickerModelTests {
         model.applySnapshot(
             players: [
                 decodePlayer(WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen")),
-                decodePlayer(WireFixtures.playerJSON(playerId: "bedroom", name: "Bedroom")),
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "bedroom", name: "Bedroom", hasCurrentMedia: false
+                    )
+                ),
                 decodePlayer(
                     WireFixtures.playerJSON(playerId: "hidden", name: "Hidden", hideInUI: true)
                 ),
@@ -83,6 +87,29 @@ struct PlayerPickerModelTests {
         let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
         #expect(bedroom?.title == nil)
         #expect(bedroom?.artworkURL(origin: origin, size: 512) == nil)
+    }
+
+    @Test("a player on an external source shows what the player reports")
+    func entryFromPlayerMedia() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "den", activeSource: "spotify_connect", name: "Den"
+                    )
+                )
+            ],
+            queues: []
+        )
+        let origin = URL(string: "http://192.0.2.10:8095")!
+        let den = model.entries(selectedPlayerId: nil).first
+        #expect(den?.title == "Song Title")
+        #expect(den?.nowPlayingLine == "Artist One — Song Title")
+        #expect(
+            den?.artworkURL(origin: origin, size: 512)
+                == URL(string: "http://192.0.2.10:8095/imageproxy/cc33dd44?size=512")
+        )
     }
 
     @Test("the displayed player stays listed even when it stops passing the filter")

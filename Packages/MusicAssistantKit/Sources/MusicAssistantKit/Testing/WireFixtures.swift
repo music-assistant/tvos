@@ -120,6 +120,7 @@ public enum WireFixtures {
     ///   entries with `playerSourceJSON`); empty by default.
     /// :param currentMediaType: `media_type` for `current_media` — set to
     ///   `"radio"` to exercise the live-stream Stop behavior.
+    /// :param hasCurrentMedia: False for a player that reports no `current_media`.
     public static func playerJSON(
         playerId: String = "ap1234567890ab",
         state: String = "playing",
@@ -130,9 +131,16 @@ public enum WireFixtures {
         hideInUI: Bool = false,
         supportedFeatures: [String] = ["pause", "volume_set", "some_future_feature"],
         sourceList: String = "[]",
-        currentMediaType: String = "track"
+        currentMediaType: String = "track",
+        hasCurrentMedia: Bool = true
     ) -> String {
         let source = activeSource.map { "\"\($0)\"" } ?? "null"
+        let currentMedia = """
+            {"uri":"library://track/123","media_type":"\(currentMediaType)",\
+            "title":"Song Title","artist":"Artist One","album":"Album Name",\
+            "image_url":"/imageproxy/cc33dd44?size=512","duration":300,\
+            "queue_item_id":"qi1"}
+            """
         let features = supportedFeatures.map { "\"\($0)\"" }.joined(separator: ",")
         return """
             {"player_id":"\(playerId)","provider":"airplay","type":"\(type)",\
@@ -146,11 +154,8 @@ public enum WireFixtures {
             "static_group_members":[],"can_group_with":[],"synced_to":null,\
             "active_source":\(source),"active_group":null,\
             "source_list":\(sourceList),\
-            "current_media":{"uri":"library://track/123",\
-            "media_type":"\(currentMediaType)",\
-            "title":"Song Title","artist":"Artist One","album":"Album Name",\
-            "image_url":"/imageproxy/cc33dd44?size=512","duration":300,\
-            "queue_item_id":"qi1"},"enabled":true,"hide_in_ui":\(hideInUI),\
+            "current_media":\(hasCurrentMedia ? currentMedia : "null"),\
+            "enabled":true,"hide_in_ui":\(hideInUI),\
             "icon":"mdi-speaker","powered_alias":true,"state":"\(state)",\
             "display_name":"\(name)","group_childs":[],\
             "some_future_field":{"nested":[1,2,3]}}

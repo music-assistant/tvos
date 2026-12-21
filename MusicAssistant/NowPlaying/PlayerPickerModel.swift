@@ -11,6 +11,8 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
     public let artist: String?
     /// The current queue item, for the artwork.
     let currentItem: QueueItem?
+    /// What the player reports it plays, for the artwork of an external source.
+    let currentMedia: PlayerMedia?
 
     public var id: String { playerId }
 
@@ -22,7 +24,9 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
 
     /// Artwork of what the player is on, resolved against the server origin.
     public func artworkURL(origin: URL, size: Int) -> URL? {
-        ImageURLBuilder.artworkURL(item: currentItem, playerMedia: nil, origin: origin, size: size)
+        ImageURLBuilder.artworkURL(
+            item: currentItem, playerMedia: currentMedia, origin: origin, size: size
+        )
     }
 }
 
@@ -96,9 +100,10 @@ public final class PlayerPickerModel {
         // Follow the player's active MA queue (group leader) like Now Playing does.
         let queue = player.activeSource.flatMap { queues[$0] } ?? queues[player.playerId]
         let item = queue?.currentItem
+        let media = player.currentMedia
         let streamMeta = item?.streamdetails?.streamMetadata
-        let title = streamMeta?.title ?? item?.mediaItem?.name ?? item?.name
-        let artist = streamMeta?.artist ?? item?.mediaItem?.artistNames
+        let title = streamMeta?.title ?? item?.mediaItem?.name ?? item?.name ?? media?.title
+        let artist = streamMeta?.artist ?? item?.mediaItem?.artistNames ?? media?.artist
         let hasTitle = title.map { !$0.isEmpty } ?? false
         return PlayerListEntry(
             playerId: player.playerId,
@@ -106,7 +111,8 @@ public final class PlayerPickerModel {
             playbackState: queue?.state ?? player.playbackState,
             title: hasTitle ? title : nil,
             artist: hasTitle ? artist : nil,
-            currentItem: item
+            currentItem: item,
+            currentMedia: media
         )
     }
 }
