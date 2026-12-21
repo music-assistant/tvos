@@ -62,6 +62,7 @@ final class AppState: DashboardRouterDelegate {
     private let defaults: UserDefaults
     private let identityProbe: ServerIdentityProbe
     private let transport: any MATransportConnecting
+    private let setIdleTimerDisabled: @MainActor (Bool) -> Void
     private var session: MASession?
     private var sessionTasks: [Task<Void, Never>] = []
     private var lastIntent: LaunchIntent?
@@ -73,12 +74,16 @@ final class AppState: DashboardRouterDelegate {
         tokenStore: any TokenStore = KeychainTokenStore(),
         defaults: UserDefaults = .standard,
         identityProbe: ServerIdentityProbe = ServerIdentityProbe(),
-        transport: any MATransportConnecting = URLSessionWebSocketTransport()
+        transport: any MATransportConnecting = URLSessionWebSocketTransport(),
+        setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
+            UIApplication.shared.isIdleTimerDisabled = $0
+        }
     ) {
         self.tokenStore = tokenStore
         self.defaults = defaults
         self.identityProbe = identityProbe
         self.transport = transport
+        self.setIdleTimerDisabled = setIdleTimerDisabled
         self.router.delegate = self
         #if DEBUG
         if let galleryState = GalleryScene.launchState() {
@@ -356,6 +361,7 @@ final class AppState: DashboardRouterDelegate {
     ) async {
         let client = PartyDashboardClient(connection: connection)
         await PartyDashboardSync.refresh(model, client: client)
+        updateIdleTimer()
         startPartySync(model)
     }
 
@@ -364,7 +370,10 @@ final class AppState: DashboardRouterDelegate {
     private func startPartySync(_ model: PartyDashboardModel) {
         guard partyDashboard === model, !model.pendingWork.isEmpty, let session else { return }
         let client = PartyDashboardClient(connection: session)
-        Task { await PartyDashboardSync.run(model, client: client) }
+        Task {
+            await PartyDashboardSync.run(model, client: client)
+            updateIdleTimer()
+        }
     }
 
     /// Fetch the Music Quiz public state (`music_quiz/public_state`) so the
@@ -381,6 +390,7 @@ final class AppState: DashboardRouterDelegate {
             let state = try await client.publicState()
             guard musicQuiz === model else { return }
             model.applyInitialState(state)
+            updateIdleTimer()
         } catch {
             Log.dashboard.warning("Quiz snapshot fetch failed: \(error)")
             guard musicQuiz === model else { return }
@@ -399,6 +409,7 @@ final class AppState: DashboardRouterDelegate {
             playerPicker?.applySnapshot(players: players, queues: queues)
             guard nowPlaying === model else { return }
             model.applySnapshot(players: players, queues: queues, now: Date())
+            updateIdleTimer()
         } catch {
             Log.dashboard.warning("Snapshot fetch failed: \(error)")
         }
@@ -455,6 +466,7 @@ final class AppState: DashboardRouterDelegate {
     /// Route a server event into the player list and the active dashboard's
     /// state source.
     func applyServerEvent(_ event: EventMessage, now: Date = Date()) {
+        defer { updateIdleTimer() }
         playerPicker?.apply(event: event)
         if let party = partyDashboard {
             party.apply(event: event, now: now)
@@ -779,15 +791,28 @@ final class AppState: DashboardRouterDelegate {
 
     private func setPhase(_ newPhase: AppPhase) {
         phase = newPhase
-        // Keep the screen awake only while a dashboard is actively displayed.
-        let dashboardVisible: Bool
-        switch newPhase {
+        updateIdleTimer()
+    }
+
+    /// Keep the screen awake while a dashboard shows: a cast always, one opened
+    /// from home only while it has something live.
+    private func updateIdleTimer() {
+        let awake: Bool
+        switch phase {
         case .showingDashboard, .reconnecting:
-            dashboardVisible = openDashboardType != nil
+            if home == nil {
+                awake = openDashboardType != nil
+            } else {
+                let now = Date()
+                awake =
+                    nowPlaying?.effectivePlaybackState(now: now) == .playing
+                    || partyDashboard?.playback?.effectivePlaybackState(now: now) == .playing
+                    || musicQuiz?.state != nil
+            }
         default:
-            dashboardVisible = false
+            awake = false
         }
-        UIApplication.shared.isIdleTimerDisabled = dashboardVisible
+        setIdleTimerDisabled(awake)
     }
 }
 

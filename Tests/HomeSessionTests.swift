@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import UIKit
 
 import MusicAssistantKit
 
@@ -89,8 +88,8 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     }
 
     /// Push a server event to the most recent connection.
-    func push(event: String, data: String = "null") {
-        lastConnection?.push(WireFixtures.eventJSON(event: event, objectId: "", data: data))
+    func push(event: String, objectId: String = "", data: String = "null") {
+        lastConnection?.push(WireFixtures.eventJSON(event: event, objectId: objectId, data: data))
     }
 
     /// Send the oldest answer held back.
@@ -169,6 +168,16 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     }
 }
 
+/// Records what the app asks of the screen's idle timer.
+@MainActor
+final class IdleTimerRecorder {
+    private(set) var isDisabled = false
+
+    func set(_ disabled: Bool) {
+        isDisabled = disabled
+    }
+}
+
 @MainActor
 @Suite("Home session")
 struct HomeSessionTests {
@@ -185,7 +194,8 @@ struct HomeSessionTests {
 
     private func makeAppState(
         server: MockServer = MockServer(), saved: Bool = true,
-        http: any HTTPGetting = FailingHTTPGetter()
+        http: any HTTPGetting = FailingHTTPGetter(),
+        idleTimer: IdleTimerRecorder = IdleTimerRecorder()
     ) -> (AppState, InMemoryTokenStore) {
         let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         let tokens = InMemoryTokenStore()
@@ -199,7 +209,8 @@ struct HomeSessionTests {
             tokenStore: tokens,
             defaults: defaults,
             identityProbe: ServerIdentityProbe(http: http),
-            transport: server
+            transport: server,
+            setIdleTimerDisabled: { idleTimer.set($0) }
         )
         return (appState, tokens)
     }
@@ -217,9 +228,10 @@ struct HomeSessionTests {
     }
 
     private func connectedHome(
-        _ server: MockServer = MockServer(), http: any HTTPGetting = FailingHTTPGetter()
+        _ server: MockServer = MockServer(), http: any HTTPGetting = FailingHTTPGetter(),
+        idleTimer: IdleTimerRecorder = IdleTimerRecorder()
     ) async -> (AppState, InMemoryTokenStore, HomeModel?) {
-        let (appState, tokens) = makeAppState(server: server, http: http)
+        let (appState, tokens) = makeAppState(server: server, http: http, idleTimer: idleTimer)
         await waitUntil("home is connected") { appState.home?.connection == .connected }
         await waitUntil("the players arrived") { appState.home?.players.hasSnapshot == true }
         return (appState, tokens, appState.home)
@@ -333,7 +345,6 @@ struct HomeSessionTests {
             #expect(appState.nowPlaying?.playerId == "kitchen")
             #expect(appState.nowPlaying?.hasSnapshot == true)
         }
-        #expect(UIApplication.shared.isIdleTimerDisabled)
 
         appState.closeDashboard()
         #expect(appState.phase == .home)
@@ -341,7 +352,6 @@ struct HomeSessionTests {
         #expect(appState.home === home)
         #expect(appState.playerPicker === home?.players)
         #expect(home?.lastOpened != nil)
-        #expect(!UIApplication.shared.isIdleTimerDisabled)
         #expect(server.openCount == 1)
         appState.signOut()
     }
@@ -409,6 +419,66 @@ struct HomeSessionTests {
         server.lastConnection?.push(WireFixtures.quizGameUpdatedEventJSON(phase: "lobby"))
         await waitUntil("the new game shows") { appState.musicQuiz?.state != nil }
         #expect(appState.phase == .showingDashboard(.musicQuiz))
+        appState.signOut()
+    }
+
+    @Test("a dashboard opened from home keeps the screen awake only while it is live",
+        arguments: [DashboardType.nowPlaying, .party, .musicQuiz])
+    func fromHomeAwakeWhileLive(type: DashboardType) async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        server.quizState = WireFixtures.quizPublicStateJSON(phase: "answering")
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(server, idleTimer: idleTimer)
+        let pushLive = { (live: Bool) in
+            if type == .musicQuiz {
+                server.lastConnection?.push(
+                    live
+                        ? WireFixtures.quizGameUpdatedEventJSON(phase: "lobby")
+                        : WireFixtures.quizGameRemovedEventJSON()
+                )
+            } else {
+                server.push(
+                    event: "queue_updated", objectId: "kitchen",
+                    data: WireFixtures.playerQueueJSON(
+                        queueId: "kitchen", state: live ? "playing" : "paused"
+                    )
+                )
+            }
+        }
+
+        switch type {
+        case .nowPlaying: appState.openPlayer("kitchen")
+        case .party: appState.openParty()
+        case .musicQuiz: appState.openMusicQuiz()
+        }
+        await waitUntil("the dashboard shows") { appState.phase == .showingDashboard(type) }
+        #expect(idleTimer.isDisabled)
+        pushLive(false)
+        await waitUntil("the screen may sleep") { !idleTimer.isDisabled }
+        pushLive(true)
+        await waitUntil("the screen stays awake") { idleTimer.isDisabled }
+        #expect(appState.phase == .showingDashboard(type))
+
+        appState.closeDashboard()
+        #expect(!idleTimer.isDisabled)
+        appState.signOut()
+    }
+
+    @Test("a cast keeps the screen awake while it shows")
+    func castAwake() async {
+        let server = MockServer()
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(
+            server, http: ServerInfoHTTPGetter(), idleTimer: idleTimer
+        )
+        appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
+        await waitUntil("the cast shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        // The cast's player is not playing, yet a cast keeps the screen awake.
+        #expect(appState.nowPlaying?.presentation.kind == .nothingPlaying)
+        #expect(idleTimer.isDisabled)
+        appState.router.hide()
+        #expect(!idleTimer.isDisabled)
         appState.signOut()
     }
 
