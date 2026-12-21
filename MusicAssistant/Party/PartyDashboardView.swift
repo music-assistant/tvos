@@ -19,7 +19,7 @@ struct PartyDashboardView: View {
     @State private var artworkURL: URL?
 
     var body: some View {
-        // Redraws the layout only when the burn-in swap is due.
+        // Besides model changes, the clock redraws the layout only when the burn-in swap is due.
         TimelineView(
             .periodic(from: model.burnInEpoch, by: PartyDashboardModel.burnInSwapInterval)
         ) { context in

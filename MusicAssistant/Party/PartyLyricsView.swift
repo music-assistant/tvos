@@ -68,7 +68,8 @@ struct PartyLyricsView: View {
     }
 }
 
-/// Synced lyrics, redrawn only when the lit line or a break note changes.
+/// Synced lyrics. Besides the model changes it is drawn from, the clock redraws
+/// it only when the lit line or a break note changes.
 private struct KaraokeLinesView: View {
     let lyrics: KaraokeLyrics
     let anchor: ProgressAnchor?
