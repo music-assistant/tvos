@@ -88,13 +88,15 @@ private struct KaraokeLinesView: View {
         }
     }
 
-    /// The moments the display changes, from now on, while the song plays.
+    /// Now, then the moments the display changes while the song plays.
     private var changeDates: [Date] {
-        guard let anchor, anchor.isPlaying, anchor.speed > 0 else { return [] }
-        let now = anchor.elapsed(at: Date())
+        // Without a past entry the timeline would first draw at the next change.
+        let now = Date()
+        guard let anchor, anchor.isPlaying, anchor.speed > 0 else { return [now] }
+        let position = anchor.elapsed(at: now)
         // A hair late, so the redraw lands past the boundary, never just short.
-        return lyrics.changePositions(highlightAhead: highlightAhead)
-            .filter { $0 > now }
+        return [now] + lyrics.changePositions(highlightAhead: highlightAhead)
+            .filter { $0 > position }
             .map { anchor.capturedAt.addingTimeInterval(($0 - anchor.elapsed) / anchor.speed + 0.02) }
     }
 
@@ -140,18 +142,18 @@ private struct KaraokeLinesView: View {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: .black, location: 0.18),
-                            .init(color: .black, location: 0.82),
+                            .init(color: .black, location: 0.16),
+                            .init(color: .black, location: 0.7),
                             .init(color: .clear, location: 1),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 }
-                .onAppear { proxy.scrollTo(focus, anchor: .center) }
+                .onAppear { proxy.scrollTo(focus, anchor: Self.focusAnchor) }
                 .onChange(of: focus) {
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.5)) {
-                        proxy.scrollTo(focus, anchor: .center)
+                        proxy.scrollTo(focus, anchor: Self.focusAnchor)
                     }
                 }
             }
@@ -183,6 +185,10 @@ private struct KaraokeLinesView: View {
                 .scaleEffect(line.id == active ? 1 : 0.94)
         }
     }
+
+    /// Where the lit line sits: above the middle, as more lines show after it
+    /// than before it.
+    private static let focusAnchor = UnitPoint(x: 0.5, y: 0.4)
 
     /// The lit line, the line before it and the two after it show; the rest
     /// are hidden. Before the first line the first three wait, dimmed.
