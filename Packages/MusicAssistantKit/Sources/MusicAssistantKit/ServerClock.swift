@@ -15,9 +15,6 @@ public final class ServerClock: @unchecked Sendable {
     static let refreshBurstSize = 3
     static let probeSpacing: TimeInterval = 0.2
     static let refreshInterval: TimeInterval = 60
-    // A probe sent as the connection drops may never be answered; without a
-    // deadline it would stall every later refresh.
-    static let probeTimeout: TimeInterval = 2
 
     private let monotonic: @Sendable () -> TimeInterval
     private let wallClock: @Sendable () -> Date
@@ -60,10 +57,7 @@ public final class ServerClock: @unchecked Sendable {
     /// smaller one every minute until `stop()`. An earlier estimate stays in use
     /// until an answer replaces it.
     public func start(probe: @escaping Probe) {
-        let task = Task { [weak self] in
-            guard let self else { return }
-            await self.sync(probe: probe)
-        }
+        let task = Task { await self.sync(probe: probe) }
         let previous = lock.withLock { () -> Task<Void, Never>? in
             defer { syncTask = task }
             return syncTask
@@ -121,7 +115,7 @@ public final class ServerClock: @unchecked Sendable {
 
     private func takeSample(_ probe: @escaping Probe) async -> Anchor? {
         let sentAt = monotonic()
-        let serverTime = await answer(of: probe)
+        let serverTime = try? await probe()
         let receivedAt = monotonic()
         guard let serverTime, serverTime.isFinite else { return nil }
         // The server read its clock somewhere during the round trip: the middle
@@ -131,40 +125,5 @@ public final class ServerClock: @unchecked Sendable {
             serverTime: serverTime,
             uncertainty: (receivedAt - sentAt) / 2
         )
-    }
-
-    /// The probe's answer, or nil when it fails or does not answer in time.
-    private func answer(of probe: @escaping Probe) async -> Double? {
-        let sleeper = self.sleeper
-        return await withCheckedContinuation { continuation in
-            let first = FirstAnswer(continuation)
-            let timeout = Task {
-                try? await sleeper(Self.probeTimeout)
-                first.resume(with: nil)
-            }
-            Task {
-                let value = try? await probe()
-                timeout.cancel()
-                first.resume(with: value)
-            }
-        }
-    }
-}
-
-/// Resumes a continuation with the first value it is given and ignores the rest.
-private final class FirstAnswer: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Double?, Never>?
-
-    init(_ continuation: CheckedContinuation<Double?, Never>) {
-        self.continuation = continuation
-    }
-
-    func resume(with value: Double?) {
-        let continuation = lock.withLock { () -> CheckedContinuation<Double?, Never>? in
-            defer { self.continuation = nil }
-            return self.continuation
-        }
-        continuation?.resume(returning: value)
     }
 }

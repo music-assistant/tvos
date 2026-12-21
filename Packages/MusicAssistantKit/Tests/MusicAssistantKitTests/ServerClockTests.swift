@@ -25,14 +25,9 @@ final class FakeDevice: @unchecked Sendable {
         lock.withLock { wallSeconds += seconds }
     }
 
-    /// A server clock on this device. By default a probe's timeout waits until
-    /// it is cancelled and every other delay passes at once.
+    /// A server clock on this device. By default every delay passes at once.
     func clock(
-        sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
-            if seconds == ServerClock.probeTimeout {
-                try await Task.sleep(for: .seconds(3600))
-            }
-        }
+        sleeper: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in }
     ) -> ServerClock {
         ServerClock(
             monotonic: { self.monotonic },
@@ -120,31 +115,10 @@ struct ServerClockTests {
         #expect(abs(clock.offset - (Self.serverAhead - 0.05)) < 1e-6)
     }
 
-    @Test("a probe that never answers times out and the burst goes on")
-    func unansweredProbeTimesOut() async {
-        let device = FakeDevice()
-        let clock = device.clock { seconds in
-            if seconds == ServerClock.probeTimeout {
-                try await Task.sleep(for: .milliseconds(50))
-            }
-        }
-        let calls = CallLog()
-        let offsetsSeen = CallLog()
-        await clock.runBurst(size: 2) {
-            if calls.record() == 0 {
-                try await Task.sleep(for: .seconds(3600))
-            }
-            offsetsSeen.record(clock.offset)
-            return device.wall + Self.serverAhead
-        }
-        #expect(offsetsSeen.recorded == [0])
-        #expect(abs(clock.offset - Self.serverAhead) < 1e-6)
-    }
-
     @Test("start probes in a burst, stop keeps the estimate, a restart refreshes it")
     func startAndStop() async {
         let device = FakeDevice()
-        // Spacing passes at once; the timeout and the refresh wait until cancelled.
+        // Spacing passes at once; the refresh waits until cancelled.
         let clock = device.clock { seconds in
             if seconds != ServerClock.probeSpacing {
                 try await Task.sleep(for: .seconds(3600))
