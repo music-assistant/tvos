@@ -393,7 +393,7 @@ struct PlayerCard: View {
 
     @State private var artwork: UIImage?
 
-    private var isActive: Bool { entry.playbackState != .idle && entry.title != nil }
+    private var isActive: Bool { entry.isActive }
     private var artworkURL: URL? {
         isActive ? entry.artworkURL(origin: origin, size: 512) : nil
     }

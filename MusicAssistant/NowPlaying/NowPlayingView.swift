@@ -360,6 +360,8 @@ struct NowPlayingView: View {
         PlayerPickerOverlay(
             entries: pickerEntries,
             selectedPlayerId: model.playerId,
+            serverOrigin: serverOrigin,
+            artworkLoader: artworkLoader,
             onSelect: { id in
                 onSelectPlayer(id)
                 hideOverlay()
