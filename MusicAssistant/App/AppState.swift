@@ -220,12 +220,7 @@ final class AppState: DashboardRouterDelegate {
         home?.apply(status)
         switch status {
         case .connected(_, let auth):
-            canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
-            let origin = activeServerOrigin
-            let token = auth.token
-            Task { [artworkLoader] in
-                await artworkLoader.configure(origin: origin, bearerToken: token)
-            }
+            applySignIn(auth)
         case .stopped(.authFailed):
             let serverName = configuredServer?.name ?? "the server"
             signOut()
@@ -431,12 +426,7 @@ final class AppState: DashboardRouterDelegate {
             if case .showingDashboard = phase { return }
             if phase != .reconnecting { setPhase(.connecting) }
         case .connected(_, let auth):
-            canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
-            let origin = activeServerOrigin
-            let token = auth.token
-            Task { [artworkLoader] in
-                await artworkLoader.configure(origin: origin, bearerToken: token)
-            }
+            applySignIn(auth)
             if let type = router.activeType {
                 setPhase(.showingDashboard(type))
             }
@@ -750,6 +740,17 @@ final class AppState: DashboardRouterDelegate {
         guard let session else { return }
         Task { [weak self] in
             await self?.fetchProviders(connection: session)
+        }
+    }
+
+    /// Take over the signed-in user's rights and sign artwork requests with the
+    /// session's token.
+    private func applySignIn(_ auth: AuthOutcome) {
+        canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
+        let origin = activeServerOrigin
+        let token = auth.token
+        Task { [artworkLoader] in
+            await artworkLoader.configure(origin: origin, bearerToken: token)
         }
     }
 
