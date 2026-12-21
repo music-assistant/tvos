@@ -2,23 +2,27 @@ import SwiftUI
 
 /// One line of text that scrolls sideways when it does not fit, like the web's
 /// MarqueeText. Lines inside the same `marqueeGroup` scroll in step. With Reduce
-/// Motion on, a line that does not fit is truncated instead.
+/// Motion on, the text stands still: it wraps up to `stillLineLimit` lines,
+/// shrinks to fit and is cut short after that.
 struct MarqueeText: View {
     let text: String
+    let stillLineLimit: Int
 
     @Environment(\.marqueeClock) private var clock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
 
-    init(_ text: String) {
+    init(_ text: String, stillLineLimit: Int = 1) {
         self.text = text
+        self.stillLineLimit = stillLineLimit
     }
 
     var body: some View {
         if reduceMotion {
             Text(text)
-                .lineLimit(1)
+                .lineLimit(stillLineLimit)
+                .minimumScaleFactor(stillLineLimit > 1 ? 0.6 : 1)
         } else {
             let overflow = max(0, textWidth - boxWidth)
             TimelineView(.animation(paused: overflow == 0)) { context in

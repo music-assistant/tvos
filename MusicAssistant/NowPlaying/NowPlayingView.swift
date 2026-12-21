@@ -61,6 +61,12 @@ struct NowPlayingView: View {
         .task(id: AutoHideKey(showingTransport: overlay == .transport, stamp: lastInteraction)) {
             await autoHideControls()
         }
+        .onChange(of: controls.any) { _, hasControls in
+            // Without its bar the live transport state has nothing to focus.
+            if !hasControls, overlay == .transport {
+                hideOverlay()
+            }
+        }
         .task(id: model.artworkURL(origin: serverOrigin)) {
             await loadArtwork()
         }
@@ -165,7 +171,7 @@ struct NowPlayingView: View {
 
     private func trackInfo(presentation: NowPlayingPresentation) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            MarqueeText(presentation.title)
+            MarqueeText(presentation.title, stillLineLimit: 2)
                 .font(.system(size: 64, weight: .bold))
                 .foregroundStyle(.white.opacity(0.92))
             if let artist = presentation.artistLine {
