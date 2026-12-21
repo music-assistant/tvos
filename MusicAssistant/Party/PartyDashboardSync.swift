@@ -8,11 +8,11 @@ import MusicAssistantKit
 enum PartyDashboardSync {
     /// Load the whole party state: configuration, join URL, party player, its
     /// playback and the queue slice. Lyrics the screen needs are left as
-    /// pending work, since a lookup can take seconds. `serverOffset` is the
-    /// server clock minus the device clock, in seconds.
+    /// pending work, since a lookup can take seconds. `serverOffset` gives the
+    /// server clock minus the device clock, in seconds, when playback arrives.
     static func refresh(
         _ model: PartyDashboardModel, client: PartyDashboardClient,
-        serverOffset: TimeInterval = 0
+        serverOffset: () -> TimeInterval = { 0 }
     ) async {
         model.requestWork(.reload)
         await load(
@@ -24,10 +24,11 @@ enum PartyDashboardSync {
     }
 
     /// Perform the work events have marked as pending, if any. `serverOffset`
-    /// is the server clock minus the device clock, in seconds.
+    /// gives the server clock minus the device clock, in seconds, when playback
+    /// arrives.
     static func run(
         _ model: PartyDashboardModel, client: PartyDashboardClient,
-        serverOffset: TimeInterval = 0
+        serverOffset: () -> TimeInterval = { 0 }
     ) async {
         await load(
             model.takePendingWork(), model: model, client: client, serverOffset: serverOffset
@@ -41,7 +42,7 @@ enum PartyDashboardSync {
     /// Perform `work`, except for the lyrics.
     private static func load(
         _ work: PartySyncWork, model: PartyDashboardModel, client: PartyDashboardClient,
-        serverOffset: TimeInterval
+        serverOffset: () -> TimeInterval
     ) async {
         if work.contains(.reload) {
             await loadConfig(model, client: client)
@@ -98,14 +99,14 @@ enum PartyDashboardSync {
     /// Snapshot the party player's playback; true when it was applied.
     private static func snapshot(
         _ playback: NowPlayingModel, owner: PartyDashboardModel, client: PartyDashboardClient,
-        serverOffset: TimeInterval
+        serverOffset: () -> TimeInterval
     ) async -> Bool {
         do {
             let snapshot = try await client.playback()
             guard owner.playback === playback else { return false }
             playback.applySnapshot(
                 players: snapshot.players, queues: snapshot.queues, now: Date(),
-                serverOffset: serverOffset
+                serverOffset: serverOffset()
             )
             return true
         } catch {

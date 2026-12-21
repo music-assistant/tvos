@@ -360,7 +360,7 @@ final class AppState: DashboardRouterDelegate {
         connection: any MACommandSending, model: PartyDashboardModel
     ) async {
         let client = PartyDashboardClient(connection: connection)
-        await PartyDashboardSync.refresh(model, client: client, serverOffset: serverOffset)
+        await PartyDashboardSync.refresh(model, client: client) { self.serverOffset }
         updateIdleTimer()
         startPartySync(model)
     }
@@ -371,7 +371,7 @@ final class AppState: DashboardRouterDelegate {
         guard partyDashboard === model, !model.pendingWork.isEmpty, let session else { return }
         let client = PartyDashboardClient(connection: session)
         Task {
-            await PartyDashboardSync.run(model, client: client, serverOffset: serverOffset)
+            await PartyDashboardSync.run(model, client: client) { self.serverOffset }
             updateIdleTimer()
         }
     }

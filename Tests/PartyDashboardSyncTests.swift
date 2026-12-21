@@ -104,8 +104,8 @@ struct PartyDashboardSyncTests {
         )
         let model = PartyDashboardModel()
         await PartyDashboardSync.refresh(
-            model, client: PartyDashboardClient(connection: server), serverOffset: serverAhead
-        )
+            model, client: PartyDashboardClient(connection: server)
+        ) { serverAhead }
         let position = try #require(model.playback?.anchor?.elapsed(at: Date()))
         #expect(abs(position - 48.5) < 0.5)
     }
