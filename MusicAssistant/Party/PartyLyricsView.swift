@@ -129,6 +129,13 @@ private struct KaraokeLinesView: View {
                         ForEach(lyrics.lines) { line in
                             row(line, active: active, position: position)
                                 .opacity(Self.opacity(index: line.id, active: active))
+                                .visualEffect { content, proxy in
+                                    // A row the panel cannot show whole stays hidden, not cut.
+                                    let whole = proxy.bounds(of: .scrollView).map {
+                                        $0.minY <= 0.5 && $0.maxY >= proxy.size.height - 0.5
+                                    }
+                                    return content.opacity(whole ?? true ? 1 : 0)
+                                }
                                 .id(line.id)
                         }
                     }
