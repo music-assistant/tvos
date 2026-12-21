@@ -10,7 +10,7 @@ enum GalleryFixtures {
     /// documentation address (RFC 5737), so nothing on a real network answers.
     static let origin = URL(string: "http://192.0.2.10:8095")!
 
-    /// The server the idle screen reports as configured.
+    /// The server the home screen reports as configured.
     static let configuredServer = ConfiguredServer(
         serverId: "3aeb2810c1b34a52", origin: origin, name: "Music Assistant"
     )
@@ -65,6 +65,31 @@ enum GalleryFixtures {
         id: "neon-tides", title: "Neon Tides", artists: ["Selma Rhodes", "Ivo Brandt"],
         album: "Afterglow Sessions", duration: 242
     )
+
+    /// The other players of the house, next to "Living Room".
+    static var otherPlayers: [[String: Any]] {
+        [
+            player(id: "kitchen", name: "Kitchen", state: "paused", media: copperCoast),
+            player(id: "office", name: "Office", state: "idle"),
+            player(id: "patio", name: "Patio", state: "playing", media: neonTides),
+            player(id: "bedroom", name: "Bedroom", state: "idle"),
+            player(id: "tv-display", name: "TV Display", state: "idle", type: "display"),
+        ]
+    }
+
+    /// The queues of the other players that play something.
+    static func otherQueues() throws -> [String] {
+        [
+            try queue(
+                id: "kitchen", state: "paused",
+                current: queueItem(copperCoast, queueId: "kitchen", index: 0), elapsed: 40
+            ),
+            try queue(
+                id: "patio", state: "playing",
+                current: queueItem(neonTides, queueId: "patio", index: 2), elapsed: 12
+            ),
+        ]
+    }
 
     // MARK: - Builders
 

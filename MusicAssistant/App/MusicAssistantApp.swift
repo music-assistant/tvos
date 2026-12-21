@@ -19,45 +19,63 @@ struct MusicAssistantApp: App {
 /// Switches the visible screen on the app phase.
 struct RootView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        switch appState.phase {
-        case .setup:
-            SetupView()
-        case .idle:
-            IdleView()
-        case .connecting:
-            ConnectingView(label: "Connecting")
-        case .reconnecting:
-            reconnecting
-        case .showingDashboard(let type):
-            dashboard(type: type)
-        case .error(let message):
-            ErrorView(message: message)
-        case .unsupported(let reason):
-            UnsupportedView(reason: reason)
+        ZStack {
+            switch appState.phase {
+            case .setup:
+                SetupView()
+            case .home:
+                HomeView()
+            case .connecting:
+                ConnectingView(label: "Connecting")
+            case .reconnecting:
+                reconnecting
+            case .showingDashboard(let type):
+                dashboardScreen(type: type, reconnecting: homeIsReconnecting)
+            case .error(let message):
+                ErrorView(message: message)
+            case .unsupported(let reason):
+                UnsupportedView(reason: reason)
+            }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: appState.phase)
     }
 
     @ViewBuilder
     private var reconnecting: some View {
-        if let type = activeDashboardType {
-            ZStack(alignment: .topTrailing) {
-                dashboard(type: type)
-                ReconnectingBadge()
-                    .padding(60)
-            }
+        if let type = appState.openDashboardType {
+            dashboardScreen(type: type, reconnecting: true)
         } else {
             ConnectingView(label: "Reconnecting")
         }
     }
 
-    /// The dashboard type currently backed by a live state source.
-    private var activeDashboardType: DashboardType? {
-        if appState.nowPlaying != nil { return .nowPlaying }
-        if appState.partyDashboard != nil { return .party }
-        if appState.musicQuiz != nil { return .musicQuiz }
-        return nil
+    /// Whether the home session behind a dashboard opened from home is down.
+    private var homeIsReconnecting: Bool {
+        guard let connection = appState.home?.connection else { return false }
+        return connection == .reconnecting || connection == .unreachable
+    }
+
+    /// A dashboard with the Menu button wired to leave it, and the reconnecting
+    /// badge while its session is down.
+    private func dashboardScreen(type: DashboardType, reconnecting: Bool) -> some View {
+        ZStack(alignment: .topTrailing) {
+            if type != .nowPlaying {
+                // These dashboards have nothing focusable; without a focused view
+                // the Menu button would leave the app instead of the dashboard.
+                Color.clear.focusable()
+            }
+            dashboard(type: type)
+            if reconnecting {
+                ReconnectingBadge()
+                    .padding(60)
+            }
+        }
+        .onExitCommand {
+            appState.closeDashboard()
+        }
     }
 
     @ViewBuilder

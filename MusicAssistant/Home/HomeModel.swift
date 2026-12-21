@@ -1,0 +1,96 @@
+import Foundation
+import MusicAssistantKit
+
+/// State of the home screen: the connection of the home session, the signed-in
+/// user, the server's optional features and the players.
+@MainActor
+@Observable
+final class HomeModel {
+    /// The home session's connection as the home screen presents it.
+    enum Connection: Equatable {
+        /// Not connected yet since the session started.
+        case connecting
+        case connected
+        /// The connection dropped; the session is retrying.
+        case reconnecting
+        /// Several attempts in a row failed; the session keeps retrying.
+        case unreachable
+    }
+
+    /// Something on the home screen a dashboard was opened from.
+    enum Item: Hashable {
+        case player(String)
+        case party
+        case musicQuiz
+    }
+
+    /// Failed attempts in a row after which the server counts as unreachable.
+    static let unreachableAfterAttempts = 3
+
+    private(set) var connection: Connection = .connecting
+    /// Display name of the signed-in user, known once connected.
+    private(set) var userName: String?
+    /// Whether the server runs the Party plugin.
+    private(set) var hasParty = false
+    /// Whether the server runs the Music Quiz plugin.
+    private(set) var hasMusicQuiz = false
+    /// What the last dashboard was opened from, to focus it again on return.
+    var lastOpened: Item?
+    /// The players and their queues, kept live by the home session.
+    let players: PlayerPickerModel
+
+    init(players: PlayerPickerModel = PlayerPickerModel()) {
+        self.players = players
+    }
+
+    /// The player cards, alphabetical so they never move around.
+    var playerEntries: [PlayerListEntry] {
+        players.entries(selectedPlayerId: nil)
+    }
+
+    /// The item focus should start on: the last opened one while it is still
+    /// shown, otherwise the first playing player, otherwise the first player.
+    var preferredFocus: Item? {
+        let entries = playerEntries
+        if let lastOpened, isShown(lastOpened, entries: entries) {
+            return lastOpened
+        }
+        let player = entries.first { $0.playbackState == .playing } ?? entries.first
+        return player.map { .player($0.playerId) }
+    }
+
+    /// Reduce a status of the home session. A permanent authentication failure
+    /// is the app's to handle (the saved sign-in is gone).
+    func apply(_ status: MASessionStatus) {
+        switch status {
+        case .connected(_, let auth):
+            connection = .connected
+            userName = auth.user?.displayName ?? auth.user?.username
+        case .reconnecting(let attempt, _):
+            if attempt + 1 >= Self.unreachableAfterAttempts {
+                connection = .unreachable
+            } else if connection == .connected {
+                connection = .reconnecting
+            }
+        case .connecting, .stopped:
+            break
+        }
+    }
+
+    /// Derive the optional features from the server's loaded providers.
+    func applyProviders(_ providers: [ProviderInstance]) {
+        let domains = Set(providers.map(\.domain))
+        hasParty = domains.contains("party")
+        hasMusicQuiz = domains.contains("music_quiz")
+    }
+
+    // MARK: - Private
+
+    private func isShown(_ item: Item, entries: [PlayerListEntry]) -> Bool {
+        switch item {
+        case .player(let id): entries.contains { $0.playerId == id }
+        case .party: hasParty
+        case .musicQuiz: hasMusicQuiz
+        }
+    }
+}

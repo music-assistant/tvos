@@ -72,6 +72,19 @@ struct PlayerPickerModelTests {
         #expect(bedroom?.nowPlayingLine == nil)
     }
 
+    @Test("entries carry the title, artist and artwork a home screen card shows")
+    func entryCardDetails() {
+        let model = makePopulatedModel()
+        let origin = URL(string: "http://192.168.1.10:8095")!
+        let kitchen = model.entries(selectedPlayerId: nil).first { $0.playerId == "kitchen" }
+        #expect(kitchen?.title == "Live Title")
+        #expect(kitchen?.artist == "Live Artist")
+        #expect(kitchen?.artworkURL(origin: origin, size: 512) != nil)
+        let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
+        #expect(bedroom?.title == nil)
+        #expect(bedroom?.artworkURL(origin: origin, size: 512) == nil)
+    }
+
     @Test("the displayed player stays listed even when it stops passing the filter")
     func selectedPlayerAlwaysListed() {
         let model = makePopulatedModel()

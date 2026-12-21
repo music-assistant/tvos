@@ -1,31 +1,5 @@
 import SwiftUI
 
-/// Idle screen: app identity, connected server and the "cast to me" hint.
-struct IdleView: View {
-    @Environment(AppState.self) private var appState
-
-    var body: some View {
-        VStack(spacing: 28) {
-            Image(systemName: "hifispeaker.2.fill")
-                .font(.system(size: 96, weight: .light))
-                .foregroundStyle(.white.opacity(0.5))
-            Text("Music Assistant")
-                .font(.largeTitle.bold())
-                .foregroundStyle(.white.opacity(0.9))
-            if let server = appState.configuredServer {
-                Text("Connected to \(server.name)")
-                    .font(.title3)
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-            Text("Cast a dashboard from Music Assistant to show it here")
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.4))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black.ignoresSafeArea())
-    }
-}
-
 /// Fullscreen progress state used while connecting.
 struct ConnectingView: View {
     let label: String
@@ -81,7 +55,7 @@ struct ErrorView: View {
                     appState.retry()
                 }
                 Button("Dismiss") {
-                    appState.dismissToIdle()
+                    appState.dismissToHome()
                 }
             }
         }
@@ -109,7 +83,7 @@ struct UnsupportedView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 900)
             Button("OK") {
-                appState.dismissToIdle()
+                appState.dismissToHome()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

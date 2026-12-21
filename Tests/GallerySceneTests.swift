@@ -25,8 +25,40 @@ struct GallerySceneTests {
             #expect(state.discoveredServers.count == 2)
         case .setupSignIn:
             #expect(state.pendingServer != nil)
-        case .idle, .connecting, .error, .unsupported:
+        case .home, .settings, .settingsSignOut, .privacyPolicy:
+            let home = try #require(state.home)
+            #expect(state.phase == .home)
+            #expect(home.connection == .connected)
+            #expect(home.userName == "Alex")
+            #expect(home.hasParty && home.hasMusicQuiz)
+            #expect(home.playerEntries.count == 5)
+            #expect(home.preferredFocus == .player("living-room"))
+            #expect(state.playerPicker === home.players)
+            #expect(scene.homeRoutes.isEmpty == (scene == .home))
+        case .homeOnePlayer:
+            #expect(state.home?.playerEntries.map(\.name) == ["Living Room"])
+        case .homeManyPlayers:
+            let entries = try #require(state.home?.playerEntries)
+            #expect(entries.count == 15)
+            #expect(Set(entries.map(\.playbackState)) == [.playing, .paused, .idle])
+        case .homeNoPlayers:
+            #expect(state.home?.players.hasSnapshot == true)
+            #expect(state.home?.playerEntries.isEmpty == true)
+        case .homeNoTiles:
+            #expect(state.home?.hasParty == false)
+            #expect(state.home?.hasMusicQuiz == false)
+            #expect(state.home?.playerEntries.isEmpty == false)
+        case .homeConnecting:
+            #expect(state.home?.connection == .connecting)
+            #expect(state.home?.players.hasSnapshot == false)
+        case .homeReconnecting:
+            #expect(state.home?.connection == .reconnecting)
+            #expect(state.home?.playerEntries.isEmpty == false)
+        case .homeUnreachable:
+            #expect(state.home?.connection == .unreachable)
+        case .connecting, .error, .unsupported:
             #expect(state.nowPlaying == nil)
+            #expect(state.home == nil)
         case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker, .nowPlayingGuest,
             .reconnecting, .nowPlayingLongTitle:
             let model = try #require(state.nowPlaying)
@@ -187,6 +219,7 @@ struct GallerySceneTests {
         #expect(appState.playerPicker === state.playerPicker)
         #expect(appState.partyDashboard === state.partyDashboard)
         #expect(appState.musicQuiz === state.musicQuiz)
+        #expect(appState.home === state.home)
         #expect(appState.discovery.servers == state.discoveredServers)
         #expect(appState.pendingServer == state.pendingServer)
         #expect(appState.canControlPlayers == state.canControlPlayers)
@@ -196,6 +229,13 @@ struct GallerySceneTests {
     func overlays() {
         let preset = GalleryScene.allCases.filter { $0.nowPlayingOverlay != .none }
         #expect(preset == [.nowPlayingTransport, .nowPlayingPicker])
+    }
+
+    @Test("only the settings scenes push screens on top of home")
+    func homeRoutes() {
+        let pushed = GalleryScene.allCases.filter { !$0.homeRoutes.isEmpty }
+        #expect(pushed == [.settings, .settingsSignOut, .privacyPolicy])
+        #expect(GalleryScene.privacyPolicy.homeRoutes == [.settings, .privacyPolicy])
     }
 
     @Test("a cover is deterministic per seed and differs between seeds")

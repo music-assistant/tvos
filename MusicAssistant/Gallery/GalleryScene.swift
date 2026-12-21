@@ -13,6 +13,7 @@ struct GalleryState {
     var playerPicker: PlayerPickerModel?
     var partyDashboard: PartyDashboardModel?
     var musicQuiz: MusicQuizDashboardModel?
+    var home: HomeModel?
     var canControlPlayers = true
 }
 
@@ -22,7 +23,17 @@ struct GalleryState {
 enum GalleryScene: String, CaseIterable, Sendable {
     case setupServers = "setup-servers"
     case setupSignIn = "setup-sign-in"
-    case idle
+    case home
+    case homeOnePlayer = "home-one-player"
+    case homeManyPlayers = "home-many-players"
+    case homeNoPlayers = "home-no-players"
+    case homeNoTiles = "home-no-tiles"
+    case homeConnecting = "home-connecting"
+    case homeReconnecting = "home-reconnecting"
+    case homeUnreachable = "home-unreachable"
+    case settings
+    case settingsSignOut = "settings-sign-out"
+    case privacyPolicy = "privacy-policy"
     case connecting
     case reconnecting
     case error
@@ -85,6 +96,15 @@ enum GalleryScene: String, CaseIterable, Sendable {
         }
     }
 
+    /// The screens pushed on top of home in this scene.
+    var homeRoutes: [HomeRoute] {
+        switch self {
+        case .settings, .settingsSignOut: [.settings]
+        case .privacyPolicy: [.settings, .privacyPolicy]
+        default: []
+        }
+    }
+
     /// Handle the gallery launch arguments: print the scene list and exit, or
     /// build the requested scene's state anchored at `now`. Exits with an error
     /// for an unknown scene or one that fails to build; nil without `--gallery`.
@@ -132,8 +152,54 @@ enum GalleryScene: String, CaseIterable, Sendable {
                 phase: .setup, configuredServer: nil,
                 pendingServer: try F.decode(ServerInfo.self, from: WireFixtures.serverInfoJSON)
             )
-        case .idle:
-            return GalleryState(phase: .idle, serverOrigin: nil)
+        case .home, .settings, .settingsSignOut, .privacyPolicy:
+            return try homeState()
+        case .homeOnePlayer:
+            let player = F.player(
+                id: "living-room", name: "Living Room", state: "playing", media: F.glassHorizon
+            )
+            let queue = try F.queue(
+                id: "living-room", state: "playing",
+                current: F.queueItem(F.glassHorizon, queueId: "living-room", index: 3), elapsed: 83
+            )
+            return try homeState(players: [player], queues: [queue])
+        case .homeManyPlayers:
+            let tracks = [F.glassHorizon, F.copperCoast, F.neonTides, F.velvetStatic, F.sunsetParade]
+            let names = [
+                "Attic", "Basement Workshop Speakers", "Bathroom", "Bedroom",
+                "Children’s Playroom Ceiling Speakers (Upstairs)", "Dining Room", "Garage",
+                "Garden Pavilion Outdoor Speakers", "Guest Room", "Hallway", "Kitchen",
+                "Living Room", "Office", "Patio", "Study",
+            ]
+            var players: [[String: Any]] = []
+            var queues: [String] = []
+            for (index, name) in names.enumerated() {
+                let id = "player-\(index)"
+                let state = ["playing", "paused", "idle"][index % 3]
+                let track = tracks[index % tracks.count]
+                players.append(
+                    F.player(id: id, name: name, state: state, media: state == "idle" ? nil : track)
+                )
+                if state != "idle" {
+                    queues.append(
+                        try F.queue(
+                            id: id, state: state,
+                            current: F.queueItem(track, queueId: id, index: 0), elapsed: 30
+                        )
+                    )
+                }
+            }
+            return try homeState(players: players, queues: queues)
+        case .homeNoPlayers:
+            return try homeState(players: [])
+        case .homeNoTiles:
+            return try homeState(features: [])
+        case .homeConnecting:
+            return try homeState(connection: .connecting)
+        case .homeReconnecting:
+            return try homeState(connection: .reconnecting)
+        case .homeUnreachable:
+            return try homeState(connection: .unreachable)
         case .connecting:
             return GalleryState(phase: .connecting)
         case .reconnecting:
@@ -243,24 +309,9 @@ enum GalleryScene: String, CaseIterable, Sendable {
         now: Date, players: [[String: Any]], queues: [String]
     ) throws -> GalleryState {
         typealias F = GalleryFixtures
-        let others = [
-            F.player(id: "kitchen", name: "Kitchen", state: "paused", media: F.copperCoast),
-            F.player(id: "office", name: "Office", state: "idle"),
-            F.player(id: "patio", name: "Patio", state: "playing", media: F.neonTides),
-            F.player(id: "bedroom", name: "Bedroom", state: "idle"),
-            F.player(id: "tv-display", name: "TV Display", state: "idle", type: "display"),
-        ]
-        let otherQueues = [
-            try F.queue(
-                id: "kitchen", state: "paused",
-                current: F.queueItem(F.copperCoast, queueId: "kitchen", index: 0), elapsed: 40
-            ),
-            try F.queue(
-                id: "patio", state: "playing",
-                current: F.queueItem(F.neonTides, queueId: "patio", index: 2), elapsed: 12
-            ),
-        ]
-        let snapshot = try F.snapshot(players: players + others, queues: queues + otherQueues)
+        let snapshot = try F.snapshot(
+            players: players + F.otherPlayers, queues: queues + (try F.otherQueues())
+        )
         let picker = PlayerPickerModel()
         picker.applySnapshot(players: snapshot.players, queues: snapshot.queues)
         let model = NowPlayingModel(playerId: "living-room")
@@ -268,6 +319,56 @@ enum GalleryScene: String, CaseIterable, Sendable {
         return GalleryState(
             phase: .showingDashboard(.nowPlaying), nowPlaying: model, playerPicker: picker
         )
+    }
+
+    /// Home on the imaginary server with the given features and connection
+    /// state. Without `players` it shows the whole house: "Living Room" playing
+    /// plus the other players.
+    @MainActor
+    private func homeState(
+        players: [[String: Any]]? = nil,
+        queues: [String] = [],
+        features: [String] = ["party", "music_quiz"],
+        connection: HomeModel.Connection = .connected
+    ) throws -> GalleryState {
+        typealias F = GalleryFixtures
+        let home = HomeModel()
+        if connection != .connecting {
+            let snapshot: (players: [Player], queues: [PlayerQueue])
+            if let players {
+                snapshot = try F.snapshot(players: players, queues: queues)
+            } else {
+                let livingRoom = F.player(
+                    id: "living-room", name: "Living Room", state: "playing", media: F.glassHorizon
+                )
+                let livingRoomQueue = try F.queue(
+                    id: "living-room", state: "playing",
+                    current: F.queueItem(F.glassHorizon, queueId: "living-room", index: 3),
+                    elapsed: 83
+                )
+                snapshot = try F.snapshot(
+                    players: [livingRoom] + F.otherPlayers,
+                    queues: [livingRoomQueue] + (try F.otherQueues())
+                )
+            }
+            home.players.applySnapshot(players: snapshot.players, queues: snapshot.queues)
+            home.applyProviders(features.map { ProviderInstance(domain: $0) })
+            let auth = AuthOutcome(
+                mode: .durable, token: "gallery",
+                user: MAUser(username: "alex", role: "user", displayName: "Alex")
+            )
+            let info = try F.decode(ServerInfo.self, from: WireFixtures.serverInfoJSON)
+            home.apply(.connected(serverInfo: info, auth: auth))
+        }
+        switch connection {
+        case .reconnecting:
+            home.apply(.reconnecting(attempt: 0, delay: 1))
+        case .unreachable:
+            home.apply(.reconnecting(attempt: HomeModel.unreachableAfterAttempts - 1, delay: 4))
+        case .connecting, .connected:
+            break
+        }
+        return GalleryState(phase: .home, playerPicker: home.players, home: home)
     }
 }
 #endif
