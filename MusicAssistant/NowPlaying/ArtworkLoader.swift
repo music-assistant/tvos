@@ -11,8 +11,11 @@ public actor ArtworkLoader {
     private var serverOrigin: URL?
     private var bearerToken: String?
 
-    public init() {
+    /// Create a loader; `protocolClasses` handle requests before the system's
+    /// own URL protocols (a stub can serve artwork without a network).
+    public init(protocolClasses: [AnyClass] = []) {
         let configuration = URLSessionConfiguration.default
+        configuration.protocolClasses = protocolClasses + (configuration.protocolClasses ?? [])
         configuration.urlCache = URLCache(
             memoryCapacity: 8 * 1024 * 1024,
             diskCapacity: 128 * 1024 * 1024

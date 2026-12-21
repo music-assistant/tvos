@@ -103,6 +103,13 @@ public final class ServerDiscovery {
         isBrowsing = false
     }
 
+    #if DEBUG
+    /// Show a fixed candidate list without browsing (screen gallery).
+    public func showCandidates(_ servers: [DiscoveredServer]) {
+        self.servers = servers
+    }
+    #endif
+
     private nonisolated static func candidates(
         from results: Set<NWBrowser.Result>
     ) -> [DiscoveredServer] {
