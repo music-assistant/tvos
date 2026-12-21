@@ -70,6 +70,8 @@ public enum MAPlayerType: String, Sendable, Equatable {
     case display
     case visualizer
     case light
+    /// Capture-only input that never plays audio.
+    case source
     case controller
     case unknown
 }
@@ -688,6 +690,10 @@ public struct MAUser: Codable, Sendable, Equatable {
     public let role: String?
     public let displayName: String?
 
+    /// Whether the user may send player commands (play/pause, skip, seek).
+    /// The server's builtin guest role, which cast viewers sign in with, may not.
+    public var canControlPlayers: Bool { role != "guest" }
+
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
         case username, role
@@ -710,12 +716,13 @@ public struct MAUser: Codable, Sendable, Equatable {
 /// `dashboard_id` is required, everything else may be absent on contract growth.
 public struct DashboardSession: Codable, Sendable, Equatable {
     public let dashboardId: String
+    /// The dashboard type (the wire model's `dashboard` field).
     public let type: String?
     public let playerId: String?
 
     enum CodingKeys: String, CodingKey {
         case dashboardId = "dashboard_id"
-        case type
+        case type = "dashboard"
         case playerId = "player_id"
     }
 

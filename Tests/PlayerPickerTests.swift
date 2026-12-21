@@ -39,6 +39,9 @@ struct PlayerPickerModelTests {
                     WireFixtures.playerJSON(playerId: "knob", name: "Knob", type: "controller")
                 ),
                 decodePlayer(
+                    WireFixtures.playerJSON(playerId: "linein", name: "Line In", type: "source")
+                ),
+                decodePlayer(
                     WireFixtures.playerJSON(playerId: "mc", name: "Zone", type: "multi_channel")
                 ),
                 decodePlayer(

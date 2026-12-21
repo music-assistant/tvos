@@ -173,6 +173,15 @@ struct AppTransportWiringTests {
         "available":true}
         """
 
+    private static let serverInfo = ServerInfo(
+        serverId: "srv1", serverVersion: "2.14.0",
+        schemaVersion: 38, minSupportedSchemaVersion: 28
+    )
+
+    private static func auth(role: String) -> AuthOutcome {
+        AuthOutcome(mode: .guest, token: "jwt", user: MAUser(userId: "u1", role: role))
+    }
+
     private func snapshot(_ appState: AppState, queueJSON: String) {
         appState.selectPlayer("ap1234567890ab")
         appState.nowPlaying?.applySnapshot(
@@ -188,6 +197,32 @@ struct AppTransportWiringTests {
         snapshot(appState, queueJSON: WireFixtures.playerQueueJSON(state: "paused"))
         appState.sendTransport(.playPause)
         // A paused snapshot flips to playing purely from the optimistic override.
+        #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .playing)
+    }
+
+    @Test("a guest viewer cannot send transport, not even optimistically")
+    func guestSendsNoTransport() {
+        let appState = makeAppState()
+        appState.handleSessionStatus(
+            .connected(serverInfo: Self.serverInfo, auth: Self.auth(role: "guest"))
+        )
+        snapshot(appState, queueJSON: WireFixtures.playerQueueJSON(state: "paused"))
+        appState.sendTransport(.playPause)
+        appState.sendSeekRelative(15)
+        #expect(!appState.canControlPlayers)
+        #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .paused)
+        #expect(appState.nowPlaying?.anchor?.elapsed == 42.5)
+    }
+
+    @Test("a signed-in member keeps transport control")
+    func memberKeepsTransport() {
+        let appState = makeAppState()
+        appState.handleSessionStatus(
+            .connected(serverInfo: Self.serverInfo, auth: Self.auth(role: "user"))
+        )
+        snapshot(appState, queueJSON: WireFixtures.playerQueueJSON(state: "paused"))
+        appState.sendTransport(.playPause)
+        #expect(appState.canControlPlayers)
         #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .playing)
     }
 

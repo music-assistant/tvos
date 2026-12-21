@@ -17,6 +17,9 @@ struct NowPlayingView: View {
     /// Players offered by the picker (already filtered/sorted by the app layer).
     let pickerEntries: [PlayerListEntry]
     let onSelectPlayer: (String) -> Void
+    /// False when the signed-in user may not control players: no transport bar,
+    /// transport gestures or Play/Pause button; the player picker stays.
+    let canControl: Bool
     let onTransport: (TransportAction) -> Void
     /// Relative seek in seconds (the ±15s buttons); resolved to an absolute
     /// position by the app layer.
@@ -34,7 +37,7 @@ struct NowPlayingView: View {
 
     var body: some View {
         let presentation = model.presentation
-        let controls = presentation.kind == .playing ? model.controls : .none
+        let controls = canControl && presentation.kind == .playing ? model.controls : .none
         GeometryReader { geometry in
             ZStack {
                 content(presentation: presentation, size: geometry.size)

@@ -5,14 +5,6 @@ import MusicAssistantKit
 
 @testable import MusicAssistant
 
-/// A probe HTTP getter that always fails, so routing tests never touch the LAN:
-/// the identity probe throws and the connect path is never reached.
-private struct FailingHTTPGetter: HTTPGetting {
-    func get(_ url: URL) async throws -> Data {
-        throw MAServerProbeError.invalidResponse
-    }
-}
-
 @MainActor
 @Suite("Party/Quiz routing")
 struct PartyQuizRoutingTests {

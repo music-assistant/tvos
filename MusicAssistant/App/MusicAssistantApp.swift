@@ -72,6 +72,7 @@ struct RootView: View {
                         artworkLoader: appState.artworkLoader,
                         pickerEntries: appState.playerPickerEntries,
                         onSelectPlayer: { appState.selectPlayer($0) },
+                        canControl: appState.canControlPlayers,
                         onTransport: { appState.sendTransport($0) },
                         onSeekRelative: { appState.sendSeekRelative($0) }
                     )

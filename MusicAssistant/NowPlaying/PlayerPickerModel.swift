@@ -73,7 +73,7 @@ public final class PlayerPickerModel {
         switch player.type {
         case .player, .stereoPair, .group, .unknown:
             return true
-        case .protocolPlayer, .display, .visualizer, .light, .controller:
+        case .protocolPlayer, .display, .visualizer, .light, .source, .controller:
             return false
         }
     }
