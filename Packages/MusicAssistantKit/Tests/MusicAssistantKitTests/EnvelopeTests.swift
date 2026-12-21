@@ -96,6 +96,24 @@ struct EnvelopeTests {
         #expect(sessions?.first?.playerId == "ap1")
     }
 
+    @Test("providers_updated is a first-class event type")
+    func providersUpdatedEvent() {
+        let json = WireFixtures.eventJSON(event: "providers_updated", objectId: "", data: "[]")
+        guard case .event(let event) = IncomingMessage.parse(json) else {
+            Issue.record("expected an event")
+            return
+        }
+        #expect(event.event == .providersUpdated)
+    }
+
+    @Test("a provider list decodes to its instances' domains")
+    func providerInstances() throws {
+        let json = WireFixtures.providersJSON(domains: ["party", "music_quiz"])
+        let providers = try JSONDecoder().decode([ProviderInstance].self, from: Data(json.utf8))
+        #expect(providers.map(\.domain) == ["party", "music_quiz"])
+        #expect(providers.first?.instanceId == "party--a1b2c3")
+    }
+
     @Test("unclassifiable payloads become .unknown, not a crash")
     func garbage() {
         guard case .unknown = IncomingMessage.parse("{\"foo\": 1}") else {

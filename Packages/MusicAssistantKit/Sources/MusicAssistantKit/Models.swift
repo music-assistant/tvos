@@ -711,6 +711,24 @@ public struct MAUser: Codable, Sendable, Equatable {
     }
 }
 
+/// A loaded provider instance as listed by the `providers` command. Only the
+/// fields the app needs; the rest of the payload is ignored.
+public struct ProviderInstance: Codable, Sendable, Equatable {
+    /// The provider type, such as `party` or `music_quiz`.
+    public let domain: String
+    public let instanceId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case domain
+        case instanceId = "instance_id"
+    }
+
+    public init(domain: String, instanceId: String? = nil) {
+        self.domain = domain
+        self.instanceId = instanceId
+    }
+}
+
 /// One active dashboard session as reported by `dashboard/sessions` /
 /// DASHBOARD_SESSIONS_UPDATED (server PR #4887). Decoded tolerantly: only
 /// `dashboard_id` is required, everything else may be absent on contract growth.

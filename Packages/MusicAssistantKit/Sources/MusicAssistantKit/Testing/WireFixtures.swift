@@ -199,6 +199,20 @@ public enum WireFixtures {
         """
     }
 
+    /// A `providers` command result listing one loaded instance per domain
+    /// (music_assistant Provider.to_dict).
+    public static func providersJSON(domains: [String]) -> String {
+        let instances = domains.map { domain in
+            """
+            {"type":"plugin","domain":"\(domain)","name":"\(domain)",\
+            "instance_id":"\(domain)--a1b2c3","supported_features":[],"available":true,\
+            "is_streaming_provider":null,"supported_artist_types":[],\
+            "lookup_key":"\(domain)--a1b2c3"}
+            """
+        }
+        return "[\(instances.joined(separator: ","))]"
+    }
+
     // MARK: - Party dashboard
 
     /// A PartyConfig payload as returned by the guest-safe `party/config` command.
