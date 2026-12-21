@@ -19,6 +19,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _quizState = "null"
     private var _holdsPlayers = false
     private var heldReplies: [(MockConnection, String)] = []
+    private var received: [String] = []
 
     /// The server info every new connection greets with.
     var greeting: String {
@@ -71,6 +72,11 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     /// Number of connections opened so far.
     var openCount: Int { lock.withLock { opened } }
 
+    /// How often `command` was received so far.
+    func count(of command: String) -> Int {
+        lock.withLock { received.filter { $0 == command }.count }
+    }
+
     /// The most recently opened connection.
     var lastConnection: MockConnection? { lock.withLock { connections.last } }
 
@@ -101,6 +107,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private func answer(_ command: SentCommand, on connection: MockConnection) {
         let reply = reply(to: command)
         let held = lock.withLock {
+            received.append(command.command)
             guard _holdsPlayers, command.command == "players/all" else { return false }
             heldReplies.append((connection, reply))
             return true
@@ -477,6 +484,26 @@ struct HomeSessionTests {
             appState.nowPlaying?.hasSnapshot == true
         }
         #expect(idleTimer.isDisabled)
+        appState.signOut()
+    }
+
+    @Test("Party opened from home loads its queue, and again when the party queue changes")
+    func partyFromHomeSyncs() async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        appState.openParty()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        let loads = server.count(of: "player_queues/items")
+        #expect(loads >= 1)
+
+        server.push(
+            event: "queue_updated", objectId: "kitchen",
+            data: WireFixtures.playerQueueJSON(queueId: "kitchen")
+        )
+        await waitUntil("the queue is loaded again") {
+            server.count(of: "player_queues/items") > loads
+        }
         appState.signOut()
     }
 
