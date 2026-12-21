@@ -222,7 +222,10 @@ struct QuizArtwork: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .animation(.easeInOut(duration: 0.4), value: image)
         .task(id: path) {
-            image = await source?.image(forPath: path)
+            let loaded = await source?.image(forPath: path)
+            if !Task.isCancelled {
+                image = loaded
+            }
         }
     }
 }
