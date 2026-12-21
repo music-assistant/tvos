@@ -51,13 +51,15 @@ struct QuizOptionsGrid: View {
     private static let maxPickers = 4
     /// More picks than this go under the label, so it keeps room for one line.
     private static let maxPickersBeside = 2
+    /// Space between the letter box and the label.
+    private static let labelGap: CGFloat = 20
 
     private func tile(
         index: Int, label: String, tone: Tone, pickers: [String], layout: QuizOptionsLayout,
         stacked: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 20) {
+            HStack(spacing: Self.labelGap) {
                 letterBox(index: index, tone: tone, side: layout.letterSide)
                 Text(label)
                     .font(.system(size: layout.labelSize, weight: .semibold))
@@ -73,7 +75,7 @@ struct QuizOptionsGrid: View {
                 // Every tile keeps the row, so the tiles stay the same height.
                 pickerStack(pickers, spacing: 8, side: layout.pickerSide)
                     .frame(height: layout.pickerSide)
-                    .padding(.leading, 74)
+                    .padding(.leading, layout.letterSide + Self.labelGap)
             }
         }
         .padding(.horizontal, 24)
