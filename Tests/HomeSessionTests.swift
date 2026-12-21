@@ -34,6 +34,9 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         set { lock.withLock { _refusesToken = newValue } }
     }
 
+    /// The password `auth/login` accepts.
+    static let password = "secret"
+
     /// Number of connections opened so far.
     var openCount: Int { lock.withLock { opened } }
 
@@ -71,6 +74,20 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
                     {"authenticated":true,"user":{"user_id":"u1","username":"alex",\
                     "role":"\(role)","display_name":"Alex"}}
                     """
+            )
+        case "auth/login":
+            if command.args?["password"]?.stringValue == Self.password {
+                return MockReplies.success(
+                    messageId: id,
+                    resultJSON: """
+                        {"success":true,"access_token":"session-token",\
+                        "user":{"user_id":"u1","username":"alex","role":"\(role)"}}
+                        """
+                )
+            }
+            return MockReplies.success(
+                messageId: id,
+                resultJSON: #"{"success":false,"error":"Invalid username or password"}"#
             )
         case "providers":
             return MockReplies.success(
@@ -113,7 +130,8 @@ struct HomeSessionTests {
     }
 
     private func makeAppState(
-        server: MockServer = MockServer(), saved: Bool = true
+        server: MockServer = MockServer(), saved: Bool = true,
+        http: any HTTPGetting = FailingHTTPGetter()
     ) -> (AppState, InMemoryTokenStore) {
         let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         let tokens = InMemoryTokenStore()
@@ -126,7 +144,7 @@ struct HomeSessionTests {
         let appState = AppState(
             tokenStore: tokens,
             defaults: defaults,
-            identityProbe: ServerIdentityProbe(http: FailingHTTPGetter()),
+            identityProbe: ServerIdentityProbe(http: http),
             transport: server
         )
         return (appState, tokens)
@@ -262,7 +280,38 @@ struct HomeSessionTests {
         appState.signOut()
     }
 
-    // MARK: - Signing out
+    // MARK: - Signing in and out
+
+    @Test("signing in saves the server and starts home")
+    func signIn() async {
+        let server = MockServer()
+        let (appState, tokens) = makeAppState(
+            server: server, saved: false, http: ServerInfoHTTPGetter()
+        )
+        await appState.selectServer(origin: URL(string: "http://192.0.2.10:8095")!)
+        await appState.login(username: "alex", password: MockServer.password)
+        #expect(appState.setupError == nil)
+        #expect(appState.configuredServer?.serverId == Self.serverId)
+        #expect(tokens.token(forServer: Self.serverId) == "session-token")
+        #expect(appState.phase == .home)
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        appState.signOut()
+    }
+
+    @Test("a wrong password shows the server's reason and stays in setup")
+    func signInWrongPassword() async {
+        let server = MockServer()
+        let (appState, tokens) = makeAppState(
+            server: server, saved: false, http: ServerInfoHTTPGetter()
+        )
+        await appState.selectServer(origin: URL(string: "http://192.0.2.10:8095")!)
+        await appState.login(username: "alex", password: "wrong")
+        #expect(appState.setupError == "Invalid username or password")
+        #expect(appState.phase == .setup)
+        #expect(appState.pendingServer != nil)
+        #expect(appState.configuredServer == nil)
+        #expect(tokens.token(forServer: Self.serverId) == nil)
+    }
 
     @Test("a token the server refuses sends the app to setup to sign in again")
     func refusedToken() async {
@@ -316,5 +365,12 @@ struct HomeSessionTests {
         let (appState, _, _) = await connectedHome(server)
         #expect(appState.canControlPlayers == canControl)
         appState.signOut()
+    }
+}
+
+/// A probe HTTP getter that answers with the fixture server info.
+private struct ServerInfoHTTPGetter: HTTPGetting {
+    func get(_ url: URL) async throws -> Data {
+        Data(WireFixtures.serverInfoJSON.utf8)
     }
 }

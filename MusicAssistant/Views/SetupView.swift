@@ -24,9 +24,10 @@ struct SetupView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Both columns start at the same height; the pair is centered on screen.
+        HStack(alignment: .top, spacing: 0) {
             branding
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity)
             Group {
                 if appState.pendingServer == nil {
                     serverPicker
@@ -34,8 +35,10 @@ struct SetupView: View {
                     loginForm
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(width: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .onAppear {
             // Never browse the LAN under automated tests (unit-test host or the
@@ -90,6 +93,7 @@ struct SetupView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .disabled(server.url == nil || appState.setupBusy)
             }
@@ -100,6 +104,7 @@ struct SetupView: View {
             TextField("host or host:port", text: $manualAddress)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
+                .setupFieldOutline()
             Button("Connect") {
                 guard let url = DiscoveryParsing.normalizeManualEntry(manualAddress) else {
                     appState.setupError = "Enter a valid address such as 192.168.1.10:8095"
@@ -118,7 +123,6 @@ struct SetupView: View {
                     .font(.callout)
             }
         }
-        .padding(60)
     }
 
     private var loginForm: some View {
@@ -130,8 +134,10 @@ struct SetupView: View {
             TextField("Username", text: $username)
                 .textContentType(.username)
                 .autocorrectionDisabled()
+                .setupFieldOutline()
             SecureField("Password", text: $password)
                 .textContentType(.password)
+                .setupFieldOutline()
 
             HStack(spacing: 30) {
                 Button("Sign In") {
@@ -152,6 +158,18 @@ struct SetupView: View {
                     .font(.callout)
             }
         }
-        .padding(60)
+    }
+}
+
+extension View {
+    /// A faint field shape behind a text field, so it reads as a field on the
+    /// black setup screen when not focused (the focused field draws its own).
+    fileprivate func setupFieldOutline() -> some View {
+        background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.08))
+                RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.22), lineWidth: 2)
+            }
+        }
     }
 }

@@ -614,7 +614,7 @@ final class AppState: DashboardRouterDelegate {
         setupBusy = true
         setupError = nil
         defer { setupBusy = false }
-        let client = MAWebSocketClient()
+        let client = MAWebSocketClient(transport: transport)
         do {
             _ = try await client.connect(origin: origin)
             let deviceName = "Apple TV (\(UIDevice.current.name))"
