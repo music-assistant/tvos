@@ -6,10 +6,12 @@ import MusicAssistantKit
 @testable import MusicAssistant
 
 /// Answers party reads from canned server-format results and records each
-/// command sent.
+/// command sent. A held command waits for `resume()` before it answers.
 private actor CannedPartyServer: MACommandSending {
     private var results: [String: JSONValue]
     private(set) var sent: [(command: String, args: [String: JSONValue]?)] = []
+    private var held: String?
+    private var waiting: CheckedContinuation<Void, Never>?
 
     init(_ results: [String: String]) {
         self.results = results.mapValues {
@@ -19,12 +21,34 @@ private actor CannedPartyServer: MACommandSending {
 
     var commands: [String] { sent.map(\.command) }
 
+    /// Whether a held command is waiting for `resume()`.
+    var isHolding: Bool { waiting != nil }
+
     func set(_ command: String, _ json: String) {
         results[command] = try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
     }
 
+    /// Make `command` fail from now on.
+    func remove(_ command: String) {
+        results[command] = nil
+    }
+
+    /// Make the next `command` wait until `resume()`.
+    func hold(_ command: String) {
+        held = command
+    }
+
+    func resume() {
+        waiting?.resume()
+        waiting = nil
+    }
+
     func rawRequest(_ command: String, args: [String: JSONValue]?) async throws -> JSONValue {
         sent.append((command, args))
+        if command == held {
+            held = nil
+            await withCheckedContinuation { waiting = $0 }
+        }
         guard let result = results[command] else { throw MAClientError.notConnected }
         return result
     }
@@ -99,6 +123,39 @@ struct PartyDashboardSyncTests {
         #expect(lookups.map { $0.args?["track"]?["item_id"]?.stringValue } == [
             "qi5-track", "qi6-track",
         ])
+    }
+
+    @Test("A failed lyrics lookup settles as no lyrics and is not retried")
+    func failedLyricsLookup() async {
+        let server = server(karaoke: true)
+        await server.remove("metadata/get_track_lyrics")
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+        await PartyDashboardSync.run(model, client: client)
+
+        #expect(model.lyrics == .loaded(itemId: "qi5", nil))
+        model.apply(event: PartyFixtures.queueEvent(PartyFixtures.queueJSON()))
+        #expect(!model.pendingWork.contains(.lyrics))
+    }
+
+    @Test("A playback snapshot answering after the party player changed is dropped")
+    func snapshotForReplacedPlayer() async {
+        let server = server()
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        let old = model.bindPlayback(playerId: PartyFixtures.queueId)
+        model.requestWork(.playback)
+        await server.hold("players/all")
+        let run = Task { await PartyDashboardSync.run(model, client: client) }
+        while await !server.isHolding { await Task.yield() }
+
+        let new = model.bindPlayback(playerId: "patio")
+        await server.resume()
+        await run.value
+        #expect(!old.hasSnapshot)
+        #expect(!new.hasSnapshot)
+        #expect(model.playback === new)
     }
 
     @Test("Queue events refetch only the queue slice")

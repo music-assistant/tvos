@@ -351,6 +351,26 @@ struct PartyEventTests {
         #expect(model.pendingWork == .queue)
     }
 
+    @Test("a queue update refetches the slice when another song sits at the current position")
+    func currentReplaced() throws {
+        let model = PartyFixtures.model()
+        let other = try JSONDecoder().decode(
+            PartyQueueEntry.self,
+            from: Data(
+                WireFixtures.partyQueueItemJSON(queueItemId: "new5", index: 5, title: "New").utf8
+            )
+        )
+        model.applyQueueWindow(
+            PartyQueueWindow(
+                queueId: PartyFixtures.queueId, offset: 3,
+                entries: PartyFixtures.entries(3...4) + [other] + PartyFixtures.entries(6...8)
+            ),
+            generation: model.beginQueueFetch()
+        )
+        model.apply(event: PartyFixtures.queueEvent(PartyFixtures.queueJSON()))
+        #expect(model.pendingWork == .queue)
+    }
+
     @Test("every update of another queue that plays checks the party player")
     func otherQueuePlaying() {
         let model = PartyFixtures.model()
