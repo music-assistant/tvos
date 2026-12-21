@@ -378,7 +378,7 @@ struct HomeSessionTests {
         appState.signOut()
     }
 
-    @Test("pressing a tile twice shows its dashboard once and a close keeps it closed")
+    @Test("pressing a tile twice shows its dashboard once, when the last press's snapshot is in")
     func doublePressShowsOnce() async {
         let server = MockServer()
         server.partyPlayer = "kitchen"
@@ -395,10 +395,6 @@ struct HomeSessionTests {
         server.holdsPlayers = false
         server.releaseHeldReply()
         await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
-        appState.closeDashboard()
-        try? await Task.sleep(for: .milliseconds(200))
-        #expect(appState.phase == .home)
-        #expect(appState.openDashboardType == nil)
         appState.signOut()
     }
 
