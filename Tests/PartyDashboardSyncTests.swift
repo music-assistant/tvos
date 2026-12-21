@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+
+import MusicAssistantKit
+
+@testable import MusicAssistant
+
+/// Answers party reads from canned server-format results and records each
+/// command sent.
+private actor CannedPartyServer: MACommandSending {
+    private var results: [String: JSONValue]
+    private(set) var sent: [(command: String, args: [String: JSONValue]?)] = []
+
+    init(_ results: [String: String]) {
+        self.results = results.mapValues {
+            try! JSONDecoder().decode(JSONValue.self, from: Data($0.utf8))
+        }
+    }
+
+    var commands: [String] { sent.map(\.command) }
+
+    func set(_ command: String, _ json: String) {
+        results[command] = try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+    }
+
+    func rawRequest(_ command: String, args: [String: JSONValue]?) async throws -> JSONValue {
+        sent.append((command, args))
+        guard let result = results[command] else { throw MAClientError.notConnected }
+        return result
+    }
+}
+
+@MainActor
+@Suite("Party dashboard sync")
+struct PartyDashboardSyncTests {
+    private func server(karaoke: Bool = false, partyPlayer: String = #""ap1234567890ab""#)
+        -> CannedPartyServer
+    {
+        let items = (3...8).map { PartyFixtures.entryJSON($0) }.joined(separator: ",")
+        return CannedPartyServer([
+            "party/config": WireFixtures.partyConfigJSON(karaokeMode: karaoke),
+            "party/url": #""http://party.example/join""#,
+            "party/player": partyPlayer,
+            "players/all": "[\(WireFixtures.playerJSON())]",
+            "player_queues/all": "[\(PartyFixtures.queueJSON())]",
+            "player_queues/items": "[\(items)]",
+            "metadata/get_track_lyrics": #"["plain words","[00:01.00]Hello sunset"]"#,
+        ])
+    }
+
+    @Test("A refresh loads config, player, playback and the queue slice")
+    func refresh() async throws {
+        let server = server()
+        let model = PartyDashboardModel()
+        await PartyDashboardSync.refresh(model, client: PartyDashboardClient(connection: server))
+
+        #expect(await server.commands == [
+            "party/config", "party/url", "party/player", "players/all", "player_queues/all",
+            "player_queues/items",
+        ])
+        let slice = try #require(await server.sent.last?.args)
+        #expect(slice["offset"] == .int(3) && slice["limit"] == .int(6))
+        #expect(model.title == "Rooftop Party")
+        #expect(model.qrContent == "http://party.example/join")
+        #expect(model.playback?.playerId == PartyFixtures.queueId)
+        #expect(model.queueWindow?.entries.count == 6)
+        #expect(model.stack.count == 5)
+        #expect(model.lyrics == .none)
+    }
+
+    @Test("In karaoke mode a refresh also fetches the current song's lyrics")
+    func karaokeLyrics() async throws {
+        let server = server(karaoke: true)
+        let model = PartyDashboardModel()
+        await PartyDashboardSync.refresh(model, client: PartyDashboardClient(connection: server))
+
+        #expect(await server.commands.last == "metadata/get_track_lyrics")
+        let args = try #require(await server.sent.last?.args)
+        #expect(args["track"]?["item_id"]?.stringValue == "qi5-track")
+        guard case .loaded("qi5", let lyrics?) = model.lyrics else {
+            Issue.record("Expected loaded lyrics, got \(model.lyrics)")
+            return
+        }
+        #expect(lyrics.lines.map(\.text) == ["Hello sunset"])
+    }
+
+    @Test("Queue events refetch only the queue slice")
+    func queueOnly() async {
+        let server = server()
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+        let before = await server.sent.count
+
+        model.requestWork(.queue)
+        await PartyDashboardSync.run(model, client: client)
+        #expect(Array(await server.commands.dropFirst(before)) == ["player_queues/items"])
+    }
+
+    @Test("Nothing pending sends nothing")
+    func idle() async {
+        let server = server()
+        let model = PartyDashboardModel()
+        await PartyDashboardSync.run(model, client: PartyDashboardClient(connection: server))
+        #expect(await server.sent.isEmpty)
+    }
+
+    @Test("A new party player is bound and snapshotted")
+    func rebind() async {
+        let server = server()
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+        let before = await server.sent.count
+
+        await server.set("party/player", #""patio""#)
+        model.requestWork(.partyPlayer)
+        await PartyDashboardSync.run(model, client: client)
+        #expect(model.playback?.playerId == "patio")
+        #expect(Array(await server.commands.dropFirst(before)).starts(with: [
+            "party/player", "players/all", "player_queues/all",
+        ]))
+    }
+
+    @Test("An unchanged party player is not snapshotted again")
+    func samePlayer() async {
+        let server = server()
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+        let before = await server.sent.count
+
+        model.requestWork(.partyPlayer)
+        await PartyDashboardSync.run(model, client: client)
+        #expect(Array(await server.commands.dropFirst(before)) == ["party/player"])
+    }
+
+    @Test("No party player unbinds playback")
+    func noPlayer() async {
+        let server = server()
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+
+        await server.set("party/player", "null")
+        model.requestWork(.partyPlayer)
+        await PartyDashboardSync.run(model, client: client)
+        #expect(model.playback == nil)
+        #expect(model.content == .empty)
+    }
+}

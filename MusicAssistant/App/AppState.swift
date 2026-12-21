@@ -261,40 +261,13 @@ final class AppState: DashboardRouterDelegate {
         musicQuiz = nil
     }
 
-    /// Fetch the Party dashboard's public state: configuration, join URL and the
-    /// party queue's playback. Guarded by the model's identity so a snapshot for
-    /// a replaced dashboard is discarded.
+    /// Fetch the Party dashboard's public state: configuration, join URL, the
+    /// party queue's playback and what is queued around the current song.
     private func fetchPartySnapshot(
         connection: any MACommandSending, model: PartyDashboardModel
     ) async {
         let client = PartyDashboardClient(connection: connection)
-        do {
-            let config = try await client.config()
-            let joinURL = try await client.joinURL()
-            let partyPlayerId = try await client.partyPlayerId()
-            guard partyDashboard === model else { return }
-            model.applyConfig(config, joinURL: joinURL)
-            if let partyPlayerId, !partyPlayerId.isEmpty {
-                let playback = model.bindPlayback(playerId: partyPlayerId)
-                await fetchPartyPlayback(connection: connection, playback: playback, owner: model)
-            }
-        } catch {
-            Log.dashboard.warning("Party snapshot fetch failed: \(error)")
-        }
-    }
-
-    /// Snapshot the party queue's playback into its bound Now Playing model.
-    private func fetchPartyPlayback(
-        connection: any MACommandSending, playback: NowPlayingModel, owner: PartyDashboardModel
-    ) async {
-        do {
-            let players = try await connection.request("players/all", as: [Player].self)
-            let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
-            guard partyDashboard === owner, owner.playback === playback else { return }
-            playback.applySnapshot(players: players, queues: queues, now: Date())
-        } catch {
-            Log.dashboard.warning("Party playback snapshot failed: \(error)")
-        }
+        await PartyDashboardSync.refresh(model, client: client)
     }
 
     /// Fetch the Music Quiz public state (`music_quiz/public_state`) so the
@@ -391,14 +364,9 @@ final class AppState: DashboardRouterDelegate {
     func applyServerEvent(_ event: EventMessage, now: Date = Date()) {
         if let party = partyDashboard {
             party.apply(event: event, now: now)
-            if let playback = party.playback, playback.needsResync {
-                playback.clearResyncFlag()
-                guard let session else { return }
-                Task { [weak self] in
-                    await self?.fetchPartyPlayback(
-                        connection: session, playback: playback, owner: party
-                    )
-                }
+            if !party.pendingWork.isEmpty, let session {
+                let client = PartyDashboardClient(connection: session)
+                Task { await PartyDashboardSync.run(party, client: client) }
             }
             return
         }
