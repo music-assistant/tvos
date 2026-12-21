@@ -41,6 +41,10 @@ final class AppState: DashboardRouterDelegate {
     public private(set) var playerPicker: PlayerPickerModel?
     public private(set) var partyDashboard: PartyDashboardModel?
     public private(set) var musicQuiz: MusicQuizDashboardModel?
+    /// Whether the session's user may control players. False for a guest viewer
+    /// and until a session has signed in, so Now Playing then offers no transport
+    /// controls.
+    public private(set) var canControlPlayers = false
     private(set) var activeServerOrigin: URL?
 
     private let tokenStore: any TokenStore
@@ -99,9 +103,8 @@ final class AppState: DashboardRouterDelegate {
     public func routerAdoptSession(type: DashboardType, playerId: String?, generation: UUID) {
         guard let session else { return }
         if type == .nowPlaying, playerId == nil {
-            teardownSession()
-            setPhase(
-                .unsupported(reason: "The \(type.rawValue) dashboard is not available yet")
+            routerEnterUnsupported(
+                reason: "The \(type.rawValue) dashboard is not available yet"
             )
             return
         }
@@ -154,9 +157,7 @@ final class AppState: DashboardRouterDelegate {
                 info = try await self.identityProbe.probe(origin: origin)
             } catch {
                 guard self.router.generation == generation else { return }
-                self.setPhase(
-                    .error(message: "Could not reach the Music Assistant server")
-                )
+                self.enterError(message: "Could not reach the Music Assistant server")
                 return
             }
             guard self.router.generation == generation else { return }
@@ -333,12 +334,13 @@ final class AppState: DashboardRouterDelegate {
         }
     }
 
-    private func handleSessionStatus(_ status: MASessionStatus) {
+    func handleSessionStatus(_ status: MASessionStatus) {
         switch status {
         case .connecting:
             if case .showingDashboard = phase { return }
             if phase != .reconnecting { setPhase(.connecting) }
         case .connected(_, let auth):
+            canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
             let origin = activeServerOrigin
             let token = auth.token
             Task { [artworkLoader] in
@@ -354,8 +356,7 @@ final class AppState: DashboardRouterDelegate {
             case .requested:
                 break
             case .authFailed(let message):
-                teardownSession()
-                setPhase(.error(message: message))
+                enterError(message: message)
             }
         }
     }
@@ -420,6 +421,7 @@ final class AppState: DashboardRouterDelegate {
         partyDashboard = nil
         musicQuiz = nil
         activeServerOrigin = nil
+        canControlPlayers = false
         Task { await artworkLoader.configure(origin: nil, bearerToken: nil) }
     }
 
@@ -450,7 +452,7 @@ final class AppState: DashboardRouterDelegate {
     /// optimistically, the command goes out in the background and the server's
     /// events reconcile the outcome. Never blocks the UI on the round-trip.
     public func sendTransport(_ action: TransportAction) {
-        guard let model = nowPlaying else { return }
+        guard canControlPlayers, let model = nowPlaying else { return }
         // Optimistic UI is applied up front and independently of the connection;
         // a command that cannot be sent just lets the override expire on its own.
         model.applyOptimistic(action, now: Date())
@@ -570,6 +572,14 @@ final class AppState: DashboardRouterDelegate {
     }
 
     // MARK: - Private helpers
+
+    /// Show an error and end the dashboard session, so the next show intent
+    /// starts fresh instead of landing as an idempotent repeat.
+    private func enterError(message: String) {
+        teardownSession()
+        router.reset()
+        setPhase(.error(message: message))
+    }
 
     private func clearConfiguredServer() {
         defaults.removeObject(forKey: "server.id")

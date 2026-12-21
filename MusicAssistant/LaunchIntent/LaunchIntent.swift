@@ -189,11 +189,12 @@ public enum LaunchIntentParser {
 /// Masks sensitive values (viewer codes, full targets, tokens) in arbitrary log text.
 /// See docs/launch-contract.md, "Logging and redaction".
 public enum LaunchIntentRedaction {
-    /// Replace `target=...` and `dashboard=...` query values with a redaction marker.
-    /// Safe to apply to any string that is about to be logged.
+    /// Replace `target=...`, `dashboard=...`, `viewer_key=...` and token query values
+    /// with a redaction marker. Safe to apply to any string that is about to be logged.
     public static func redact(_ text: String) -> String {
         var result = maskParameter(named: "target", in: text)
         result = maskParameter(named: "dashboard", in: result)
+        result = maskParameter(named: "viewer_key", in: result)
         result = maskParameter(named: "token", in: result)
         result = maskParameter(named: "access_token", in: result)
         return result
@@ -203,7 +204,9 @@ public enum LaunchIntentRedaction {
         // Matches `name=value` where value runs until a literal parameter separator,
         // whitespace or quote. Percent-encoded separators inside the value (e.g. the
         // %26 of an encoded target URL) are part of the value and masked with it.
-        let pattern = "(?i)(\(name)=)[^&\\s\"']+"
+        // The assignment itself may be percent-encoded too (`name%3Dvalue`), as in
+        // the encoded `path` of a decoded target.
+        let pattern = "(?i)(\(name)(?:=|%3D))[^&\\s\"']+"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
         let range = NSRange(text.startIndex..., in: text)
         return regex.stringByReplacingMatches(

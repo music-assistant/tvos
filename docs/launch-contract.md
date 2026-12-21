@@ -34,7 +34,7 @@ launches (app not running) and warm launches (app running; delivered through `on
 | `v` | yes | Contract version. This document specifies `1`. |
 | `type` | yes | Dashboard type: `now_playing`, `party`, or `music_quiz` (shared `DashboardType` values). |
 | `target` | yes | The resolved dashboard URL, URL-encoded as one opaque query value. See [Target URL](#target-url). |
-| `dashboard_id` | yes | The adapter's registered dashboard endpoint id for this Apple TV (e.g. `airplay_ap<mac>`). Used by the app to track *its own* session in `DASHBOARD_SESSIONS_UPDATED`. |
+| `dashboard_id` | yes | The adapter's registered dashboard endpoint id for this Apple TV (`airplay_<protocol id>`). Used by the app to track *its own* session in `DASHBOARD_SESSIONS_UPDATED`. |
 
 Rules:
 
@@ -59,7 +59,7 @@ Rules:
 Example:
 
 ```text
-musicassistant://dashboard/show?v=1&type=now_playing&target=http%3A%2F%2F192.168.1.10%3A8095%2F%3Fdashboard%3DABC123%26path%3D%252Fnow-playing%253Fplayer%253Dap1234567890ab&dashboard_id=airplay_ap1234567890ab
+musicassistant://dashboard/show?v=1&type=now_playing&target=http%3A%2F%2F192.168.1.10%3A8095%2F%3Fdashboard%3DABC123%26path%3D%252Fnow-playing%253Fplayer%253Dap1234567890ab%2526dashboard_id%253Dairplay_ap1234567890ab%2526viewer_key%253DK3y-x_Y&dashboard_id=airplay_ap1234567890ab
 ```
 
 ## Target URL
@@ -74,11 +74,13 @@ http(s)://<host>:<port>/?dashboard=<viewer-code>&path=<route>
 - Origin: the MA server's base URL, reachable on the LAN (plain `http` is valid — native apps
   are not bound by the Cast receiver's https requirement).
 - `dashboard`: a **one-time, short-lived viewer join code** (minted per show intent for the
-  `dashboard_viewer` guest user). It is the only credential in the URL; it contains no
-  long-lived secret.
-- `path`: the dashboard route, URL-encoded: `/party`, `/music-quiz`, or
-  `/now-playing?player=<player_id>`. The app derives `player_id` for `now_playing` from this
-  route's `player` query value; if `type=now_playing` and no player can be derived, the URI is
+  `dashboard_viewer` guest user). It is the only sign-in credential in the URL; it contains
+  no long-lived secret.
+- `path`: the dashboard route, URL-encoded: `/party`, `/music-quiz/dashboard`, or
+  `/now-playing?player=<player_id>`. A current server also adds the `dashboard_id` and
+  `viewer_key` query values (e.g. `/party?dashboard_id=<id>&viewer_key=<key>`); `viewer_key`
+  is a per-cast secret. The app derives `player_id` for `now_playing` from this route's
+  `player` query value; if `type=now_playing` and no player can be derived, the URI is
   invalid.
 - A `target` whose host is `app.music-assistant.io` (remote-access form, carries `remote_id`)
   is **unsupported in v1**: the app shows the unsupported/error state explaining that the
@@ -103,6 +105,9 @@ On every show intent the app resolves the target server **before** choosing cred
 4. The resulting guest session is **scoped to the active dashboard session**: kept for
    foreground reconnects while the dashboard is showing, discarded at hide/idle/replacement.
    Guest tokens are held in memory (or Keychain marked session-scoped) and never logged.
+5. The guest role cannot send player commands (`players/cmd/*` requires the
+   `players.control` scope). When the authenticated user's `role` is `guest`, the app offers
+   no transport controls; choosing which player to follow stays available.
 
 ## WebSocket session
 
@@ -122,7 +127,8 @@ On every show intent the app resolves the target server **before** choosing cred
 ## Session lifecycle and hide
 
 - The dashboard controller tracks one `DashboardSession` per endpoint and broadcasts
-  `DASHBOARD_SESSIONS_UPDATED` (full session list) on every change.
+  `DASHBOARD_SESSIONS_UPDATED` (full session list) on every change. A session is
+  `{"dashboard_id", "name", "dashboard", "player_id"}`; `dashboard` holds its type.
 - While showing, the app subscribes to that event (and fetches `dashboard/sessions` after every
   connect) and matches sessions by its launch URI's `dashboard_id`:
   - session present with same `type`/player → keep showing;
@@ -138,18 +144,17 @@ On every show intent the app resolves the target server **before** choosing cred
 
 ## Viewer session expiry
 
-Viewer codes are one-time and short-lived (order of an hour). The exchanged guest token has a
-fixed lifetime. Within that lifetime, reconnects reuse the token. If the token expires or is
-revoked while a dashboard is showing, the app enters the reconnecting/error state; if the
-server (per the pending #4887 refresh semantics) offers a refresh path for active dashboard
-viewers, the app uses it — otherwise recovery is a fresh show intent from the server side.
+Viewer codes are one-time and short-lived (one hour). The exchanged guest token lives one day
+and cannot be refreshed. Within that lifetime, reconnects reuse the token. If the token
+expires or is revoked while a dashboard is showing, the app enters the error state; recovery
+is a fresh show intent from the server side, which the app always handles as a new session.
 The app never mints codes itself.
 
 ## Logging and redaction
 
-Never log: viewer codes, JWTs, `Authorization` headers, the full `target` value. Log the
-`target` origin, `type`, `dashboard_id`, and a redacted marker for the code
-(`dashboard=<redacted>`). This applies to console logs, error surfaces, and crash metadata.
+Never log: viewer codes, `viewer_key` values, JWTs, `Authorization` headers, the full
+`target` value. Log the `target` origin, `type`, `dashboard_id`, and a redacted marker for the
+code (`dashboard=<redacted>`). This applies to console logs, error surfaces, and crash metadata.
 
 ## Versioning
 

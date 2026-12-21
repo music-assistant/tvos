@@ -181,6 +181,26 @@ struct DashboardRouterTests {
         #expect(spy.effects.count == uriCount)
     }
 
+    @Test("a server session list switching the dashboard type is adopted in place")
+    func wireSessionTypeSwitchAdopts() throws {
+        let (router, spy) = makeRouter()
+        router.handleParseResult(.show(goldenIntent))
+        let generation = try #require(router.generation)
+        let json = """
+            [{"dashboard_id":"airplay_ap1234567890ab","name":"Apple TV",\
+            "dashboard":"party","player_id":null}]
+            """
+        let sessions = try JSONDecoder().decode([DashboardSession].self, from: Data(json.utf8))
+        router.handleSessions(sessions, generation: generation)
+        guard case .adopt(let type, let playerId, _) = spy.effects.last else {
+            Issue.record("expected adopt effect")
+            return
+        }
+        #expect(type == .party)
+        #expect(playerId == nil)
+        #expect(router.activeType == .party)
+    }
+
     @Test("a session switching to an unknown type shows unsupported")
     func unknownSessionType() throws {
         let (router, spy) = makeRouter()

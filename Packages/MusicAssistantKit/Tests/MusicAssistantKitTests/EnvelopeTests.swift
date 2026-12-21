@@ -82,7 +82,8 @@ struct EnvelopeTests {
         let json = WireFixtures.eventJSON(
             event: "dashboard_sessions_updated",
             objectId: "airplay_ap1234567890ab",
-            data: "[{\"dashboard_id\":\"airplay_ap1234567890ab\",\"type\":\"now_playing\",\"player_id\":\"ap1\",\"extra\":true}]"
+            data: "[{\"dashboard_id\":\"airplay_ap1234567890ab\",\"name\":\"Apple TV\","
+                + "\"dashboard\":\"now_playing\",\"player_id\":\"ap1\",\"extra\":true}]"
         )
         guard case .event(let event) = IncomingMessage.parse(json) else {
             Issue.record("expected event")

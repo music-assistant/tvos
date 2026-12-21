@@ -25,7 +25,11 @@ struct LaunchIntentTests {
         #expect(intent.dashboardId == "airplay_ap1234567890ab")
         #expect(intent.serverOrigin.absoluteString == "http://192.168.1.10:8095")
         #expect(intent.viewerCode == "ABC123")
-        #expect(intent.route == "/now-playing?player=ap1234567890ab")
+        #expect(
+            intent.route
+                == "/now-playing?player=ap1234567890ab"
+                + "&dashboard_id=airplay_ap1234567890ab&viewer_key=K3y-x_Y"
+        )
         #expect(intent.playerId == "ap1234567890ab")
     }
 
@@ -219,6 +223,26 @@ struct RedactionTests {
         #expect(!redacted.contains("SECRET42"))
         #expect(redacted.contains("dashboard=<redacted>"))
         #expect(redacted.contains("path=%2Fparty"))
+    }
+
+    @Test("the viewer key is masked in dashboard routes")
+    func masksViewerKey() {
+        let route = "/party?dashboard_id=airplay_ap1234567890ab&viewer_key=K3y-x_Y"
+        let redacted = LaunchIntentRedaction.redact("showing \(route)")
+        #expect(!redacted.contains("K3y-x_Y"))
+        #expect(redacted.contains("viewer_key=<redacted>"))
+        #expect(redacted.contains("dashboard_id=airplay_ap1234567890ab"))
+    }
+
+    @Test("the viewer key is masked in the encoded path of a decoded target")
+    func masksEncodedViewerKey() {
+        let target =
+            "http://192.168.1.10:8095/?dashboard=SECRET42"
+            + "&path=%2Fparty%3Fdashboard_id%3Dairplay_ap1234567890ab%26viewer_key%3DK3y-x_Y"
+        let redacted = LaunchIntentRedaction.redact("loading \(target) now")
+        #expect(!redacted.contains("K3y-x_Y"))
+        #expect(redacted.contains("viewer_key%3D<redacted>"))
+        #expect(redacted.contains("dashboard_id%3Dairplay_ap1234567890ab"))
     }
 
     @Test("tokens are masked")

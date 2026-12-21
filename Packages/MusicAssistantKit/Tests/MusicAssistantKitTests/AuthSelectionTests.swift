@@ -39,6 +39,7 @@ struct AuthSelectionTests {
         #expect(outcome.mode == .durable)
         #expect(outcome.token == "durable-token")
         #expect(outcome.user?.username == "marcel")
+        #expect(outcome.user?.canControlPlayers == true)
         #expect(connection.calls(for: "auth/join_code/exchange").isEmpty)
         #expect(store.token(forServer: "srv1") == "durable-token")
     }
@@ -68,7 +69,16 @@ struct AuthSelectionTests {
         )
         #expect(outcome.mode == .guest)
         #expect(outcome.token == "guest-jwt")
+        #expect(outcome.user?.canControlPlayers == false)
         #expect(store.token(forServer: "srv1") == nil)
+    }
+
+    @Test("only the guest role is denied player control")
+    func playerControlByRole() {
+        #expect(!MAUser(role: "guest").canControlPlayers)
+        #expect(MAUser(role: "user").canControlPlayers)
+        #expect(MAUser(role: "admin").canControlPlayers)
+        #expect(MAUser().canControlPlayers)
     }
 
     @Test("no stored token goes straight to guest exchange")

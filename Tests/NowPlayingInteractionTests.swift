@@ -150,11 +150,21 @@ struct NowPlayingInteractionTests {
 @MainActor
 @Suite("App-level transport wiring")
 struct AppTransportWiringTests {
-    private func makeAppState() -> AppState {
-        AppState(
+    /// An app state whose session signed in with `role`; nil leaves it signed out.
+    private func makeAppState(role: String? = "user") -> AppState {
+        let appState = AppState(
             tokenStore: InMemoryTokenStore(),
             defaults: UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         )
+        if let role {
+            appState.handleSessionStatus(
+                .connected(
+                    serverInfo: Self.serverInfo,
+                    auth: Self.auth(mode: .guest, user: MAUser(userId: "u1", role: role))
+                )
+            )
+        }
+        return appState
     }
 
     private func decodePlayer(_ json: String) -> Player {
@@ -173,6 +183,15 @@ struct AppTransportWiringTests {
         "available":true}
         """
 
+    private static let serverInfo = ServerInfo(
+        serverId: "srv1", serverVersion: "2.14.0",
+        schemaVersion: 38, minSupportedSchemaVersion: 28
+    )
+
+    private static func auth(mode: AuthMode, user: MAUser?) -> AuthOutcome {
+        AuthOutcome(mode: mode, token: "jwt", user: user)
+    }
+
     private func snapshot(_ appState: AppState, queueJSON: String) {
         appState.selectPlayer("ap1234567890ab")
         appState.nowPlaying?.applySnapshot(
@@ -189,6 +208,56 @@ struct AppTransportWiringTests {
         appState.sendTransport(.playPause)
         // A paused snapshot flips to playing purely from the optimistic override.
         #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .playing)
+    }
+
+    @Test("a guest viewer cannot send transport, not even optimistically")
+    func guestSendsNoTransport() {
+        let appState = makeAppState(role: "guest")
+        snapshot(appState, queueJSON: WireFixtures.playerQueueJSON(state: "paused"))
+        appState.sendTransport(.playPause)
+        appState.sendSeekRelative(15)
+        #expect(!appState.canControlPlayers)
+        #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .paused)
+        #expect(appState.nowPlaying?.anchor?.elapsed == 42.5)
+    }
+
+    @Test("a signed-in member keeps transport control")
+    func memberKeepsTransport() {
+        let appState = makeAppState(role: "user")
+        snapshot(appState, queueJSON: WireFixtures.playerQueueJSON(state: "paused"))
+        appState.sendTransport(.playPause)
+        #expect(appState.canControlPlayers)
+        #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .playing)
+    }
+
+    @Test("no transport before a session has signed in")
+    func signedOutSendsNoTransport() {
+        let appState = makeAppState(role: nil)
+        snapshot(appState, queueJSON: WireFixtures.playerQueueJSON(state: "paused"))
+        appState.sendTransport(.playPause)
+        #expect(!appState.canControlPlayers)
+        #expect(appState.nowPlaying?.effectivePlaybackState(now: Date()) == .paused)
+    }
+
+    @Test("the control permission ends with its session")
+    func permissionEndsWithSession() {
+        let appState = makeAppState(role: "user")
+        #expect(appState.canControlPlayers)
+        appState.dismissToIdle()
+        #expect(!appState.canControlPlayers)
+    }
+
+    @Test("without a user in the sign-in answer only a saved account may control")
+    func missingUserFollowsAuthMode() {
+        let appState = makeAppState(role: nil)
+        appState.handleSessionStatus(
+            .connected(serverInfo: Self.serverInfo, auth: Self.auth(mode: .durable, user: nil))
+        )
+        #expect(appState.canControlPlayers)
+        appState.handleSessionStatus(
+            .connected(serverInfo: Self.serverInfo, auth: Self.auth(mode: .guest, user: nil))
+        )
+        #expect(!appState.canControlPlayers)
     }
 
     @Test("a relative seek resolves to an absolute optimistic position")

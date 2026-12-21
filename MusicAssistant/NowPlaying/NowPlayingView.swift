@@ -3,13 +3,14 @@ import MusicAssistantKit
 
 /// Fullscreen Now Playing dashboard, designed for TV viewing distance.
 ///
-/// The resting screen shows the artwork, metadata and a dimmed transport bar so
-/// a viewer knows what is controllable. Interacting with the Siri Remote reveals
-/// focusable overlays: a swipe up (or select) brightens the transport bar into
-/// its live, focusable form, a swipe down brings up the player picker, horizontal
-/// swipes skip tracks and the dedicated Play/Pause button toggles playback. After
-/// a spell of inactivity the live bar relaxes back to its dimmed resting state
-/// (never fully hidden); Menu dismisses an overlay back to the resting screen.
+/// The resting screen shows the artwork, metadata and, for a user who may
+/// control players, a dimmed transport bar that shows what is controllable.
+/// Interacting with the Siri Remote reveals focusable overlays: a swipe up (or
+/// select) brightens the transport bar into its live, focusable form, a swipe
+/// down brings up the player picker, horizontal swipes skip tracks and the
+/// dedicated Play/Pause button toggles playback. After a spell of inactivity
+/// the live bar relaxes back to its dimmed resting state (never fully hidden);
+/// Menu dismisses an overlay back to the resting screen.
 struct NowPlayingView: View {
     let model: NowPlayingModel
     let serverOrigin: URL
@@ -17,6 +18,9 @@ struct NowPlayingView: View {
     /// Players offered by the picker (already filtered/sorted by the app layer).
     let pickerEntries: [PlayerListEntry]
     let onSelectPlayer: (String) -> Void
+    /// False when the signed-in user may not control players: no transport bar,
+    /// transport gestures or Play/Pause button; the player picker stays.
+    let canControl: Bool
     let onTransport: (TransportAction) -> Void
     /// Relative seek in seconds (the ±15s buttons); resolved to an absolute
     /// position by the app layer.
@@ -34,7 +38,7 @@ struct NowPlayingView: View {
 
     var body: some View {
         let presentation = model.presentation
-        let controls = presentation.kind == .playing ? model.controls : .none
+        let controls = canControl && presentation.kind == .playing ? model.controls : .none
         GeometryReader { geometry in
             ZStack {
                 content(presentation: presentation, size: geometry.size)
