@@ -37,6 +37,16 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case nowPlayingGuest = "now-playing-guest"
     case party
     case partyNoGuests = "party-no-guests"
+    case partyPaused = "party-paused"
+    case partyEmpty = "party-empty"
+    case partyNoAccess = "party-no-access"
+    case partyLongTitles = "party-long-titles"
+    case partySwapped = "party-swapped"
+    case partyKaraoke = "party-karaoke"
+    case partyKaraokeIntro = "party-karaoke-intro"
+    case partyKaraokeNoLyrics = "party-karaoke-no-lyrics"
+    case partyKaraokePlainLyrics = "party-karaoke-plain-lyrics"
+    case partyKaraokeNoGuests = "party-karaoke-no-guests"
     case quizWaiting = "quiz-waiting"
     case quizPreparing = "quiz-preparing"
     case quizLobby = "quiz-lobby"
@@ -172,29 +182,10 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return try nowPlayingState(
                 now: now, track: F.longDrive, next: F.longDrive, elapsed: 312
             )
-        case .party, .partyNoGuests:
-            let party = PartyDashboardModel()
-            let config = try F.decode(
-                PartyConfig.self, from: WireFixtures.partyConfigJSON(partyName: "Rooftop Party")
-            )
-            let joinURL =
-                self == .party ? "http://192.0.2.10:8095/?dashboard=JOIN42&path=%2Fparty" : nil
-            party.applyConfig(config, joinURL: joinURL)
-            let track = self == .party ? F.sunsetParade : F.velvetStatic
-            let snapshot = try F.snapshot(
-                players: [F.player(id: "patio", name: "Patio", state: "playing", media: track)],
-                queues: [
-                    try F.queue(
-                        id: "patio", state: "playing",
-                        current: F.queueItem(track, queueId: "patio", index: 5),
-                        next: F.queueItem(F.paperSatellites, queueId: "patio", index: 6),
-                        elapsed: 61
-                    )
-                ]
-            )
-            party.bindPlayback(playerId: "patio")
-                .applySnapshot(players: snapshot.players, queues: snapshot.queues, now: now)
-            return GalleryState(phase: .showingDashboard(.party), partyDashboard: party)
+        case .party, .partyNoGuests, .partyPaused, .partyEmpty, .partyNoAccess,
+            .partyLongTitles, .partySwapped, .partyKaraoke, .partyKaraokeIntro,
+            .partyKaraokeNoLyrics, .partyKaraokePlainLyrics, .partyKaraokeNoGuests:
+            return try partyState(now: now)
         case .quizWaiting, .quizPreparing, .quizLobby, .quizLobbyTwo, .quizLobbyTwelve,
             .quizAnswering, .quizReveal, .quizRevealTwo, .quizRevealTwelve, .quizTriviaAnswering,
             .quizTriviaReveal, .quizTimelineAnswering, .quizTimelineReveal,

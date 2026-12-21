@@ -68,10 +68,11 @@ enum GalleryFixtures {
 
     // MARK: - Builders
 
-    /// A QueueItem for `track` (music_assistant_models QueueItem).
+    /// A QueueItem for `track` (music_assistant_models QueueItem); `extra`
+    /// fills its `extra_attributes`.
     static func queueItem(
         _ track: Track, queueId: String, index: Int, streamTitle: String? = nil,
-        streamArtist: String? = nil
+        streamArtist: String? = nil, extra: [String: Any] = [:]
     ) -> [String: Any] {
         let image: [String: Any] = [
             "type": "thumb", "path": "https://images.example.com/\(track.id).jpg",
@@ -99,6 +100,7 @@ enum GalleryFixtures {
             "queue_id": queueId, "queue_item_id": "\(queueId)-\(index)",
             "name": ([track.artistLine, track.title].filter { !$0.isEmpty }).joined(separator: " - "),
             "media_item": mediaItem, "image": image, "index": index, "available": true,
+            "extra_attributes": extra,
         ]
         if let duration = track.duration { item["duration"] = duration }
         if streamTitle != nil || streamArtist != nil {
