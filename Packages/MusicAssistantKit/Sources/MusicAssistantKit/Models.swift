@@ -681,6 +681,19 @@ public struct Player: Codable, Sendable, Equatable {
         let activeId = activeSource ?? playerId
         return sourceList.first(where: { $0.id == activeId })
     }
+
+    /// The queue this player plays, mirroring the frontend `resolvePlayerQueue`:
+    /// the queue of its active source, or its own queue while it has no source
+    /// and the server marks that queue active. Nil on an external source.
+    ///
+    /// :param queues: The known queues by queue id.
+    public func playingQueue(in queues: [String: PlayerQueue]) -> PlayerQueue? {
+        if let activeSource, !activeSource.isEmpty {
+            return queues[activeSource]
+        }
+        guard let ownQueue = queues[playerId], ownQueue.active else { return nil }
+        return ownQueue
+    }
 }
 
 /// Authenticated user summary returned by auth commands.

@@ -113,9 +113,14 @@ public enum WireFixtures {
             """
     }
 
+    /// `activeSource` of a fixture player that plays its own queue.
+    public static let ownQueueSource = "<own queue>"
+
     /// A Player as serialized by the server (including alias keys and
     /// deliberately unknown future fields).
     ///
+    /// :param activeSource: The player's `active_source`: its own queue by
+    ///   default, nil for `null`.
     /// :param sourceList: Raw JSON array for the player's `source_list` (build
     ///   entries with `playerSourceJSON`); empty by default.
     /// :param currentMediaType: `media_type` for `current_media` — set to
@@ -124,7 +129,7 @@ public enum WireFixtures {
     public static func playerJSON(
         playerId: String = "ap1234567890ab",
         state: String = "playing",
-        activeSource: String? = "ap1234567890ab",
+        activeSource: String? = ownQueueSource,
         name: String = "Living Room",
         type: String = "player",
         available: Bool = true,
@@ -134,7 +139,8 @@ public enum WireFixtures {
         currentMediaType: String = "track",
         hasCurrentMedia: Bool = true
     ) -> String {
-        let source = activeSource.map { "\"\($0)\"" } ?? "null"
+        let source =
+            activeSource.map { "\"\($0 == ownQueueSource ? playerId : $0)\"" } ?? "null"
         let currentMedia = """
             {"uri":"library://track/123","media_type":"\(currentMediaType)",\
             "title":"Song Title","artist":"Artist One","album":"Album Name",\

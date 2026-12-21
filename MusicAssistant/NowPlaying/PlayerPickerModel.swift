@@ -97,10 +97,8 @@ public final class PlayerPickerModel {
     }
 
     private func entry(for player: Player) -> PlayerListEntry {
-        // Follow the player's MA queue (its own or a group leader's) only while the
-        // server marks it active; on an external source the player itself knows.
-        let queue = (player.activeSource.flatMap { queues[$0] } ?? queues[player.playerId])
-            .flatMap { $0.active ? $0 : nil }
+        // On an external source the player plays no queue and reports its media itself.
+        let queue = player.playingQueue(in: queues)
         let item = queue?.currentItem
         let media = player.currentMedia
         let streamMeta = item?.streamdetails?.streamMetadata
