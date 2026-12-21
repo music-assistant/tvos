@@ -243,11 +243,13 @@ struct NowPlayingView: View {
                 at: context.date, duration: presentation.duration
             )
             VStack(alignment: .leading, spacing: 12) {
-                progressBar(
-                    fraction: model.anchor?.fraction(
-                        at: context.date, duration: presentation.duration
+                if presentation.hasProgressBar {
+                    progressBar(
+                        fraction: model.anchor?.fraction(
+                            at: context.date, duration: presentation.duration
+                        )
                     )
-                )
+                }
                 HStack {
                     Text(Self.timestamp(elapsed ?? 0))
                     Spacer()

@@ -18,6 +18,10 @@ public struct NowPlayingPresentation: Sendable, Equatable {
     public var duration: Double?
     public var upNext: UpNextInfo?
     public var playerName: String?
+
+    /// Whether a progress bar applies; a stream without a known length shows
+    /// only how long it has played.
+    public var hasProgressBar: Bool { (duration ?? 0) > 0 }
 }
 
 /// The queued next track shown as the unobtrusive "Up Next" element.
