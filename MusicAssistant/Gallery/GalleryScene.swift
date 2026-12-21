@@ -37,11 +37,27 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case nowPlayingGuest = "now-playing-guest"
     case party
     case partyNoGuests = "party-no-guests"
+    case quizWaiting = "quiz-waiting"
+    case quizPreparing = "quiz-preparing"
     case quizLobby = "quiz-lobby"
+    case quizLobbyTwo = "quiz-lobby-2"
+    case quizLobbyTwelve = "quiz-lobby-12"
     case quizAnswering = "quiz-answering"
     case quizReveal = "quiz-reveal"
+    case quizRevealTwo = "quiz-reveal-2"
+    case quizRevealTwelve = "quiz-reveal-12"
+    case quizTriviaAnswering = "quiz-trivia-answering"
+    case quizTriviaReveal = "quiz-trivia-reveal"
+    case quizTimelineAnswering = "quiz-timeline-answering"
+    case quizTimelineReveal = "quiz-timeline-reveal"
+    case quizTitleRevealAnswering = "quiz-title-reveal-answering"
+    case quizTitleRevealReveal = "quiz-title-reveal-reveal"
+    case quizGenericAnswering = "quiz-generic-answering"
+    case quizGenericReveal = "quiz-generic-reveal"
     case quizFinished = "quiz-finished"
-    case quizWaiting = "quiz-waiting"
+    case quizFinishedTwo = "quiz-finished-2"
+    case quizFinishedTwelve = "quiz-finished-12"
+    case quizFinishedNoWinner = "quiz-finished-no-winner"
 
     /// The scene requested on the command line, if any.
     static let launched: GalleryScene? = requestedName(
@@ -177,49 +193,15 @@ enum GalleryScene: String, CaseIterable, Sendable {
             party.bindPlayback(playerId: "patio")
                 .applySnapshot(players: snapshot.players, queues: snapshot.queues, now: now)
             return GalleryState(phase: .showingDashboard(.party), partyDashboard: party)
-        case .quizLobby:
-            let players = ["Alice", "Bob", "Charlie", "Dana", "Eve"].map {
-                F.quizPlayer($0, score: 0)
-            }
-            return quizState(
-                try F.quizState(phase: "lobby", now: now, players: players, autoStartIn: 25)
-            )
-        case .quizAnswering:
-            let players = [
-                F.quizPlayer("Alice", score: 30, answered: true),
-                F.quizPlayer("Bob", score: 20, answered: false),
-                F.quizPlayer("Charlie", score: 20, answered: true),
-                F.quizPlayer("Dana", score: 10, answered: false),
-                F.quizPlayer("Eve", score: 0, answered: true),
-            ]
-            let round = F.quizRound(now: now, deadlineIn: 18, revealed: false)
-            return quizState(
-                try F.quizState(phase: "answering", now: now, players: players, round: round)
-            )
-        case .quizReveal:
-            let players = [
-                F.quizPlayer("Alice", score: 40, answered: true, points: 10),
-                F.quizPlayer("Bob", score: 20, answered: true, points: 0),
-                F.quizPlayer("Charlie", score: 30, answered: true, points: 10),
-                F.quizPlayer("Dana", score: 10, answered: true, points: 0),
-                F.quizPlayer("Eve", score: 10, answered: true, points: 10),
-            ]
-            let round = F.quizRound(now: now, deadlineIn: -2, revealed: true, autoAdvanceIn: 9)
-            return quizState(
-                try F.quizState(phase: "reveal", now: now, players: players, round: round)
-            )
-        case .quizFinished:
-            let players = [
-                F.quizPlayer("Alice", score: 70), F.quizPlayer("Bob", score: 40),
-                F.quizPlayer("Charlie", score: 60), F.quizPlayer("Dana", score: 30),
-                F.quizPlayer("Eve", score: 20), F.quizPlayer("Frank", score: 10),
-            ]
-            let round = F.quizRound(now: now, deadlineIn: -20, revealed: true)
-            return quizState(
-                try F.quizState(phase: "finished", now: now, players: players, round: round)
-            )
-        case .quizWaiting:
-            return quizState(nil)
+        case .quizWaiting, .quizPreparing, .quizLobby, .quizLobbyTwo, .quizLobbyTwelve,
+            .quizAnswering, .quizReveal, .quizRevealTwo, .quizRevealTwelve, .quizTriviaAnswering,
+            .quizTriviaReveal, .quizTimelineAnswering, .quizTimelineReveal,
+            .quizTitleRevealAnswering, .quizTitleRevealReveal, .quizGenericAnswering,
+            .quizGenericReveal, .quizFinished, .quizFinishedTwo, .quizFinishedTwelve,
+            .quizFinishedNoWinner:
+            let model = MusicQuizDashboardModel()
+            model.applyInitialState(try quizState(now: now))
+            return GalleryState(phase: .showingDashboard(.musicQuiz), musicQuiz: model)
         }
     }
 
@@ -293,13 +275,6 @@ enum GalleryScene: String, CaseIterable, Sendable {
         return GalleryState(
             phase: .showingDashboard(.nowPlaying), nowPlaying: model, playerPicker: picker
         )
-    }
-
-    @MainActor
-    private func quizState(_ state: QuizState?) -> GalleryState {
-        let model = MusicQuizDashboardModel()
-        model.applyInitialState(state)
-        return GalleryState(phase: .showingDashboard(.musicQuiz), musicQuiz: model)
     }
 }
 #endif

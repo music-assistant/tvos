@@ -160,63 +160,124 @@ enum GalleryFixtures {
     }
 
     /// A public quiz state (`music_quiz/public_state`); epoch deadlines are
-    /// offsets from `now`.
+    /// offsets from `now`. `extra` adds the game type's own config keys.
     static func quizState(
         phase: String, now: Date, players: [[String: Any]], round: [String: Any]? = nil,
-        autoStartIn: Double? = nil
+        autoStartIn: Double? = nil, quizType: String = "guess_the_song",
+        answerType: String = "multiple_choice", name: String? = "Friday Night Quiz",
+        roundCount: Int = 8, joinURL: String? = quizJoinURL, preparing: Bool = false,
+        awards: [[String: Any]]? = nil, extra: [String: Any] = ["suggestion_count": 4]
     ) throws -> QuizState {
-        let state: [String: Any] = [
-            "phase": phase, "name": "Friday Night Quiz", "quiz_type": "guess_the_song",
-            "answer_type": "multiple_choice", "mode": "venue", "round_count": 8,
-            "answer_duration": 30, "suggestion_count": 4, "include_similar_music": true,
+        var state: [String: Any] = [
+            "phase": phase, "name": name as Any, "quiz_type": quizType,
+            "answer_type": answerType, "mode": "venue", "round_count": roundCount,
+            "answer_duration": 30, "include_similar_music": true, "preparing": preparing,
             "auto_start_at": autoStartIn.map { now.timeIntervalSince1970 + $0 } as Any,
             "players": players, "current_round": round as Any,
         ]
+        state.merge(extra) { _, new in new }
+        if let joinURL { state["join_url"] = joinURL }
+        if let awards { state["awards"] = awards }
         return try decode(QuizState.self, from: try json(state))
     }
 
-    /// A public quiz player.
+    /// The address the quiz scenes' join QR codes encode.
+    static let quizJoinURL = "http://192.0.2.10:8095/?join=QUIZ42&path=%2Fguest-quiz"
+
+    /// Player names for the quiz scenes, in join order.
+    static let quizNames = [
+        "Alice", "Bob", "Charlie", "Dana", "Eve", "Frank", "Grace", "Hugo", "Iris", "Jonas",
+        "Kim", "Lena",
+    ]
+
+    /// A public quiz player; `fields` adds the answer type's own progress and results.
     static func quizPlayer(
-        _ name: String, score: Int, answered: Bool? = nil, points: Int? = nil
+        _ name: String, score: Int, activeFromRound: Int = 0, fields: [String: Any] = [:]
     ) -> [String: Any] {
         var player: [String: Any] = [
-            "name": name, "score": score, "ready": true, "active_from_round": 0,
+            "name": name, "score": score, "ready": false, "active_from_round": activeFromRound,
         ]
-        if let answered { player["answered"] = answered }
-        if let points {
-            player["last_answer"] = [
-                "suggestion_id": points > 0 ? "s2" : "s4", "correct": points > 0,
-                "points": points,
-            ]
-        }
+        player.merge(fields) { _, new in new }
         return player
     }
 
-    /// A multiple-choice quiz round; epoch times are offsets from `now`.
-    static func quizRound(
-        now: Date, deadlineIn: Double, revealed: Bool, autoAdvanceIn: Double? = nil
+    /// A multiple-choice player's progress and, with `pick`, their revealed answer.
+    static func choiceFields(answered: Bool, pick: String? = nil, points: Int = 0) -> [String: Any] {
+        var fields: [String: Any] = ["answered": answered]
+        if let pick {
+            fields["last_answer"] = ["suggestion_id": pick, "correct": points > 0, "points": points]
+        }
+        return fields
+    }
+
+    /// Round fields every game type shares; epoch times are offsets from `now`.
+    static func quizRoundBase(
+        now: Date, index: Int, deadlineIn: Double, autoAdvanceIn: Double? = nil,
+        question: String? = nil
     ) -> [String: Any] {
         let epoch = now.timeIntervalSince1970
-        var round: [String: Any] = [
-            "round_index": 3, "started_at": epoch - (30 - deadlineIn),
-            "deadline": epoch + deadlineIn, "question": NSNull(),
-            "suggestions": [
-                ["suggestion_id": "s1", "label": "Copper Coast"],
-                ["suggestion_id": "s2", "label": "Glass Horizon"],
-                ["suggestion_id": "s3", "label": "Paper Satellites"],
-                ["suggestion_id": "s4", "label": "Velvet Static"],
-            ],
+        return [
+            "round_index": index, "started_at": epoch - (30 - deadlineIn),
+            "deadline": epoch + deadlineIn, "question": question as Any,
             "auto_advance_at": autoAdvanceIn.map { epoch + $0 } as Any,
         ]
+    }
+
+    /// The fields a round gains at the reveal (server `_public_round`).
+    static func quizRevealFields(
+        now: Date, answerLabel: String, track: Track?, fastest: (String, Double)?,
+        correct: Int, total: Int
+    ) -> [String: Any] {
+        let epoch = now.timeIntervalSince1970
+        return [
+            "answer_label": answerLabel,
+            "track_uri": track.map { "library://track/\($0.id)" } as Any,
+            "image_url": track.map { "/imageproxy/\($0.imageProxyId)?size=512" } as Any,
+            "duration": track?.duration as Any, "audio_started_at": epoch - 29.6,
+            "ended_at": epoch - 2,
+            "fastest": fastest.map { ["name": $0.0, "seconds": $0.1] } as Any,
+            "result": ["correct": correct, "total": total],
+        ]
+    }
+
+    /// The guess-the-song options; option "s2" is right.
+    static var songSuggestions: [[String: Any]] {
+        [
+            ["suggestion_id": "s1", "label": "Copper Coast"],
+            ["suggestion_id": "s2", "label": "Glass Horizon"],
+            ["suggestion_id": "s3", "label": "Paper Satellites"],
+            ["suggestion_id": "s4", "label": "Velvet Static"],
+        ]
+    }
+
+    /// A guess-the-song round; revealed, it adds the answer, artwork and results.
+    static func quizRound(
+        now: Date, index: Int = 3, deadlineIn: Double, revealed: Bool,
+        autoAdvanceIn: Double? = nil, correct: Int = 0, total: Int = 0
+    ) -> [String: Any] {
+        var round = quizRoundBase(
+            now: now, index: index, deadlineIn: deadlineIn, autoAdvanceIn: autoAdvanceIn
+        )
+        round["suggestions"] = songSuggestions
         if revealed {
             round["correct_suggestion_id"] = "s2"
-            round["answer_label"] = "Glass Horizon — Aurora Vale"
-            round["track_uri"] = "library://track/\(glassHorizon.id)"
-            round["image_url"] = "/imageproxy/\(glassHorizon.imageProxyId)?size=512"
-            round["duration"] = glassHorizon.duration
-            round["ended_at"] = epoch - 2
+            round.merge(
+                quizRevealFields(
+                    now: now, answerLabel: "Aurora Vale - Glass Horizon", track: glassHorizon,
+                    fastest: correct > 0 ? ("Alice", 3.4) : nil, correct: correct, total: total
+                )
+            ) { _, new in new }
         }
         return round
+    }
+
+    /// A timeline entry for a gallery track.
+    static func timelineEntry(_ track: Track, year: Int, anchor: Bool = false) -> [String: Any] {
+        [
+            "entry_id": track.id, "release_year": year, "title": track.title,
+            "artist": track.artistLine, "track_uri": "library://track/\(track.id)",
+            "image_url": "/imageproxy/\(track.imageProxyId)?size=512", "is_anchor": anchor,
+        ]
     }
 
     static func decode<T: Decodable>(_ type: T.Type, from json: String) throws -> T {
