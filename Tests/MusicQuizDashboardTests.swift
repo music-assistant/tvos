@@ -466,4 +466,38 @@ struct MusicQuizAnswerLayoutTests {
         // More options than four keep the picks beside the labels.
         #expect(!QuizOptionsGrid.stacksPickers(pickerCounts: [5, 5, 0, 1, 1]))
     }
+
+    @Test("while answering, 2 to 12 options take at most four columns and three rows")
+    func optionsWhileAnswering() {
+        let columns = (2...12).map { QuizOptionsLayout(count: $0, revealed: false).columns }
+        #expect(columns == [2, 2, 2, 3, 3, 4, 4, 3, 4, 4, 4])
+        for count in 2...12 {
+            let layout = QuizOptionsLayout(count: count, revealed: false)
+            let rows = (count + layout.columns - 1) / layout.columns
+            #expect(rows <= (count > 8 ? 3 : 2), "\(count) options")
+            #expect(layout.labelLines == 2, "\(count) options")
+            #expect(!layout.compactsHero, "\(count) options")
+        }
+    }
+
+    @Test("at the reveal, more than four options get one smaller line each, cut short at full size")
+    func optionsAtReveal() {
+        let roomy = QuizOptionsLayout(count: 4, revealed: true)
+        for count in 2...4 {
+            #expect(QuizOptionsLayout(count: count, revealed: true).labelLines == 2)
+        }
+        for count in 5...12 {
+            let layout = QuizOptionsLayout(count: count, revealed: true)
+            #expect(layout.columns == 2, "\(count) options")
+            #expect(layout.labelLines == 1, "\(count) options")
+            #expect(layout.labelMinimumScale == 1, "\(count) options")
+            #expect(layout.labelSize < roomy.labelSize, "\(count) options")
+        }
+    }
+
+    @Test("the reveal draws its answer smaller only above four rows of options")
+    func compactRevealHero() {
+        let compact = (2...12).filter { QuizOptionsLayout(count: $0, revealed: true).compactsHero }
+        #expect(compact == [9, 10, 11, 12])
+    }
 }

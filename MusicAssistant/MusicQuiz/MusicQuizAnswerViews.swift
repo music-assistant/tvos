@@ -13,14 +13,15 @@ struct QuizOptionsGrid: View {
 
     var body: some View {
         let revealed = correctId != nil
-        // At most two rows while answering so the hero above keeps its room.
-        let columnCount = revealed ? 2 : max(2, (suggestions.count + 1) / 2)
+        let layout = QuizOptionsLayout(count: suggestions.count, revealed: revealed)
         let stacked =
             revealed
             && Self.stacksPickers(pickerCounts: suggestions.map { pickers($0.suggestionId).count })
         LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: columnCount),
-            spacing: 20
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: layout.spacing), count: layout.columns
+            ),
+            spacing: layout.spacing
         ) {
             ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                 tile(
@@ -28,7 +29,7 @@ struct QuizOptionsGrid: View {
                     tone: !revealed
                         ? .neutral : suggestion.suggestionId == correctId ? .correct : .wrong,
                     pickers: revealed ? pickers(suggestion.suggestionId) : [],
-                    compact: revealed || columnCount > 2, stacked: stacked
+                    layout: layout, stacked: stacked
                 )
             }
         }
@@ -38,7 +39,8 @@ struct QuizOptionsGrid: View {
     /// many players picked each option: when some option has more picks than fit
     /// beside its label, as long as there are few enough options for the extra row.
     static func stacksPickers(pickerCounts: [Int]) -> Bool {
-        pickerCounts.count <= 4 && pickerCounts.contains { $0 > maxPickersBeside }
+        pickerCounts.count <= QuizOptionsLayout.maxRoomyOptions
+            && pickerCounts.contains { $0 > maxPickersBeside }
     }
 
     // MARK: - Private
@@ -49,34 +51,34 @@ struct QuizOptionsGrid: View {
     private static let maxPickers = 4
     /// More picks than this go under the label, so it keeps room for one line.
     private static let maxPickersBeside = 2
-    private static let pickerSide: CGFloat = 46
 
     private func tile(
-        index: Int, label: String, tone: Tone, pickers: [String], compact: Bool, stacked: Bool
+        index: Int, label: String, tone: Tone, pickers: [String], layout: QuizOptionsLayout,
+        stacked: Bool
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 20) {
-                letterBox(index: index, tone: tone)
+                letterBox(index: index, tone: tone, side: layout.letterSide)
                 Text(label)
-                    .font(.system(size: compact ? 30 : 36, weight: .semibold))
+                    .font(.system(size: layout.labelSize, weight: .semibold))
                     .foregroundStyle(.white.opacity(tone == .wrong ? 0.55 : 1))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(layout.labelLines)
+                    .minimumScaleFactor(layout.labelMinimumScale)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !stacked, !pickers.isEmpty {
-                    pickerStack(pickers, spacing: -14)
+                    pickerStack(pickers, spacing: -14, side: layout.pickerSide)
                 }
             }
             if stacked {
                 // Every tile keeps the row, so the tiles stay the same height.
-                pickerStack(pickers, spacing: 8)
-                    .frame(height: Self.pickerSide)
+                pickerStack(pickers, spacing: 8, side: layout.pickerSide)
+                    .frame(height: layout.pickerSide)
                     .padding(.leading, 74)
             }
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, compact ? 14 : 20)
-        .frame(maxWidth: .infinity, minHeight: compact ? 84 : 100)
+        .padding(.vertical, layout.verticalPadding)
+        .frame(maxWidth: .infinity, minHeight: layout.minHeight)
         .background(
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(
@@ -92,16 +94,16 @@ struct QuizOptionsGrid: View {
         .scaleEffect(tone == .correct ? 1.02 : 1)
     }
 
-    private func letterBox(index: Int, tone: Tone) -> some View {
+    private func letterBox(index: Int, tone: Tone, side: CGFloat) -> some View {
         Group {
             if tone == .correct {
-                Image(systemName: "checkmark").font(.system(size: 24, weight: .black))
+                Image(systemName: "checkmark").font(.system(size: side * 24 / 54, weight: .black))
             } else {
-                Text(Self.letter(index)).font(.system(size: 26, weight: .heavy))
+                Text(Self.letter(index)).font(.system(size: side * 26 / 54, weight: .heavy))
             }
         }
         .foregroundStyle(tone == .correct ? .white : .white.opacity(0.85))
-        .frame(width: 54, height: 54)
+        .frame(width: side, height: side)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(tone == .correct ? QuizPalette.correct : .white.opacity(0.12))
@@ -109,17 +111,17 @@ struct QuizOptionsGrid: View {
     }
 
     /// The pickers' avatars; a negative `spacing` overlaps them.
-    private func pickerStack(_ names: [String], spacing: CGFloat) -> some View {
+    private func pickerStack(_ names: [String], spacing: CGFloat, side: CGFloat) -> some View {
         HStack(spacing: spacing) {
             ForEach(names.prefix(Self.maxPickers), id: \.self) { name in
-                QuizAvatar(name: name, size: Self.pickerSide)
+                QuizAvatar(name: name, size: side)
                     .overlay(Circle().strokeBorder(.black.opacity(0.55), lineWidth: 3))
             }
             if names.count > Self.maxPickers {
                 Text("+\(names.count - Self.maxPickers)")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: side * 18 / 46, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: Self.pickerSide, height: Self.pickerSide)
+                    .frame(width: side, height: side)
                     .background(Circle().fill(Color(white: 0.3)))
             }
         }
@@ -129,6 +131,59 @@ struct QuizOptionsGrid: View {
         let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
         return letters.indices.contains(index) ? String(letters[index]) : "\(index + 1)"
     }
+}
+
+/// How the options grid fits 2 to 12 options on the screen: its columns, and
+/// how large the tiles and labels are.
+struct QuizOptionsLayout {
+    /// More options than this get smaller labels; at the reveal, one line each.
+    static let maxRoomyOptions = 4
+    /// While answering, more options than this take a third row.
+    static let maxTwoRowOptions = 8
+    /// At the reveal, more rows than this leave a full-size answer above them too little room.
+    static let maxRevealRows = 4
+
+    let columns: Int
+    let labelSize: CGFloat
+    /// The most lines a label takes before it is cut short.
+    let labelLines: Int
+    /// How far a label may shrink to fit before it is cut short.
+    let labelMinimumScale: CGFloat
+    let verticalPadding: CGFloat
+    let minHeight: CGFloat
+    let spacing: CGFloat
+    let letterSide: CGFloat
+    let pickerSide: CGFloat
+    /// Whether the reveal shows its answer smaller, to leave the options room.
+    let compactsHero: Bool
+
+    init(count: Int, revealed: Bool) {
+        let roomy = count <= Self.maxRoomyOptions
+        let density: Density
+        if revealed {
+            columns = 2
+            density = roomy ? .compact : .dense
+            labelLines = roomy ? 2 : 1
+            compactsHero = (count + 1) / 2 > Self.maxRevealRows
+        } else {
+            // Two rows so the hero above keeps its room; three once two would squeeze the labels.
+            let rows = count > Self.maxTwoRowOptions ? 3 : 2
+            columns = max(2, (count + rows - 1) / rows)
+            density = roomy ? .roomy : rows == 2 ? .compact : .dense
+            labelLines = 2
+            compactsHero = false
+        }
+        // One-line labels are cut short at full size: shrunk ones look uneven side by side.
+        labelMinimumScale = labelLines == 1 ? 1 : 0.7
+        switch density {
+        case .roomy: (labelSize, verticalPadding, minHeight, spacing) = (36, 20, 100, 20)
+        case .compact: (labelSize, verticalPadding, minHeight, spacing) = (30, 14, 84, 20)
+        case .dense: (labelSize, verticalPadding, minHeight, spacing) = (26, 8, 56, 10)
+        }
+        (letterSide, pickerSide) = density == .dense ? (40, 40) : (54, 46)
+    }
+
+    private enum Density { case roomy, compact, dense }
 }
 
 /// The title with its hidden letters as blanks; letters pop in as hints uncover them.
