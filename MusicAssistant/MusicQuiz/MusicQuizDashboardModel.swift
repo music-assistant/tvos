@@ -17,7 +17,7 @@ public final class MusicQuizDashboardModel {
     /// events. Nil while no game exists.
     public private(set) var state: QuizState?
     public private(set) var hasSnapshot = false
-    /// Set when the game was removed; the app returns to idle.
+    /// Set when the game was removed.
     public private(set) var isRemoved = false
 
     public init() {}
@@ -42,7 +42,7 @@ public final class MusicQuizDashboardModel {
     /// Reduce a server event into the game state. Events observed before the
     /// initial fetch are dropped (the snapshot is authoritative).
     ///
-    /// :returns: True when the game was removed (caller returns to idle).
+    /// :returns: True when the game was removed.
     @discardableResult
     public func apply(event: EventMessage) -> Bool {
         guard hasSnapshot else { return false }
