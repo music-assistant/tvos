@@ -93,10 +93,13 @@ struct HomeView: View {
                 Text("Music Assistant")
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(.white.opacity(0.95))
-                Label(server.name, systemImage: "server.rack")
-                    .font(.system(size: 26, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
+                // A server with the default name would repeat the title.
+                if server.name != "Music Assistant" {
+                    Label(server.name, systemImage: "server.rack")
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
             }
             if home.connection == .reconnecting {
                 HStack(spacing: 12) {
