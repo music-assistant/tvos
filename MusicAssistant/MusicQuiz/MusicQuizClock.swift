@@ -10,6 +10,14 @@ func quizCountdownLabel(_ seconds: Int) -> String {
     seconds < 60 ? "\(seconds)s" : String(format: "%d:%02d", seconds / 60, seconds % 60)
 }
 
+/// A once-a-second schedule that ticks as a countdown to `deadline` (epoch
+/// seconds) reaches each new whole second, so every value shows on time.
+func quizCountdownSchedule(until deadline: Double) -> PeriodicTimelineSchedule {
+    // Just after each boundary: a tick right on it could still round up to the old value.
+    let phase = deadline.truncatingRemainder(dividingBy: 1) + 0.05
+    return .periodic(from: Date(timeIntervalSince1970: phase), by: 1)
+}
+
 /// The header clock: a big number with a caption under it. Redraws once a second.
 struct QuizHeaderClock: View {
     enum Kind: Equatable {
@@ -22,8 +30,14 @@ struct QuizHeaderClock: View {
     let kind: Kind
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(quizCountdownSchedule(until: deadline)) { context in
             content(at: context.date)
+        }
+    }
+
+    private var deadline: Double {
+        switch kind {
+        case .answer(let deadline, _), .nextRound(let deadline, _): deadline
         }
     }
 
@@ -33,7 +47,7 @@ struct QuizHeaderClock: View {
         case .answer(let deadline, let total):
             let left = quizSecondsLeft(until: deadline, at: date)
             let urgent = total > 0 && Double(left) <= total * 0.25
-            clock(value: "\(left)", urgent: urgent) { Text("Time left") }
+            clock(value: quizCountdownLabel(left), urgent: urgent) { Text("Time left") }
         case .nextRound(let deadline, let isFinal):
             let left = quizSecondsLeft(until: deadline, at: date)
             if left > 0 {
@@ -75,7 +89,7 @@ struct QuizTimerBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(quizCountdownSchedule(until: deadline)) { context in
             let left = max(0, deadline - context.date.timeIntervalSince1970)
             let fraction = total > 0 ? min(1, left / total) : 0
             GeometryReader { geometry in
@@ -96,7 +110,7 @@ struct QuizAutoStartPill: View {
     let deadline: Double
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(quizCountdownSchedule(until: deadline)) { context in
             let left = quizSecondsLeft(until: deadline, at: context.date)
             Group {
                 if left > 0 {

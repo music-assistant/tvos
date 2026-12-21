@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 import MusicAssistantKit
@@ -373,5 +374,32 @@ struct MusicQuizDisplayStateTests {
                 .joined(separator: ",")
         )
         #expect(model.lobbyPlayers == ["alice", "Bob", "charlie"])
+    }
+}
+
+@Suite("Music Quiz countdowns")
+struct MusicQuizCountdownTests {
+    @Test("a countdown reads in seconds below a minute and as m:ss from one")
+    func labels() {
+        #expect(quizCountdownLabel(59) == "59s")
+        #expect(quizCountdownLabel(60) == "1:00")
+        #expect(quizCountdownLabel(245) == "4:05")
+    }
+
+    @Test("a countdown ticks just after each new whole second before the deadline")
+    func ticksOnDeadlinePhase() {
+        let deadline = 1_753_221_030.37
+        let now = Date(timeIntervalSince1970: deadline - 12.8)
+        let ticks = Array(
+            quizCountdownSchedule(until: deadline).entries(from: now, mode: .normal).prefix(4)
+        )
+        // The first tick is the last one before now, so the current value shows at once.
+        #expect(ticks[0] <= now && now.timeIntervalSince(ticks[0]) < 1)
+        #expect(ticks.map { quizSecondsLeft(until: deadline, at: $0) } == [13, 12, 11, 10])
+        for tick in ticks {
+            let left = deadline - tick.timeIntervalSince1970
+            let sinceChange = left.rounded(.up) - left
+            #expect(sinceChange > 0 && sinceChange < 0.1)
+        }
     }
 }
