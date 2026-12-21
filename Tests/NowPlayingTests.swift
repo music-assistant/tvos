@@ -386,3 +386,28 @@ struct ImageURLBuilderTests {
         #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/dd11?size=512")
     }
 }
+
+@Suite("Marquee timing")
+struct MarqueeTimingTests {
+    @Test("a line that fits never moves")
+    func fittingLineStays() {
+        #expect(MarqueeTiming.offset(elapsed: 5, overflow: 0, longestOverflow: 300) == 0)
+    }
+
+    @Test("a line waits, then scrolls at constant speed up to its own end")
+    func scrollsAfterDelay() {
+        #expect(MarqueeTiming.offset(elapsed: 1, overflow: 450, longestOverflow: 450) == 0)
+        #expect(MarqueeTiming.offset(elapsed: 3, overflow: 450, longestOverflow: 450) == -45)
+        #expect(MarqueeTiming.offset(elapsed: 14, overflow: 450, longestOverflow: 450) == -450)
+    }
+
+    @Test("a shorter line holds at its end until the widest line of its group returns")
+    func groupReturnsTogether() {
+        // The widest line scrolls for 10 s; the cycle is 2 + 10 + 4 + 1 seconds.
+        #expect(MarqueeTiming.offset(elapsed: 7, overflow: 45, longestOverflow: 450) == -45)
+        #expect(MarqueeTiming.offset(elapsed: 15.9, overflow: 45, longestOverflow: 450) == -45)
+        #expect(MarqueeTiming.offset(elapsed: 16.5, overflow: 45, longestOverflow: 450) == -22.5)
+        #expect(MarqueeTiming.offset(elapsed: 17.5, overflow: 45, longestOverflow: 450) == 0)
+        #expect(MarqueeTiming.offset(elapsed: 20, overflow: 45, longestOverflow: 450) == -45)
+    }
+}

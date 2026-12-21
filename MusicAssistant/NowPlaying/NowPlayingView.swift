@@ -165,24 +165,21 @@ struct NowPlayingView: View {
 
     private func trackInfo(presentation: NowPlayingPresentation) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(presentation.title)
+            MarqueeText(presentation.title)
                 .font(.system(size: 64, weight: .bold))
                 .foregroundStyle(.white.opacity(0.92))
-                .lineLimit(2)
-                .minimumScaleFactor(0.6)
             if let artist = presentation.artistLine {
-                Text(artist)
+                MarqueeText(artist)
                     .font(.system(size: 42, weight: .medium))
                     .foregroundStyle(.white.opacity(0.72))
-                    .lineLimit(1)
             }
             if let album = presentation.albumLine {
-                Text(album)
+                MarqueeText(album)
                     .font(.system(size: 32, weight: .regular))
                     .foregroundStyle(.white.opacity(0.5))
-                    .lineLimit(1)
             }
         }
+        .marqueeGroup(id: [presentation.title, presentation.artistLine, presentation.albumLine])
     }
 
     /// State glyph, Up Next and the player name, sitting under the progress bar.
