@@ -146,7 +146,7 @@ public final class PartyDashboardModel {
         let current = queue.currentItem
         let range = isKaraoke ? 0...1 : -2...2
         if let queueWindow, queueWindow.queueId == queue.queueId,
-            let position = queueWindow.position(of: current, currentIndex: queue.currentIndex)
+            let position = queueWindow.position(of: current)
         {
             return range.compactMap { delta -> PartyStackItem? in
                 let index = position + delta
@@ -325,15 +325,10 @@ public struct PartyQueueWindow: Sendable, Equatable {
         self.entries = entries
     }
 
-    /// Position of the current song in `entries`: found by id, else by index.
-    func position(of current: QueueItem?, currentIndex: Int?) -> Int? {
+    /// Position of the current song in `entries`, nil when the slice lacks it.
+    func position(of current: QueueItem?) -> Int? {
         guard let current else { return nil }
-        if let found = entries.firstIndex(where: { $0.id == current.queueItemId }) {
-            return found
-        }
-        guard let currentIndex else { return nil }
-        let index = currentIndex - offset
-        return entries.indices.contains(index) ? index : nil
+        return entries.firstIndex(where: { $0.id == current.queueItemId })
     }
 }
 

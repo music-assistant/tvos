@@ -214,6 +214,27 @@ struct PartyQueueStackTests {
         #expect(model.stack.map(\.id) == ["qi5", "qi6"])
     }
 
+    @Test("a slice holding other songs at the same positions is not used")
+    func replacedQueueSlice() throws {
+        let model = PartyFixtures.model()
+        let others = try (3...8).map { index in
+            try JSONDecoder().decode(
+                PartyQueueEntry.self,
+                from: Data(
+                    WireFixtures.partyQueueItemJSON(
+                        queueItemId: "new\(index)", index: index, title: "New \(index)"
+                    ).utf8
+                )
+            )
+        }
+        model.applyQueueWindow(
+            PartyQueueWindow(queueId: PartyFixtures.queueId, offset: 3, entries: others),
+            generation: model.beginQueueFetch()
+        )
+        #expect(model.stack.map(\.id) == ["qi5", "qi6"])
+        #expect(model.currentEntry?.item.mediaItem?.name == "Song 5")
+    }
+
     @Test("an older slice answering late does not replace a newer one")
     func staleSlice() {
         let model = PartyFixtures.model()
