@@ -351,22 +351,21 @@ struct PartyEventTests {
         #expect(model.pendingWork == .queue)
     }
 
-    @Test("another queue starting to play checks the party player once")
-    func otherQueueStarts() {
+    @Test("every update of another queue that plays checks the party player")
+    func otherQueuePlaying() {
         let model = PartyFixtures.model()
         PartyFixtures.applyWindow(model, 3...8)
         let playing = PartyFixtures.queueEvent(PartyFixtures.queueJSON(queueId: "kitchen"))
         model.apply(event: playing)
         #expect(model.takePendingWork() == .partyPlayer)
         model.apply(event: playing)
-        #expect(model.pendingWork.isEmpty)
+        #expect(model.takePendingWork() == .partyPlayer)
         model.apply(
             event: PartyFixtures.queueEvent(
                 PartyFixtures.queueJSON(state: "paused", queueId: "kitchen")
             )
         )
-        model.apply(event: playing)
-        #expect(model.takePendingWork() == .partyPlayer)
+        #expect(model.pendingWork.isEmpty)
     }
 }
 

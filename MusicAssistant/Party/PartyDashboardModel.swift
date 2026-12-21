@@ -52,9 +52,6 @@ public final class PartyDashboardModel {
     public private(set) var pendingWork: PartySyncWork = []
 
     @ObservationIgnored private var queueFetchGeneration = 0
-    /// Queues other than the party queue last seen playing, to notice one
-    /// starting (the party may follow whichever queue plays).
-    @ObservationIgnored private var otherPlayingQueues: Set<String> = []
 
     public init(burnInEpoch: Date = Date()) {
         self.burnInEpoch = burnInEpoch
@@ -273,13 +270,9 @@ public final class PartyDashboardModel {
         guard let queueId = event.objectId else { return }
         if queueId == playback?.targetQueueId {
             if queueWindowIsStale { pendingWork.insert(.queue) }
-            return
-        }
-        guard let queue: PlayerQueue = event.decodeData() else { return }
-        if queue.state == .playing {
-            if otherPlayingQueues.insert(queueId).inserted { pendingWork.insert(.partyPlayer) }
-        } else {
-            otherPlayingQueues.remove(queueId)
+        } else if let queue: PlayerQueue = event.decodeData(), queue.state == .playing {
+            // The party may follow whichever queue plays.
+            pendingWork.insert(.partyPlayer)
         }
     }
 
