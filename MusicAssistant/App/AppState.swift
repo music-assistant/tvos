@@ -635,6 +635,7 @@ extension AppState {
         playerPicker = state.playerPicker
         partyDashboard = state.partyDashboard
         musicQuiz = state.musicQuiz
+        canControlPlayers = state.canControlPlayers
         setPhase(state.phase)
     }
 }

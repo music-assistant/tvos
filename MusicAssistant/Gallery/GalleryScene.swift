@@ -13,6 +13,7 @@ struct GalleryState {
     var playerPicker: PlayerPickerModel?
     var partyDashboard: PartyDashboardModel?
     var musicQuiz: MusicQuizDashboardModel?
+    var canControlPlayers = true
 }
 
 /// Developer screen gallery: `--gallery <scene>` starts the app in one of these
@@ -33,6 +34,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case nowPlayingLongTitle = "now-playing-long-title"
     case nowPlayingTransport = "now-playing-transport"
     case nowPlayingPicker = "now-playing-picker"
+    case nowPlayingGuest = "now-playing-guest"
     case party
     case partyNoGuests = "party-no-guests"
     case quizLobby = "quiz-lobby"
@@ -120,6 +122,10 @@ enum GalleryScene: String, CaseIterable, Sendable {
             )
         case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker:
             return try nowPlayingState(now: now)
+        case .nowPlayingGuest:
+            var state = try nowPlayingState(now: now)
+            state.canControlPlayers = false
+            return state
         case .nowPlayingPaused:
             return try nowPlayingState(
                 now: now, track: F.copperCoast, next: F.neonTides, state: "paused", elapsed: 167

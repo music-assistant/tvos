@@ -27,8 +27,8 @@ struct GallerySceneTests {
             #expect(state.pendingServer != nil)
         case .idle, .connecting, .error, .unsupported:
             #expect(state.nowPlaying == nil)
-        case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker, .reconnecting,
-            .nowPlayingLongTitle:
+        case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker, .nowPlayingGuest,
+            .reconnecting, .nowPlayingLongTitle:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.kind == .playing)
             #expect(model.presentation.playbackState == .playing)
@@ -36,6 +36,7 @@ struct GallerySceneTests {
             #expect(model.artworkURL(origin: GalleryFixtures.origin) != nil)
             #expect(model.anchor?.elapsed(at: now) ?? 0 > 0)
             #expect(state.playerPicker?.entries(selectedPlayerId: model.playerId).count == 5)
+            #expect(state.canControlPlayers == (scene != .nowPlayingGuest))
         case .nowPlayingPaused:
             #expect(state.nowPlaying?.presentation.playbackState == .paused)
         case .nowPlayingNothing:
@@ -82,6 +83,7 @@ struct GallerySceneTests {
         #expect(appState.musicQuiz === state.musicQuiz)
         #expect(appState.discovery.servers == state.discoveredServers)
         #expect(appState.pendingServer == state.pendingServer)
+        #expect(appState.canControlPlayers == state.canControlPlayers)
     }
 
     @Test("only the transport and picker scenes preset a Now Playing overlay")
