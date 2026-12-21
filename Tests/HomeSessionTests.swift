@@ -444,6 +444,24 @@ struct HomeSessionTests {
         #expect(appState.setupError?.contains("sign in again") == true)
     }
 
+    @Test("another server at the saved address keeps the sign-in and reads as unreachable")
+    func otherServerKeepsSignIn() async {
+        let server = MockServer()
+        server.greeting = WireFixtures.serverInfoJSON.replacingOccurrences(
+            of: Self.serverId, with: "0123456789abcdef"
+        )
+        let (appState, tokens) = makeAppState(server: server)
+        await waitUntil("home reads unreachable") { appState.home?.connection == .unreachable }
+        #expect(appState.phase == .home)
+        #expect(appState.configuredServer?.serverId == Self.serverId)
+        #expect(tokens.token(forServer: Self.serverId) == "stored-token")
+
+        server.greeting = WireFixtures.serverInfoJSON
+        appState.retryHome()
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        appState.signOut()
+    }
+
     @Test("signing out forgets the server and its token and ends the session")
     func signOut() async throws {
         let server = MockServer()

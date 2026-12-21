@@ -215,8 +215,9 @@ final class AppState: DashboardRouterDelegate {
     }
 
     /// Reduce a status of the home session. A server this app cannot work with
-    /// shows the unsupported state. A token the server refuses for good means
-    /// the saved sign-in is gone: back to setup to sign in again.
+    /// shows the unsupported state. When the server refused the stored token the
+    /// saved sign-in is gone: back to setup to sign in again. Any other failed
+    /// sign-in keeps it, and home shows the server as unreachable.
     func handleHomeSessionStatus(_ status: MASessionStatus) {
         home?.apply(status)
         switch status {
@@ -227,9 +228,12 @@ final class AppState: DashboardRouterDelegate {
             }
             applySignIn(auth)
         case .stopped(.authFailed):
-            let serverName = configuredServer?.name ?? "the server"
+            // The authenticator removes the token the server refused.
+            guard let server = configuredServer,
+                tokenStore.token(forServer: server.serverId) == nil
+            else { return }
             signOut()
-            setupError = "The sign-in for \(serverName) is no longer valid. Please sign in again."
+            setupError = "The sign-in for \(server.name) is no longer valid. Please sign in again."
         case .connecting, .reconnecting, .stopped(.requested):
             break
         }
