@@ -197,3 +197,113 @@ struct MusicQuizInfoTests {
         #expect(info?.name == "Friday Night Quiz")
     }
 }
+
+@Suite("Music Quiz decoding per game type")
+struct MusicQuizGameTypeDecodingTests {
+    private func state(_ json: String) throws -> QuizState {
+        try JSONDecoder().decode(QuizState.self, from: Data(json.utf8))
+    }
+
+    @Test("a timeline round decodes the shared timeline and placement progress")
+    func timelineAnswering() throws {
+        let state = try state(WireFixtures.quizTimelineStateJSON(phase: "answering"))
+        #expect(state.answerType == .timeline)
+        #expect(state.joinUrl == "http://mass.local:8095/join/ABCD")
+        #expect(state.currentRound?.timeline?.map(\.releaseYear) == [1975, 1999])
+        #expect(state.currentRound?.revealedEntry == nil)
+        #expect(state.players.map(\.placed) == [true, true])
+        #expect(state.players.map(\.answered) == [true, false])
+    }
+
+    @Test("a revealed timeline round sums the placement and bonus points")
+    func timelineReveal() throws {
+        let state = try state(WireFixtures.quizTimelineStateJSON(phase: "reveal"))
+        let round = try #require(state.currentRound)
+        #expect(round.revealedEntry?.title == "Smalltown Boy")
+        #expect(round.timeline?.count == 3)
+        #expect(round.fastest == QuizFastestAnswer(name: "Alice", seconds: 6.2))
+        #expect(round.result == QuizRoundResult(correct: 1, total: 2))
+        let alice = try #require(state.players.first?.lastAnswer)
+        #expect(alice.totalPoints == 1250)
+        #expect(alice.isCorrect)
+        let bob = try #require(state.players.last?.lastAnswer)
+        #expect(bob.totalPoints == 0)
+        #expect(!bob.isCorrect)
+    }
+
+    @Test("a title-reveal round decodes the masked title and hint progress")
+    func hintTextAnswering() throws {
+        let state = try state(WireFixtures.quizHintTextStateJSON(phase: "answering"))
+        #expect(state.answerType == .hintText)
+        #expect(state.name == nil)
+        let round = try #require(state.currentRound)
+        #expect(round.mask == ["H", nil, nil, " ", nil, "u", nil, nil, "!"])
+        #expect(round.revealedCount == 2)
+        #expect(round.hintCount == 5)
+        #expect(round.allowedTypos == 1)
+        #expect(state.players.map(\.solvedRank) == [nil, 1])
+    }
+
+    @Test("a revealed title-reveal round exposes the title and each result")
+    func hintTextReveal() throws {
+        let state = try state(WireFixtures.quizHintTextStateJSON(phase: "reveal"))
+        #expect(state.currentRound?.mask?.compactMap { $0 }.joined() == "Hey Jude!")
+        #expect(state.currentRound?.answerLabel == "The Beatles - Hey Jude!")
+        #expect(state.players.map { $0.lastAnswer?.totalPoints } == [0, 905])
+        #expect(state.players.map { $0.lastAnswer?.isCorrect } == [false, true])
+    }
+
+    @Test("a finished game decodes its awards and keeps unknown kinds apart")
+    func finishedAwards() throws {
+        let state = try state(WireFixtures.quizFinishedStateJSON())
+        #expect(state.phase == .finished)
+        #expect(
+            state.awards.map(\.kind) == [.fastest, .mostCorrect, .streak, .closestCall, .unknown]
+        )
+        #expect(state.awards.first { $0.kind == .streak }?.names == ["Alice", "Bob"])
+        #expect(state.awards.first?.value == 2.14)
+        #expect(state.currentRound?.fastest?.name == "Alice")
+    }
+
+    @Test("preparing and the join address default when the server leaves them out")
+    func optionalGameFields() throws {
+        let state = try state(WireFixtures.quizPublicStateJSON(phase: "lobby"))
+        #expect(!state.preparing)
+        #expect(state.joinUrl == nil)
+        #expect(state.awards.isEmpty)
+        let preparing = try self.state(
+            WireFixtures.quizPublicStateJSON(phase: "lobby")
+                .replacingOccurrences(of: "\"players\":", with: "\"preparing\":true,\"players\":")
+        )
+        #expect(preparing.preparing)
+    }
+
+    @Test("a malformed display-only field is dropped instead of failing the state")
+    func malformedDecorativeFields() throws {
+        let json = WireFixtures.quizFinishedStateJSON()
+            .replacingOccurrences(
+                of: #""fastest":{"name":"Alice","seconds":2.14}"#, with: #""fastest":"Alice""#
+            )
+            .replacingOccurrences(of: #""value":2.14}"#, with: #""value":"quick"}"#)
+            .replacingOccurrences(of: #""points":900"#, with: #""points":"lots""#)
+        let state = try state(json)
+        #expect(state.phase == .finished)
+        #expect(state.currentRound?.fastest == nil)
+        #expect(state.awards.isEmpty)
+        #expect(state.players.first?.lastAnswer?.points == nil)
+        #expect(state.players.first?.lastAnswer?.correct == true)
+        #expect(state.players.count == 2)
+    }
+
+    @Test("an unknown answer type still decodes the common round fields")
+    func unknownAnswerType() throws {
+        let json = WireFixtures.quizPublicStateJSON(phase: "answering", question: "Which year?")
+            .replacingOccurrences(of: "\"multiple_choice\"", with: "\"slider\"")
+            .replacingOccurrences(of: "\"guess_the_song\"", with: "\"year_guess\"")
+        let state = try state(json)
+        #expect(state.answerType == .unknown)
+        #expect(state.quizType == "year_guess")
+        #expect(state.currentRound?.question == "Which year?")
+        #expect(state.currentRound?.deadline == 1_753_221_030.0)
+    }
+}

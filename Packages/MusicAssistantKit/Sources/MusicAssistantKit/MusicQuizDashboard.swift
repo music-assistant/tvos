@@ -20,6 +20,7 @@ extension QuizPhase: Codable {
 public enum QuizAnswerType: String, Sendable, Equatable {
     case multipleChoice = "multiple_choice"
     case timeline
+    case hintText = "hint_text"
     case unknown
 }
 
@@ -99,21 +100,124 @@ public struct QuizTimelineEntry: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// A player's revealed answer summary (`player.last_answer`), multiple-choice shape.
+/// The revealed outcome of one part of a timeline answer (its placement or a bonus).
+public struct QuizAnswerPart: Codable, Sendable, Equatable {
+    public let correct: Bool?
+    public let points: Int?
+
+    public init(correct: Bool? = nil, points: Int? = nil) {
+        self.correct = correct
+        self.points = points
+    }
+}
+
+/// A player's revealed answer summary (`player.last_answer`).
+///
+/// Multiple-choice and hint-text rounds fill `correct`/`points` (multiple
+/// choice also `suggestionId`); timeline rounds fill `placement` plus the
+/// optional `artist` and `title` bonuses.
 public struct QuizLastAnswer: Codable, Sendable, Equatable {
     public let suggestionId: String?
     public let correct: Bool?
     public let points: Int?
+    public let placement: QuizAnswerPart?
+    public let artist: QuizAnswerPart?
+    public let title: QuizAnswerPart?
+
+    /// Points won this round, bonuses included.
+    public var totalPoints: Int {
+        if let placement {
+            return [placement, artist, title].compactMap { $0?.points }.reduce(0, +)
+        }
+        return points ?? 0
+    }
+
+    /// Whether the main answer (the pick, the title or the placement) was right.
+    public var isCorrect: Bool { placement?.correct ?? correct ?? false }
 
     enum CodingKeys: String, CodingKey {
         case suggestionId = "suggestion_id"
-        case correct, points
+        case correct, points, placement, artist, title
     }
 
-    public init(suggestionId: String? = nil, correct: Bool? = nil, points: Int? = nil) {
+    public init(
+        suggestionId: String? = nil,
+        correct: Bool? = nil,
+        points: Int? = nil,
+        placement: QuizAnswerPart? = nil,
+        artist: QuizAnswerPart? = nil,
+        title: QuizAnswerPart? = nil
+    ) {
         self.suggestionId = suggestionId
         self.correct = correct
         self.points = points
+        self.placement = placement
+        self.artist = artist
+        self.title = title
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        suggestionId = container.decodeLeniently(String.self, forKey: .suggestionId)
+        correct = container.decodeLeniently(Bool.self, forKey: .correct)
+        points = container.decodeLeniently(Int.self, forKey: .points)
+        placement = container.decodeLeniently(QuizAnswerPart.self, forKey: .placement)
+        artist = container.decodeLeniently(QuizAnswerPart.self, forKey: .artist)
+        title = container.decodeLeniently(QuizAnswerPart.self, forKey: .title)
+    }
+}
+
+/// The quickest correct answer of a revealed round (`current_round.fastest`).
+public struct QuizFastestAnswer: Codable, Sendable, Equatable {
+    public let name: String
+    public let seconds: Double
+
+    public init(name: String, seconds: Double) {
+        self.name = name
+        self.seconds = seconds
+    }
+}
+
+/// How many of a revealed round's players got it right (`current_round.result`).
+public struct QuizRoundResult: Codable, Sendable, Equatable {
+    public let correct: Int
+    public let total: Int
+
+    public init(correct: Int, total: Int) {
+        self.correct = correct
+        self.total = total
+    }
+}
+
+/// Kind of an end-of-game award; unknown values decode to `.unknown`.
+public enum QuizAwardKind: String, Sendable, Equatable {
+    case fastest
+    case mostCorrect = "most_correct"
+    case streak
+    case closestCall = "closest_call"
+    case unknown
+}
+
+extension QuizAwardKind: Codable {
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = QuizAwardKind(rawValue: raw) ?? .unknown
+    }
+}
+
+/// An end-of-game award (`awards[]`), shared by every player tied for it.
+///
+/// `value` is seconds for `.fastest` and `.closestCall` (time to spare), and a
+/// count for `.mostCorrect` and `.streak`.
+public struct QuizAward: Codable, Sendable, Equatable {
+    public let kind: QuizAwardKind
+    public let names: [String]
+    public let value: Double
+
+    public init(kind: QuizAwardKind, names: [String], value: Double) {
+        self.kind = kind
+        self.names = names
+        self.value = value
     }
 }
 
@@ -126,8 +230,12 @@ public struct QuizPlayer: Codable, Sendable, Equatable, Identifiable {
     public let activeFromRound: Int?
     /// Whether the player has answered the current round (public progress).
     public let answered: Bool?
-    /// Revealed answer summary (multiple-choice), present only when revealed.
+    /// Revealed answer summary, present only when revealed.
     public let lastAnswer: QuizLastAnswer?
+    /// Whether the player has placed the song (timeline rounds; bonuses may follow).
+    public let placed: Bool?
+    /// 1-based position among the players who guessed the title (hint-text rounds).
+    public let solvedRank: Int?
 
     public var id: String { name }
 
@@ -136,6 +244,8 @@ public struct QuizPlayer: Codable, Sendable, Equatable, Identifiable {
         case activeFromRound = "active_from_round"
         case answered
         case lastAnswer = "last_answer"
+        case placed
+        case solvedRank = "solved_rank"
     }
 
     public init(
@@ -144,7 +254,9 @@ public struct QuizPlayer: Codable, Sendable, Equatable, Identifiable {
         ready: Bool = false,
         activeFromRound: Int? = nil,
         answered: Bool? = nil,
-        lastAnswer: QuizLastAnswer? = nil
+        lastAnswer: QuizLastAnswer? = nil,
+        placed: Bool? = nil,
+        solvedRank: Int? = nil
     ) {
         self.name = name
         self.score = score
@@ -152,6 +264,8 @@ public struct QuizPlayer: Codable, Sendable, Equatable, Identifiable {
         self.activeFromRound = activeFromRound
         self.answered = answered
         self.lastAnswer = lastAnswer
+        self.placed = placed
+        self.solvedRank = solvedRank
     }
 
     public init(from decoder: Decoder) throws {
@@ -161,7 +275,9 @@ public struct QuizPlayer: Codable, Sendable, Equatable, Identifiable {
         ready = try container.decodeIfPresent(Bool.self, forKey: .ready) ?? false
         activeFromRound = try container.decodeIfPresent(Int.self, forKey: .activeFromRound)
         answered = try container.decodeIfPresent(Bool.self, forKey: .answered)
-        lastAnswer = try container.decodeIfPresent(QuizLastAnswer.self, forKey: .lastAnswer)
+        lastAnswer = container.decodeLeniently(QuizLastAnswer.self, forKey: .lastAnswer)
+        placed = container.decodeLeniently(Bool.self, forKey: .placed)
+        solvedRank = container.decodeLeniently(Int.self, forKey: .solvedRank)
     }
 }
 
@@ -188,6 +304,17 @@ public struct QuizRound: Codable, Sendable, Equatable {
     public let timeline: [QuizTimelineEntry]?
     /// The revealed timeline entry, present once revealed (timeline answer type).
     public let revealedEntry: QuizTimelineEntry?
+    /// The quickest correct answer, once revealed; nil when nobody was right.
+    public let fastest: QuizFastestAnswer?
+    /// How many players got it right, once revealed.
+    public let result: QuizRoundResult?
+    /// The title with every hidden letter as nil (hint-text answer type).
+    public let mask: [String?]?
+    /// Hints uncovered so far and in total (hint-text answer type).
+    public let revealedCount: Int?
+    public let hintCount: Int?
+    /// Typos a title guess may contain (hint-text answer type).
+    public let allowedTypos: Int?
 
     enum CodingKeys: String, CodingKey {
         case roundIndex = "round_index"
@@ -203,6 +330,10 @@ public struct QuizRound: Codable, Sendable, Equatable {
         case endedAt = "ended_at"
         case timeline
         case revealedEntry = "revealed_entry"
+        case fastest, result, mask
+        case revealedCount = "revealed_count"
+        case hintCount = "hint_count"
+        case allowedTypos = "allowed_typos"
     }
 
     public init(
@@ -219,7 +350,13 @@ public struct QuizRound: Codable, Sendable, Equatable {
         duration: Double? = nil,
         endedAt: Double? = nil,
         timeline: [QuizTimelineEntry]? = nil,
-        revealedEntry: QuizTimelineEntry? = nil
+        revealedEntry: QuizTimelineEntry? = nil,
+        fastest: QuizFastestAnswer? = nil,
+        result: QuizRoundResult? = nil,
+        mask: [String?]? = nil,
+        revealedCount: Int? = nil,
+        hintCount: Int? = nil,
+        allowedTypos: Int? = nil
     ) {
         self.roundIndex = roundIndex
         self.startedAt = startedAt
@@ -235,6 +372,12 @@ public struct QuizRound: Codable, Sendable, Equatable {
         self.endedAt = endedAt
         self.timeline = timeline
         self.revealedEntry = revealedEntry
+        self.fastest = fastest
+        self.result = result
+        self.mask = mask
+        self.revealedCount = revealedCount
+        self.hintCount = hintCount
+        self.allowedTypos = allowedTypos
     }
 
     public init(from decoder: Decoder) throws {
@@ -257,6 +400,12 @@ public struct QuizRound: Codable, Sendable, Equatable {
         revealedEntry = try container.decodeIfPresent(
             QuizTimelineEntry.self, forKey: .revealedEntry
         )
+        fastest = container.decodeLeniently(QuizFastestAnswer.self, forKey: .fastest)
+        result = container.decodeLeniently(QuizRoundResult.self, forKey: .result)
+        mask = container.decodeLeniently([String?].self, forKey: .mask)
+        revealedCount = container.decodeLeniently(Int.self, forKey: .revealedCount)
+        hintCount = container.decodeLeniently(Int.self, forKey: .hintCount)
+        allowedTypos = container.decodeLeniently(Int.self, forKey: .allowedTypos)
     }
 }
 
@@ -277,6 +426,12 @@ public struct QuizState: Codable, Sendable, Equatable {
     public let suggestionCount: Int?
     public let players: [QuizPlayer]
     public let currentRound: QuizRound?
+    /// True while a replay loads its music and first round.
+    public let preparing: Bool
+    /// Address guests open to join; nil until the server has resolved it.
+    public let joinUrl: String?
+    /// End-of-game awards, present once the game is finished.
+    public let awards: [QuizAward]
 
     enum CodingKeys: String, CodingKey {
         case phase, name
@@ -289,6 +444,9 @@ public struct QuizState: Codable, Sendable, Equatable {
         case suggestionCount = "suggestion_count"
         case players
         case currentRound = "current_round"
+        case preparing
+        case joinUrl = "join_url"
+        case awards
     }
 
     public init(
@@ -302,7 +460,10 @@ public struct QuizState: Codable, Sendable, Equatable {
         autoStartAt: Double? = nil,
         suggestionCount: Int? = nil,
         players: [QuizPlayer] = [],
-        currentRound: QuizRound? = nil
+        currentRound: QuizRound? = nil,
+        preparing: Bool = false,
+        joinUrl: String? = nil,
+        awards: [QuizAward] = []
     ) {
         self.phase = phase
         self.name = name
@@ -315,6 +476,9 @@ public struct QuizState: Codable, Sendable, Equatable {
         self.suggestionCount = suggestionCount
         self.players = players
         self.currentRound = currentRound
+        self.preparing = preparing
+        self.joinUrl = joinUrl
+        self.awards = awards
     }
 
     public init(from decoder: Decoder) throws {
@@ -331,6 +495,9 @@ public struct QuizState: Codable, Sendable, Equatable {
         suggestionCount = try container.decodeIfPresent(Int.self, forKey: .suggestionCount)
         players = try container.decodeIfPresent([QuizPlayer].self, forKey: .players) ?? []
         currentRound = try container.decodeIfPresent(QuizRound.self, forKey: .currentRound)
+        preparing = container.decodeLeniently(Bool.self, forKey: .preparing) ?? false
+        joinUrl = container.decodeLeniently(String.self, forKey: .joinUrl)
+        awards = container.decodeLeniently([QuizAward].self, forKey: .awards) ?? []
     }
 }
 
@@ -468,5 +635,14 @@ public struct MusicQuizDashboardClient: Sendable {
         if case .null = result { return nil }
         let data = try JSONEncoder().encode(result)
         return try JSONDecoder().decode(T.self, from: data)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Decode an optional value, treating a malformed one like a missing one.
+    ///
+    /// For display-only fields, so a shape change there never costs the whole state.
+    fileprivate func decodeLeniently<T: Decodable>(_ type: T.Type, forKey key: Key) -> T? {
+        (try? decodeIfPresent(type, forKey: key)) ?? nil
     }
 }

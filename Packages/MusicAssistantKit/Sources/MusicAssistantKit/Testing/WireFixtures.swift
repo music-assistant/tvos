@@ -288,6 +288,133 @@ public enum WireFixtures {
             """
     }
 
+    /// A Music Timeline public state (answer type `timeline`) for the given
+    /// phase, shaped like the server's `_public_state`: the shared `timeline`,
+    /// redacted `bonus_definitions`, per-player `placed`/bonus progress and, once
+    /// revealed, the `revealed_entry` plus nested `last_answer` results.
+    public static func quizTimelineStateJSON(phase: String = "answering") -> String {
+        let revealed = phase == "reveal" || phase == "finished"
+        let anchor = """
+            {"entry_id":"e1","release_year":1975,"title":"Bohemian Rhapsody",\
+            "artist":"Queen","track_uri":"library://track/1","image_url":null,"is_anchor":true}
+            """
+        let placedEntry = """
+            {"entry_id":"e2","release_year":1999,"title":"Teardrop",\
+            "artist":"Massive Attack","track_uri":"library://track/2",\
+            "image_url":"/imageproxy/e2?size=512","is_anchor":false}
+            """
+        let current = """
+            {"entry_id":"e3","release_year":1984,"title":"Smalltown Boy",\
+            "artist":"Bronski Beat","track_uri":"library://track/3",\
+            "image_url":"/imageproxy/e3?size=512","is_anchor":false}
+            """
+        let timeline = revealed ? "[\(anchor),\(current),\(placedEntry)]" : "[\(anchor),\(placedEntry)]"
+        let revealFields =
+            revealed
+            ? """
+            ,"revealed_entry":\(current),"answer_label":"Bronski Beat - Smalltown Boy",\
+            "track_uri":"library://track/3","image_url":"/imageproxy/e3?size=512",\
+            "duration":240.0,"audio_started_at":1753221000.4,"ended_at":1753221022.0,\
+            "fastest":{"name":"Alice","seconds":6.2},"result":{"correct":1,"total":2}
+            """ : ""
+        let alice =
+            revealed
+            ? """
+            ,"last_answer":{"placement":{"previous_entry_id":"e1","next_entry_id":"e2",\
+            "correct":true,"points":1000},"artist":{"correct":true,"points":250}}
+            """ : ""
+        let bob =
+            revealed
+            ? """
+            ,"last_answer":{"placement":{"previous_entry_id":"e2","next_entry_id":null,\
+            "correct":false,"points":0}}
+            """ : ""
+        return """
+            {"phase":"\(phase)","name":"Decades Night","quiz_type":"music_timeline",\
+            "answer_type":"timeline","mode":"venue","round_count":6,"answer_duration":45,\
+            "auto_start_at":null,"preparing":false,"join_url":"http://mass.local:8095/join/ABCD",\
+            "artist_bonus_mode":"free_text","title_bonus_mode":"off","include_similar_music":false,\
+            "players":[{"name":"Alice","score":2250,"ready":false,"active_from_round":0,\
+            "answered":true,"placed":true,"artist_bonus_answered":true,\
+            "title_bonus_answered":false\(alice)},\
+            {"name":"Bob","score":800,"ready":false,"active_from_round":0,\
+            "answered":\(revealed),"placed":true,"artist_bonus_answered":false,\
+            "title_bonus_answered":false\(bob)}],\
+            "current_round":{"round_index":1,"started_at":1753221000.0,\
+            "deadline":1753221045.0,"auto_advance_at":null,"question":null,\
+            "timeline":\(timeline),\
+            "bonus_definitions":[{"bonus_type":"artist","mode":"free_text"}]\(revealFields)}}
+            """
+    }
+
+    /// A Title Reveal public state (answer type `hint_text`) for the given phase,
+    /// shaped like the server's `_public_state`: the title `mask` (hidden letters
+    /// null), hint progress and per-player `solved_rank`; once revealed the full
+    /// title plus `last_answer` results.
+    public static func quizHintTextStateJSON(phase: String = "answering") -> String {
+        let revealed = phase == "reveal" || phase == "finished"
+        let mask =
+            revealed
+            ? #"["H","e","y"," ","J","u","d","e","!"]"#
+            : #"["H",null,null," ",null,"u",null,null,"!"]"#
+        let revealFields =
+            revealed
+            ? """
+            ,"solution":"Hey Jude!","answer_label":"The Beatles - Hey Jude!",\
+            "track_uri":"library://track/7","image_url":"/imageproxy/hj?size=512",\
+            "duration":431.0,"audio_started_at":1753221000.3,"ended_at":1753221030.0,\
+            "fastest":{"name":"Bob","seconds":11.4},"result":{"correct":1,"total":2}
+            """ : ""
+        let aliceAnswer = revealed ? #","last_answer":{"correct":false,"points":0}"# : ""
+        let bobAnswer = revealed ? #","last_answer":{"correct":true,"points":905}"# : ""
+        return """
+            {"phase":"\(phase)","name":null,"quiz_type":"title_reveal",\
+            "answer_type":"hint_text","mode":"remote","round_count":5,"answer_duration":30,\
+            "auto_start_at":null,"preparing":false,"include_similar_music":false,\
+            "hint_speed":"normal","typo_tolerance":"normal","artist_bonus_mode":"off",\
+            "players":[{"name":"Alice","score":1200,"ready":false,"active_from_round":0,\
+            "answered":false,"solved_rank":null\(aliceAnswer)},\
+            {"name":"Bob","score":905,"ready":false,"active_from_round":0,\
+            "answered":true,"solved_rank":1\(bobAnswer)}],\
+            "current_round":{"round_index":0,"started_at":1753221000.0,\
+            "deadline":1753221030.0,"auto_advance_at":null,"question":null,\
+            "mask":\(mask),"revealed_count":2,"hint_count":5,"allowed_typos":1,\
+            "artist_bonus":false\(revealFields)}}
+            """
+    }
+
+    /// A finished guess-the-song public state with the round's `fastest` and
+    /// `result`, per-player `stats` and the game's `awards` (one of an unknown kind).
+    public static func quizFinishedStateJSON() -> String {
+        let stats = #""stats":{"rounds_played":5,"rounds_correct":4,"fastest_seconds":2.1,"longest_streak":3}"#
+        return """
+            {"phase":"finished","name":"Friday Night Quiz","quiz_type":"guess_the_song",\
+            "answer_type":"multiple_choice","mode":"venue","round_count":5,\
+            "answer_duration":30,"auto_start_at":null,"preparing":false,\
+            "join_url":"http://mass.local:8095/join/ABCD","suggestion_count":4,\
+            "include_similar_music":true,\
+            "players":[{"name":"Alice","score":3400,"ready":false,"active_from_round":0,\
+            "answered":true,"last_answer":{"suggestion_id":"s1","correct":true,"points":900},\
+            \(stats)},\
+            {"name":"Bob","score":2100,"ready":false,"active_from_round":0,\
+            "answered":true,"last_answer":{"suggestion_id":"s2","correct":false,"points":0},\
+            \(stats)}],\
+            "current_round":{"round_index":4,"started_at":1753221000.0,\
+            "deadline":1753221030.0,"auto_advance_at":null,"question":null,\
+            "suggestions":[{"suggestion_id":"s1","label":"Bohemian Rhapsody"},\
+            {"suggestion_id":"s2","label":"We Will Rock You"}],\
+            "correct_suggestion_id":"s1","answer_label":"Queen - Bohemian Rhapsody",\
+            "track_uri":"library://track/42","image_url":"/imageproxy/quiz42?size=512",\
+            "duration":354.0,"audio_started_at":1753221000.5,"ended_at":1753221012.0,\
+            "fastest":{"name":"Alice","seconds":2.14},"result":{"correct":1,"total":2}},\
+            "awards":[{"kind":"fastest","names":["Alice"],"value":2.14},\
+            {"kind":"most_correct","names":["Alice"],"value":4},\
+            {"kind":"streak","names":["Alice","Bob"],"value":3},\
+            {"kind":"closest_call","names":["Bob"],"value":0.8},\
+            {"kind":"best_dancer","names":["Bob"],"value":1}]}
+            """
+    }
+
     /// A `PROVIDER_EVENT` carrying a `game_updated` payload for the given phase.
     public static func quizGameUpdatedEventJSON(
         phase: String = "answering",
