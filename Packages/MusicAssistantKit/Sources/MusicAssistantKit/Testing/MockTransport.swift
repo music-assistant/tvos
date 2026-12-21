@@ -8,6 +8,7 @@ public final class MockConnection: MATransportConnection, @unchecked Sendable {
     private let continuation: AsyncThrowingStream<String, Error>.Continuation
     private let lock = NSLock()
     private var sentMessages: [String] = []
+    private var closed = false
     private var responder: (@Sendable (String, MockConnection) -> Void)?
 
     /// Create a connection; `greeting` (typically a server-info JSON payload)
@@ -24,6 +25,11 @@ public final class MockConnection: MATransportConnection, @unchecked Sendable {
     /// Everything the client has sent over this connection, in order.
     public var sent: [String] {
         lock.withLock { sentMessages }
+    }
+
+    /// Whether the client closed this connection.
+    public var isClosed: Bool {
+        lock.withLock { closed }
     }
 
     /// Install a handler invoked for every text the client sends; use it to
@@ -55,6 +61,7 @@ public final class MockConnection: MATransportConnection, @unchecked Sendable {
     }
 
     public func close() async {
+        lock.withLock { closed = true }
         continuation.finish()
     }
 }
