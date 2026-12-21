@@ -135,6 +135,41 @@ extension GalleryScene {
                 quizType: "music_timeline", answerType: "timeline", name: "Decades Night",
                 roundCount: 6, extra: Self.timelineConfig
             )
+        case .quizTimelineAnsweringLong, .quizTimelineRevealLong:
+            let revealed = self == .quizTimelineRevealLong
+            let timeline = Self.longTimeline
+            let scores = [9800, 8600, 7900, 6400, 5100]
+            let players = zip(F.quizNames, scores).enumerated().map { index, player in
+                var fields = timelineProgress(revealed || index < 4, revealed || index < 2)
+                if revealed {
+                    // Bob and Dana placed it right.
+                    let right = index == 1 || index == 3
+                    fields["last_answer"] = [
+                        "placement": ["correct": right, "points": right ? 1000 : 0]
+                    ]
+                }
+                return F.quizPlayer(player.0, score: player.1, fields: fields)
+            }
+            var round = F.quizRoundBase(
+                now: now, index: timeline.count - (revealed ? 2 : 1),
+                deadlineIn: revealed ? -3 : 21, autoAdvanceIn: revealed ? 8 : nil
+            )
+            round["timeline"] = timeline
+            round["bonus_definitions"] = [["bonus_type": "artist", "mode": "free_text"]]
+            if revealed {
+                round["revealed_entry"] = timeline[timeline.count - 2]
+                round.merge(
+                    F.quizRevealFields(
+                        now: now, answerLabel: "The Quiet Hours - Paper Satellites",
+                        track: F.paperSatellites, fastest: ("Bob", 4.9), correct: 2, total: 5
+                    )
+                ) { _, new in new }
+            }
+            return try F.quizState(
+                phase: revealed ? "reveal" : "answering", now: now, players: players,
+                round: round, quizType: "music_timeline", answerType: "timeline",
+                name: "Decades Night", roundCount: 24, extra: Self.timelineConfig
+            )
         case .quizTitleRevealAnswering:
             let solved: [String: Int] = ["Charlie": 1, "Alice": 2]
             let players = zip(F.quizNames.prefix(5), [3200, 2100, 2900, 1700, 800]).map {
@@ -291,6 +326,33 @@ extension GalleryScene {
             entries.insert(F.timelineEntry(F.paperSatellites, year: 1997), at: 2)
         }
         return entries
+    }
+
+    /// The shared timeline of a 20-round game at its reveal, oldest first; the
+    /// second-newest entry is the song the long reveal scene reveals.
+    private static var longTimeline: [[String: Any]] {
+        let songs: [(String, String)] = [
+            ("Copper Coast", "Mira Okafor"), ("Harbor Lights", "The Lowland Choir"),
+            ("Paper Moons", "Elsa Varga"), ("Cinder Road", "Tomas Reyes"),
+            ("Blue Meridian", "The Fair Weathers"), ("Static Garden", "Noor Haddad"),
+            ("Glass Horizon", "Aurora Vale"), ("Night Ferry", "Ilse Brandt"),
+            ("Signal Fires", "The Quiet Hours"), ("Velvet Static", "Kai Moreno"),
+            ("Driftwood", "Juno & The Lanterns"), ("Silver Lining", "Owen Marsh"),
+            ("Afterimage", "Lina Sato"), ("Northbound", "The Kestrels"),
+            ("Neon Tides", "Selma Rhodes, Ivo Brandt"), ("Low Orbit", "The Quiet Hours"),
+            ("Saltwater", "Mira Okafor"), ("Golden Hour", "Juno & The Lanterns"),
+            ("Small Hours", "Ada Lindqvist"), ("Paper Satellites", "The Quiet Hours"),
+            ("Open Water", "Rafael Duarte"),
+        ]
+        return songs.enumerated().map { index, song in
+            let (title, artist) = song
+            let id = "long-\(index)"
+            return [
+                "entry_id": id, "release_year": 1962 + index * 3, "title": title,
+                "artist": artist, "track_uri": "library://track/\(id)",
+                "image_url": "/imageproxy/gallery-\(id)?size=512", "is_anchor": index == 0,
+            ]
+        }
     }
 
     /// The hint-text round fields for "Sunset Parade".

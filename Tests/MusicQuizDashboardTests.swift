@@ -404,6 +404,52 @@ struct MusicQuizCountdownTests {
 @MainActor
 @Suite("Music Quiz answer layouts")
 struct MusicQuizAnswerLayoutTests {
+    @Test("a timeline that fits is centred, with every card at least the minimum width")
+    func timelineFits() {
+        let layout = QuizTimelineLayout(count: 5, width: 1600, highlightedIndex: nil)
+        #expect(layout.cardWidth == QuizTimelineLayout.maxCardWidth)
+        #expect(layout.offset == (1600 - (5 * 250 + 4 * QuizTimelineLayout.spacing)) / 2)
+        #expect(!layout.cutsLeading && !layout.cutsTrailing)
+        #expect(
+            QuizTimelineLayout(count: 15, width: 1600, highlightedIndex: nil).cardWidth
+                >= QuizTimelineLayout.minCardWidth
+        )
+    }
+
+    @Test("a long timeline shows its oldest entries while answering")
+    func longTimelineAnswering() {
+        let layout = QuizTimelineLayout(count: 21, width: 1600, highlightedIndex: nil)
+        #expect(layout.cardWidth == QuizTimelineLayout.minCardWidth)
+        #expect(layout.offset == 0)
+        #expect(!layout.cutsLeading && layout.cutsTrailing)
+    }
+
+    @Test("the highlighted entry is always fully inside the strip")
+    func highlightVisible() {
+        for width: CGFloat in [912, 1600] {
+            for count in 1...101 {
+                for index in 0..<count {
+                    let layout = QuizTimelineLayout(
+                        count: count, width: width, highlightedIndex: index
+                    )
+                    let start =
+                        layout.offset
+                        + CGFloat(index) * (layout.cardWidth + QuizTimelineLayout.spacing)
+                    #expect(
+                        start >= -0.001 && start + layout.cardWidth <= width + 0.001,
+                        "entry \(index) of \(count) in \(width) pt"
+                    )
+                }
+            }
+        }
+    }
+
+    @Test("a highlight near the newest end keeps the row against the right edge")
+    func highlightNearEnd() {
+        let layout = QuizTimelineLayout(count: 21, width: 912, highlightedIndex: 19)
+        #expect(layout.cutsLeading && !layout.cutsTrailing)
+    }
+
     @Test("the reveal lists pickers under the labels only when picks crowd a label")
     func picksUnderLabels() {
         #expect(!QuizOptionsGrid.stacksPickers(pickerCounts: [1, 2, 0, 2]))

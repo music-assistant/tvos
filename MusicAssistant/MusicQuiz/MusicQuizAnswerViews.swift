@@ -232,6 +232,8 @@ struct QuizHintStatus: View {
 }
 
 /// The shared timeline, oldest left; at the reveal the new entry stands out.
+/// A timeline too long for the strip shows the part around the new entry, or
+/// its oldest part while answering, with faded edges where it is cut off.
 struct QuizTimelineStrip: View {
     let entries: [QuizTimelineEntry]
     var highlightedId: String?
@@ -245,17 +247,22 @@ struct QuizTimelineStrip: View {
             }
             .quizCaption(size: 18)
             GeometryReader { geometry in
-                let spacing: CGFloat = 14
-                let fitted =
-                    (geometry.size.width - spacing * CGFloat(max(entries.count - 1, 0)))
-                    / CGFloat(max(entries.count, 1))
-                let width = min(250, max(110, fitted))
-                HStack(spacing: spacing) {
+                let layout = QuizTimelineLayout(
+                    count: entries.count, width: geometry.size.width,
+                    highlightedIndex: entries.firstIndex { $0.entryId == highlightedId }
+                )
+                HStack(spacing: QuizTimelineLayout.spacing) {
                     ForEach(entries) { entry in
-                        card(entry, width: width, highlighted: entry.entryId == highlightedId)
+                        card(
+                            entry, width: layout.cardWidth,
+                            highlighted: entry.entryId == highlightedId
+                        )
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .fixedSize()
+                .offset(x: layout.offset)
+                .frame(width: geometry.size.width, alignment: .leading)
+                .mask { fadeMask(leading: layout.cutsLeading, trailing: layout.cutsTrailing) }
             }
             .frame(height: 150)
         }
@@ -263,19 +270,23 @@ struct QuizTimelineStrip: View {
 
     // MARK: - Private
 
+    /// Below this card width the card drops to a smaller year and a one-line title.
+    private static let compactWidth: CGFloat = 140
+
     private func card(_ entry: QuizTimelineEntry, width: CGFloat, highlighted: Bool) -> some View {
-        HStack(spacing: 12) {
+        let compact = width < Self.compactWidth
+        return HStack(spacing: 12) {
             if width >= 210 {
                 QuizArtwork(path: entry.imageUrl, side: 64, cornerRadius: 12)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.releaseYear.map { String($0) } ?? "—")
-                    .font(.system(size: 34, weight: .heavy).monospacedDigit())
+                    .font(.system(size: compact ? 26 : 34, weight: .heavy).monospacedDigit())
                     .foregroundStyle(highlighted ? QuizPalette.accent : .white)
                 Text(entry.title ?? "")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: compact ? 18 : 20, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(2)
+                    .lineLimit(compact ? 1 : 2)
                 Text(entry.artist ?? "")
                     .font(.system(size: 17))
                     .foregroundStyle(.white.opacity(0.6))
@@ -283,7 +294,7 @@ struct QuizTimelineStrip: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(14)
+        .padding(compact ? 10 : 14)
         .frame(width: width, height: 136, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -294,6 +305,57 @@ struct QuizTimelineStrip: View {
                 .strokeBorder(highlighted ? QuizPalette.accent : .clear, lineWidth: 3)
         )
         .shadow(color: highlighted ? QuizPalette.accent.opacity(0.5) : .clear, radius: 18)
+    }
+
+    /// Opaque over the strip, fading out at a cut edge; reaches past the top and
+    /// bottom so the highlighted card's glow is not clipped.
+    private func fadeMask(leading: Bool, trailing: Bool) -> some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: leading ? 80 : 0)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: trailing ? 80 : 0)
+        }
+        .padding(.vertical, -40)
+    }
+}
+
+/// Where the timeline strip puts its cards: all of them, centred, when they fit
+/// at `minCardWidth`; otherwise a row that runs past the strip, shifted so the
+/// highlighted card sits as close to the middle as the row's ends allow.
+struct QuizTimelineLayout: Equatable {
+    static let spacing: CGFloat = 12
+    static let minCardWidth: CGFloat = 96
+    static let maxCardWidth: CGFloat = 250
+
+    let cardWidth: CGFloat
+    /// Horizontal position of the row's first card within the strip.
+    let offset: CGFloat
+    /// Whether older entries are cut off on the left.
+    let cutsLeading: Bool
+    /// Whether newer entries are cut off on the right.
+    let cutsTrailing: Bool
+
+    init(count: Int, width: CGFloat, highlightedIndex: Int?) {
+        let slots = CGFloat(max(count, 1))
+        let fitted = (width - Self.spacing * (slots - 1)) / slots
+        let card = min(Self.maxCardWidth, max(Self.minCardWidth, fitted))
+        let rowWidth = card * slots + Self.spacing * (slots - 1)
+        cardWidth = card
+        guard rowWidth > width else {
+            offset = (width - rowWidth) / 2
+            cutsLeading = false
+            cutsTrailing = false
+            return
+        }
+        let centred = highlightedIndex.map {
+            width / 2 - (CGFloat($0) * (card + Self.spacing) + card / 2)
+        }
+        let shift = min(0, max(width - rowWidth, centred ?? 0))
+        offset = shift
+        cutsLeading = shift < 0
+        cutsTrailing = shift + rowWidth > width
     }
 }
 

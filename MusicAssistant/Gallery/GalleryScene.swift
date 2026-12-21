@@ -50,6 +50,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case quizTriviaReveal = "quiz-trivia-reveal"
     case quizTimelineAnswering = "quiz-timeline-answering"
     case quizTimelineReveal = "quiz-timeline-reveal"
+    case quizTimelineAnsweringLong = "quiz-timeline-answering-long"
+    case quizTimelineRevealLong = "quiz-timeline-reveal-long"
     case quizTitleRevealAnswering = "quiz-title-reveal-answering"
     case quizTitleRevealReveal = "quiz-title-reveal-reveal"
     case quizGenericAnswering = "quiz-generic-answering"
@@ -196,9 +198,9 @@ enum GalleryScene: String, CaseIterable, Sendable {
         case .quizWaiting, .quizPreparing, .quizLobby, .quizLobbyTwo, .quizLobbyTwelve,
             .quizAnswering, .quizReveal, .quizRevealTwo, .quizRevealTwelve, .quizTriviaAnswering,
             .quizTriviaReveal, .quizTimelineAnswering, .quizTimelineReveal,
-            .quizTitleRevealAnswering, .quizTitleRevealReveal, .quizGenericAnswering,
-            .quizGenericReveal, .quizFinished, .quizFinishedTwo, .quizFinishedTwelve,
-            .quizFinishedNoWinner:
+            .quizTimelineAnsweringLong, .quizTimelineRevealLong, .quizTitleRevealAnswering,
+            .quizTitleRevealReveal, .quizGenericAnswering, .quizGenericReveal, .quizFinished,
+            .quizFinishedTwo, .quizFinishedTwelve, .quizFinishedNoWinner:
             let model = MusicQuizDashboardModel()
             model.applyInitialState(try quizState(now: now))
             return GalleryState(phase: .showingDashboard(.musicQuiz), musicQuiz: model)

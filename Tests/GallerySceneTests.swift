@@ -98,6 +98,18 @@ struct GallerySceneTests {
             let quiz = try #require(state.musicQuiz)
             #expect(quiz.currentRound?.revealedEntry?.releaseYear == 1997)
             #expect(quiz.standings.first { $0.name == "Alice" }?.roundPoints == 1250)
+        case .quizTimelineAnsweringLong, .quizTimelineRevealLong:
+            let quiz = try #require(state.musicQuiz)
+            let timeline = try #require(quiz.currentRound?.timeline)
+            #expect(timeline.count == 21)
+            #expect(quiz.screen == (scene == .quizTimelineRevealLong ? .reveal : .answering))
+            #expect(
+                quiz.currentRound?.revealedEntry
+                    == (scene == .quizTimelineRevealLong ? timeline[19] : nil)
+            )
+            if scene == .quizTimelineRevealLong {
+                #expect(quiz.standings.first { $0.name == "Bob" }?.roundPoints == 1000)
+            }
         case .quizTitleRevealAnswering:
             let quiz = try #require(state.musicQuiz)
             #expect(quiz.answerType == .hintText)
