@@ -52,7 +52,6 @@ struct MusicQuizDashboardModelTests {
         #expect(model.gameName == "Friday Night Quiz")
         #expect(model.quizType == "guess_the_song")
         #expect(model.roundCount == 5)
-        #expect(model.playerCount == 2)
         #expect(model.leaderboard.map(\.name) == ["Alice", "Bob"])
         #expect(model.currentRound == nil)
     }
@@ -65,7 +64,7 @@ struct MusicQuizDashboardModelTests {
         )
         // No event has been applied — everything below comes from the fetch.
         #expect(model.phase == .answering)
-        #expect(model.roundLabel == "Round 3 of 5")
+        #expect(model.currentRound?.roundIndex == 2)
         #expect(model.currentRound?.question == "Who sang this in 1975?")
         #expect(
             model.currentRound?.suggestions?.map(\.label) == [
@@ -73,7 +72,6 @@ struct MusicQuizDashboardModelTests {
             ]
         )
         #expect(model.currentRound?.deadline == 1_753_221_030.0)
-        #expect(model.playerCount == 2)
         #expect(model.leaderboard.map(\.name) == ["Alice", "Bob"])
         #expect(model.leaderboard.first?.answered == true)
         // Unrevealed: the correct option stays protected.
@@ -87,7 +85,6 @@ struct MusicQuizDashboardModelTests {
         #expect(model.hasSnapshot)
         #expect(model.state == nil)
         #expect(model.phase == .unknown)
-        #expect(model.playerCount == 0)
     }
 
     @Test("state reduces through answering, reveal, scores and finished")
@@ -99,7 +96,7 @@ struct MusicQuizDashboardModelTests {
         #expect(model.phase == .answering)
         #expect(model.currentRound?.suggestions?.count == 4)
         #expect(model.currentRound?.correctSuggestionId == nil)
-        #expect(model.roundLabel == "Round 3 of 5")
+        #expect(model.currentRound?.roundIndex == 2)
 
         model.apply(event: updated("reveal"))
         #expect(model.phase == .reveal)

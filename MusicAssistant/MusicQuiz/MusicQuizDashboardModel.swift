@@ -86,8 +86,6 @@ public final class MusicQuizDashboardModel {
 
     public var roundCount: Int { state?.roundCount ?? 0 }
 
-    public var playerCount: Int { state?.players.count ?? 0 }
-
     /// Lobby-countdown deadline (epoch seconds) when a replay is scheduled.
     public var autoStartAt: Double? { state?.autoStartAt }
 
@@ -111,16 +109,6 @@ public final class MusicQuizDashboardModel {
     public var isFinalRound: Bool {
         guard let round = currentRound else { return false }
         return round.roundIndex + 1 >= roundCount
-    }
-
-    /// Human 1-based round label, e.g. "Round 3 of 5".
-    public var roundLabel: String? {
-        guard let round = currentRound else { return nil }
-        let total = roundCount
-        if total > 0 {
-            return "Round \(round.roundIndex + 1) of \(total)"
-        }
-        return "Round \(round.roundIndex + 1)"
     }
 
     /// Players ordered for a leaderboard: highest score first, ties in join order.
