@@ -300,6 +300,22 @@ struct NowPlayingModelTests {
         #expect(model.presentation.playbackState == .paused)
     }
 
+    @Test("a player that moves back to its queue takes the queue's position")
+    func backToQueueReanchors() {
+        let model = makeExternalSourceModel()
+        func event(_ kind: MAEventType, _ json: String) -> EventMessage {
+            EventMessage(
+                event: kind, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+            )
+        }
+        // The queue reports first, while the player still names the other source.
+        model.apply(event: event(.queueUpdated, WireFixtures.playerQueueJSON(elapsed: 7)), now: now)
+        model.apply(event: event(.playerUpdated, WireFixtures.playerJSON()), now: now)
+        #expect(model.presentation.title == "Live Title")
+        #expect(model.anchor?.elapsed(at: now) == 7)
+    }
+
     @Test("a player that moves to an external source shows what it reports right away")
     func externalSourceAfterPlayerUpdate() {
         let model = makeModel()

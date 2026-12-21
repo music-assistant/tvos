@@ -165,13 +165,16 @@ public final class NowPlayingModel {
             guard event.objectId == playerId else { return }
             guard let updated: Player = event.decodeData() else { return }
             let previousSource = player?.activeSource
+            let wasOnQueue = activeQueue != nil
             player = updated
             if updated.activeSource != previousSource, updated.activeSource != targetQueueId,
                 updated.activeSource != nil || targetQueueId != playerId
             {
                 needsResync = true
             }
-            if activeQueue == nil {
+            // The player's media drives the timeline while no queue plays; a move
+            // back to the queue takes the queue's position.
+            if activeQueue == nil || !wasOnQueue {
                 reanchor(now: now)
                 clearOptimisticState()
             }
