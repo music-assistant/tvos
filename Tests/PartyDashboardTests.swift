@@ -372,6 +372,28 @@ struct PartyLyricsStateTests {
         #expect(lyrics.lines.map(\.text) == ["Hi"])
     }
 
+    @Test("a song change near the queue start asks for the new lyrics and hides the old ones")
+    func songChangeAtQueueStart() {
+        let model = PartyFixtures.model(
+            config: WireFixtures.partyConfigJSON(karaokeMode: true), currentIndex: 0
+        )
+        PartyFixtures.applyWindow(model, 0...5)
+        model.applyLyrics(TrackLyrics(synced: "[00:01.00]Hi"), itemId: "qi0")
+        model.apply(event: PartyFixtures.queueEvent(PartyFixtures.queueJSON(currentIndex: 1)))
+        #expect(model.currentEntry?.id == "qi1")
+        #expect(model.pendingWork == .lyrics)
+        #expect(model.currentLyrics == .none)
+    }
+
+    @Test("a song without a track to look lyrics up for asks for no lyrics work")
+    func noLookupWithoutTrack() {
+        let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))
+        // Before the slice arrives only the snapshot's item is known, without its track.
+        model.apply(event: PartyFixtures.queueEvent(PartyFixtures.queueJSON()))
+        #expect(model.currentEntry?.id == "qi5")
+        #expect(model.pendingWork == .queue)
+    }
+
     @Test("lyrics for a song that is no longer current are dropped")
     func staleLyrics() {
         let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))

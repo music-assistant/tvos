@@ -11,7 +11,7 @@ struct PartyLyricsView: View {
 
     var body: some View {
         Group {
-            switch model.lyrics {
+            switch model.currentLyrics {
             case .loaded(_, let lyrics?):
                 KaraokeLinesView(
                     lyrics: lyrics,

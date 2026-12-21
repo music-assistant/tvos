@@ -199,15 +199,23 @@ public final class PartyDashboardModel {
 
     // MARK: - Lyrics
 
-    /// The current song when its lyrics are wanted and neither loaded nor loading.
-    public var entryNeedingLyrics: PartyQueueEntry? {
-        guard isKaraoke, let entry = currentEntry else { return nil }
+    /// The lyrics state of the current song; `.none` while the state belongs to
+    /// another song.
+    public var currentLyrics: LyricsState {
         switch lyrics {
         case .loading(let itemId), .loaded(let itemId, _):
-            if itemId == entry.id { return nil }
+            return itemId == currentEntry?.id ? lyrics : .none
         case .none:
-            break
+            return .none
         }
+    }
+
+    /// The current song when its lyrics are wanted, can be had and are neither
+    /// loaded nor loading.
+    public var entryNeedingLyrics: PartyQueueEntry? {
+        guard isKaraoke, let entry = currentEntry, currentLyrics == .none else { return nil }
+        // Only the queue slice carries the track to look lyrics up for.
+        if entry.isTrack, entry.embeddedLyrics.isEmpty, entry.mediaItemJSON == nil { return nil }
         return entry
     }
 
@@ -242,6 +250,9 @@ public final class PartyDashboardModel {
         if let playback, playback.needsResync {
             playback.clearResyncFlag()
             pendingWork.insert(.playback)
+        }
+        if entryNeedingLyrics != nil {
+            pendingWork.insert(.lyrics)
         }
     }
 
@@ -297,6 +308,8 @@ public struct PartySyncWork: OptionSet, Sendable {
     public static let playback = PartySyncWork(rawValue: 1 << 2)
     /// The queue slice around the current song.
     public static let queue = PartySyncWork(rawValue: 1 << 3)
+    /// The current song's lyrics.
+    public static let lyrics = PartySyncWork(rawValue: 1 << 4)
 }
 
 /// A slice of the party queue.
