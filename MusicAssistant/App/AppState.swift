@@ -389,7 +389,7 @@ final class AppState: DashboardRouterDelegate {
         do {
             let state = try await client.publicState()
             guard musicQuiz === model else { return }
-            model.applyInitialState(state)
+            model.applyInitialState(state, serverOffset: serverOffset)
             updateIdleTimer()
         } catch {
             Log.dashboard.warning("Quiz snapshot fetch failed: \(error)")
@@ -477,7 +477,7 @@ final class AppState: DashboardRouterDelegate {
         }
         if let quiz = musicQuiz {
             // A removed game ends a cast; one opened from home waits for the next game.
-            if quiz.apply(event: event) {
+            if quiz.apply(event: event, serverOffset: serverOffset) {
                 router.hide()
             }
             return
