@@ -385,7 +385,7 @@ struct PartyLyricsStateTests {
         #expect(karaoke.entryNeedingLyrics == nil)
         karaoke.applyLyrics(TrackLyrics(synced: "[00:01.00]Hi"), itemId: "qi5")
         #expect(karaoke.entryNeedingLyrics == nil)
-        guard case .loaded("qi5", let lyrics?) = karaoke.lyrics else {
+        guard case .loaded("qi5", .synced(let lyrics)) = karaoke.lyrics else {
             Issue.record("expected loaded lyrics")
             return
         }
@@ -422,11 +422,19 @@ struct PartyLyricsStateTests {
         #expect(model.lyrics == .none)
     }
 
-    @Test("a song without synced lyrics loads as no lyrics")
-    func noSyncedLyrics() {
+    @Test("untimed lyrics load as their non-blank lines")
+    func plainLyrics() {
         let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))
         PartyFixtures.applyWindow(model, 3...8)
-        model.applyLyrics(TrackLyrics(plain: "Just words"), itemId: "qi5")
+        model.applyLyrics(TrackLyrics(plain: "Just words\n\n  More words \n"), itemId: "qi5")
+        #expect(model.lyrics == .loaded(itemId: "qi5", .plain(["Just words", "More words"])))
+    }
+
+    @Test("a song without lyrics loads as no lyrics")
+    func noLyrics() {
+        let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))
+        PartyFixtures.applyWindow(model, 3...8)
+        model.applyLyrics(TrackLyrics(), itemId: "qi5")
         #expect(model.lyrics == .loaded(itemId: "qi5", nil))
     }
 }

@@ -81,7 +81,7 @@ struct PartyDashboardSyncTests {
         #expect(await server.commands.last == "metadata/get_track_lyrics")
         let args = try #require(await server.sent.last?.args)
         #expect(args["track"]?["item_id"]?.stringValue == "qi5-track")
-        guard case .loaded("qi5", let lyrics?) = model.lyrics else {
+        guard case .loaded("qi5", .synced(let lyrics)) = model.lyrics else {
             Issue.record("Expected loaded lyrics, got \(model.lyrics)")
             return
         }

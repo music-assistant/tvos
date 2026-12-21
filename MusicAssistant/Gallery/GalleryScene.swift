@@ -45,6 +45,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case partyKaraoke = "party-karaoke"
     case partyKaraokeIntro = "party-karaoke-intro"
     case partyKaraokeNoLyrics = "party-karaoke-no-lyrics"
+    case partyKaraokePlainLyrics = "party-karaoke-plain-lyrics"
     case partyKaraokeNoGuests = "party-karaoke-no-guests"
     case quizWaiting = "quiz-waiting"
     case quizPreparing = "quiz-preparing"
@@ -183,7 +184,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
             )
         case .party, .partyNoGuests, .partyPaused, .partyEmpty, .partyNoAccess,
             .partyLongTitles, .partySwapped, .partyKaraoke, .partyKaraokeIntro,
-            .partyKaraokeNoLyrics, .partyKaraokeNoGuests:
+            .partyKaraokeNoLyrics, .partyKaraokePlainLyrics, .partyKaraokeNoGuests:
             return try partyState(now: now)
         case .quizWaiting, .quizPreparing, .quizLobby, .quizLobbyTwo, .quizLobbyTwelve,
             .quizAnswering, .quizReveal, .quizRevealTwo, .quizRevealTwelve, .quizTriviaAnswering,

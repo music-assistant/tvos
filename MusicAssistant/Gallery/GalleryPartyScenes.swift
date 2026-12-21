@@ -13,7 +13,8 @@ extension GalleryScene {
                 ? now.addingTimeInterval(-PartyDashboardModel.burnInSwapInterval - 1) : now
         )
         let karaoke = [
-            .partyKaraoke, .partyKaraokeIntro, .partyKaraokeNoLyrics, .partyKaraokeNoGuests,
+            .partyKaraoke, .partyKaraokeIntro, .partyKaraokeNoLyrics, .partyKaraokePlainLyrics,
+            .partyKaraokeNoGuests,
         ].contains(self)
         var config = WireFixtures.partyConfigJSON(
             partyName: "Rooftop Party", karaokeMode: karaoke, enableSkipSong: true,
@@ -62,13 +63,14 @@ extension GalleryScene {
             generation: party.beginQueueFetch()
         )
         if karaoke, let entry = party.currentEntry {
-            let lyrics: String? =
+            let lyrics =
                 switch self {
-                case .partyKaraokeNoLyrics: nil
-                case .partyKaraokeIntro: Self.lateStartLyrics
-                default: Self.sunsetParadeLyrics
+                case .partyKaraokeNoLyrics: TrackLyrics()
+                case .partyKaraokeIntro: TrackLyrics(synced: Self.lateStartLyrics)
+                case .partyKaraokePlainLyrics: TrackLyrics(plain: Self.plainLyrics)
+                default: TrackLyrics(synced: Self.sunsetParadeLyrics)
                 }
-            party.applyLyrics(TrackLyrics(synced: lyrics), itemId: entry.id)
+            party.applyLyrics(lyrics, itemId: entry.id)
         }
         return GalleryState(phase: .showingDashboard(.party), partyDashboard: party)
     }
@@ -80,6 +82,7 @@ extension GalleryScene {
         switch self {
         case .partyKaraokeIntro: 2
         case .partyKaraoke, .partyKaraokeNoGuests: 31.2
+        case .partyKaraokePlainLyrics: 100
         default: 61
         }
     }
@@ -131,6 +134,29 @@ extension GalleryScene {
         [00:47.90]
         [00:56.20]Golden hour, golden light
         [01:00.60]Turn the music up tonight
+        """
+
+    /// Untimed lyrics for the plain lyrics scene.
+    private static let plainLyrics = """
+        Streetlights hum a borrowed tune
+        Paper lanterns chase the moon
+        Every rooftop holds its breath
+        Waiting for the sun to set
+
+        So come on down to the sunset parade
+        Dancing in the colours that the evening made
+        Hold my hand, we're never too late
+        For the sunset parade
+
+        Golden hour, golden light
+        Turn the music up tonight
+        Every window, every street
+        Moving to the same old beat
+
+        So come on down to the sunset parade
+        Dancing in the colours that the evening made
+        Hold my hand, we're never too late
+        For the sunset parade
         """
 
     /// LRC lyrics whose singing starts late enough for the song intro to show.
