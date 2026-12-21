@@ -78,14 +78,27 @@ struct PartyDashboardSyncTests {
         #expect(model.pendingWork == .lyrics)
 
         await PartyDashboardSync.run(model, client: client)
-        #expect(await server.commands.last == "metadata/get_track_lyrics")
-        let args = try #require(await server.sent.last?.args)
-        #expect(args["track"]?["item_id"]?.stringValue == "qi5-track")
         guard case .loaded("qi5", .synced(let lyrics)) = model.lyrics else {
             Issue.record("Expected loaded lyrics, got \(model.lyrics)")
             return
         }
         #expect(lyrics.lines.map(\.text) == ["Hello sunset"])
+    }
+
+    @Test("In karaoke mode the next song's lyrics are looked up once after the current one's")
+    func warmNextLyrics() async {
+        let server = server(karaoke: true)
+        let model = PartyDashboardModel()
+        let client = PartyDashboardClient(connection: server)
+        await PartyDashboardSync.refresh(model, client: client)
+        await PartyDashboardSync.run(model, client: client)
+        model.requestWork(.queue)
+        await PartyDashboardSync.run(model, client: client)
+
+        let lookups = await server.sent.filter { $0.command == "metadata/get_track_lyrics" }
+        #expect(lookups.map { $0.args?["track"]?["item_id"]?.stringValue } == [
+            "qi5-track", "qi6-track",
+        ])
     }
 
     @Test("Queue events refetch only the queue slice")

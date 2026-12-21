@@ -73,6 +73,7 @@ public final class PartyDashboardModel {
     public private(set) var pendingWork: PartySyncWork = []
 
     @ObservationIgnored private var queueFetchGeneration = 0
+    @ObservationIgnored private var warmedLyricsItemIds: Set<String> = []
 
     public init(burnInEpoch: Date = Date()) {
         self.burnInEpoch = burnInEpoch
@@ -235,6 +236,18 @@ public final class PartyDashboardModel {
         // Only the queue slice carries the track to look lyrics up for.
         if entry.isTrack, entry.embeddedLyrics.isEmpty, entry.mediaItemJSON == nil { return nil }
         return entry
+    }
+
+    /// The next song, once per song, when its lyrics should be looked up ahead
+    /// so the server has them ready when it starts: a track without lyrics of
+    /// its own, once the current song's lyrics are settled.
+    public func takeEntryToWarmLyrics() -> PartyQueueEntry? {
+        guard isKaraoke, case .loaded = currentLyrics,
+            let next = stack.first(where: { $0.role == .next(1) })?.entry,
+            next.isTrack, next.embeddedLyrics.isEmpty, next.mediaItemJSON != nil,
+            warmedLyricsItemIds.insert(next.id).inserted
+        else { return nil }
+        return next
     }
 
     /// Mark the lyrics of `itemId` as being fetched.

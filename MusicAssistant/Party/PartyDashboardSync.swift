@@ -21,6 +21,7 @@ enum PartyDashboardSync {
     static func run(_ model: PartyDashboardModel, client: PartyDashboardClient) async {
         await load(model.takePendingWork(), model: model, client: client)
         await loadLyricsIfNeeded(model, client: client)
+        await warmNextLyrics(model, client: client)
     }
 
     // MARK: - Private
@@ -127,5 +128,15 @@ enum PartyDashboardSync {
             Log.dashboard.warning("Party lyrics fetch failed: \(error)")
             model.applyLyrics(TrackLyrics(), itemId: entry.id)
         }
+    }
+
+    /// Look up the next song's lyrics once; the server keeps what it finds.
+    private static func warmNextLyrics(
+        _ model: PartyDashboardModel, client: PartyDashboardClient
+    ) async {
+        guard let entry = model.takeEntryToWarmLyrics(), let track = entry.mediaItemJSON else {
+            return
+        }
+        _ = try? await client.trackLyrics(track: track)
     }
 }

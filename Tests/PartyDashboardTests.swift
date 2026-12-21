@@ -414,6 +414,39 @@ struct PartyLyricsStateTests {
         #expect(model.pendingWork == .queue)
     }
 
+    @Test("the next song's lyrics are warmed once, after the current song's are settled")
+    func warmNext() {
+        let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))
+        PartyFixtures.applyWindow(model, 3...8)
+        #expect(model.takeEntryToWarmLyrics() == nil)
+        model.applyLyrics(TrackLyrics(), itemId: "qi5")
+        #expect(model.takeEntryToWarmLyrics()?.id == "qi6")
+        #expect(model.takeEntryToWarmLyrics() == nil)
+    }
+
+    @Test("a next song with lyrics of its own is not warmed")
+    func noWarmWithOwnLyrics() throws {
+        let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))
+        let next = try JSONDecoder().decode(
+            PartyQueueEntry.self,
+            from: Data(
+                WireFixtures.partyQueueItemJSON(
+                    queueItemId: "qi6", index: 6, title: "Song 6",
+                    metadata: #"{"images":[],"lyrics":"Own words"}"#
+                ).utf8
+            )
+        )
+        model.applyQueueWindow(
+            PartyQueueWindow(
+                queueId: PartyFixtures.queueId, offset: 3,
+                entries: PartyFixtures.entries(3...5) + [next] + PartyFixtures.entries(7...8)
+            ),
+            generation: model.beginQueueFetch()
+        )
+        model.applyLyrics(TrackLyrics(), itemId: "qi5")
+        #expect(model.takeEntryToWarmLyrics() == nil)
+    }
+
     @Test("lyrics for a song that is no longer current are dropped")
     func staleLyrics() {
         let model = PartyFixtures.model(config: WireFixtures.partyConfigJSON(karaokeMode: true))
