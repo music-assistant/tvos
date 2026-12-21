@@ -243,7 +243,7 @@ struct AppTransportWiringTests {
     func permissionEndsWithSession() {
         let appState = makeAppState(role: "user")
         #expect(appState.canControlPlayers)
-        appState.dismissToIdle()
+        appState.dismissToHome()
         #expect(!appState.canControlPlayers)
     }
 

@@ -25,7 +25,11 @@ struct PlayerPickerModelTests {
         model.applySnapshot(
             players: [
                 decodePlayer(WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen")),
-                decodePlayer(WireFixtures.playerJSON(playerId: "bedroom", name: "Bedroom")),
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "bedroom", name: "Bedroom", hasCurrentMedia: false
+                    )
+                ),
                 decodePlayer(
                     WireFixtures.playerJSON(playerId: "hidden", name: "Hidden", hideInUI: true)
                 ),
@@ -70,6 +74,101 @@ struct PlayerPickerModelTests {
         #expect(kitchen?.nowPlayingLine == "Live Artist — Live Title")
         let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
         #expect(bedroom?.nowPlayingLine == nil)
+    }
+
+    @Test("entries carry the title, artist and artwork a home screen card shows")
+    func entryCardDetails() {
+        let model = makePopulatedModel()
+        let origin = URL(string: "http://192.168.1.10:8095")!
+        let kitchen = model.entries(selectedPlayerId: nil).first { $0.playerId == "kitchen" }
+        #expect(kitchen?.title == "Live Title")
+        #expect(kitchen?.artist == "Live Artist")
+        #expect(kitchen?.artworkURL(origin: origin, size: 512) != nil)
+        let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
+        #expect(bedroom?.title == nil)
+        #expect(bedroom?.artworkURL(origin: origin, size: 512) == nil)
+    }
+
+    @Test("a player on an external source shows what the player reports, not its idle queue")
+    func entryFromPlayerMedia() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "den", activeSource: "spotify_connect", name: "Den"
+                    )
+                )
+            ],
+            // The server keeps the player's own queue, inactive and idle, with its last item.
+            queues: [
+                decodeQueue(
+                    WireFixtures.playerQueueJSON(queueId: "den", state: "idle", active: false)
+                )
+            ]
+        )
+        let origin = URL(string: "http://192.0.2.10:8095")!
+        let den = model.entries(selectedPlayerId: nil).first
+        #expect(den?.playbackState == .playing)
+        #expect(den?.title == "Song Title")
+        #expect(den?.artist == "Artist One")
+        #expect(den?.nowPlayingLine == "Artist One — Song Title")
+        #expect(
+            den?.artworkURL(origin: origin, size: 512)
+                == URL(string: "http://192.0.2.10:8095/imageproxy/cc33dd44?size=512")
+        )
+    }
+
+    @Test("a player that moves to an external source shows what it reports, without a queue update")
+    func externalSourceAfterPlayerUpdate() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(WireFixtures.playerJSON(playerId: "den", state: "idle", name: "Den"))
+            ],
+            // Stopped earlier: the queue keeps its last item and stays active and idle.
+            queues: [decodeQueue(WireFixtures.playerQueueJSON(queueId: "den", state: "idle"))]
+        )
+        #expect(model.entries(selectedPlayerId: nil).first?.playbackState == .idle)
+
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "den",
+                data: jsonValue(
+                    WireFixtures.playerJSON(
+                        playerId: "den", activeSource: "spotify_connect", name: "Den"
+                    )
+                )
+            )
+        )
+        let den = model.entries(selectedPlayerId: nil).first
+        #expect(den?.playbackState == .playing)
+        #expect(den?.nowPlayingLine == "Artist One — Song Title")
+    }
+
+    @Test("a synced player shows the queue of its group leader")
+    func syncedPlayerFollowsLeader() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen")),
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "bedroom", activeSource: "kitchen", name: "Bedroom",
+                        hasCurrentMedia: false
+                    )
+                ),
+            ],
+            queues: [
+                decodeQueue(WireFixtures.playerQueueJSON(queueId: "kitchen")),
+                decodeQueue(
+                    WireFixtures.playerQueueJSON(queueId: "bedroom", state: "idle", active: false)
+                ),
+            ]
+        )
+        let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
+        #expect(bedroom?.playbackState == .playing)
+        #expect(bedroom?.nowPlayingLine == "Live Artist — Live Title")
     }
 
     @Test("the displayed player stays listed even when it stops passing the filter")

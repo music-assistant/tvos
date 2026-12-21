@@ -15,6 +15,38 @@ struct FakeAuthenticator: MAAuthenticating {
     }
 }
 
+/// An authenticator that succeeds only once `release()` is called.
+actor GatedAuthenticator: MAAuthenticating {
+    private var waiter: CheckedContinuation<Void, Never>?
+
+    /// Whether an authentication is waiting for `release()`.
+    var isWaiting: Bool { waiter != nil }
+
+    func authenticate(
+        connection: any MACommandSending, serverInfo: ServerInfo
+    ) async throws -> AuthOutcome {
+        await withCheckedContinuation { waiter = $0 }
+        return AuthOutcome(mode: .guest, token: "guest-jwt")
+    }
+
+    func release() {
+        waiter?.resume()
+        waiter = nil
+    }
+}
+
+/// A flag set from a `@Sendable` closure.
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isSet = false
+
+    var value: Bool { lock.withLock { isSet } }
+
+    func set() {
+        lock.withLock { isSet = true }
+    }
+}
+
 @Suite("Managed session (reconnect + snapshot ordering)")
 struct SessionTests {
     private let origin = URL(string: "http://192.168.1.10:8095")!
@@ -128,6 +160,33 @@ struct SessionTests {
         #expect(connected)
         #expect(transport.openCount == 2)
         await session.stop()
+    }
+
+    @Test("a stop during authentication closes the connection without running the snapshot hook")
+    func stopDuringAuthentication() async throws {
+        let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
+        let authenticator = GatedAuthenticator()
+        let hookRan = LockedFlag()
+        let session = MASession(
+            origin: origin,
+            transport: MockTransport(connections: [connection]),
+            authenticator: authenticator,
+            backoffDelay: { _ in 0 },
+            snapshotHook: { _, _ in hookRan.set() }
+        )
+        await session.start()
+        for _ in 0..<300 where await !authenticator.isWaiting {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await authenticator.isWaiting)
+
+        await session.stop()
+        await authenticator.release()
+        for _ in 0..<300 where !connection.isClosed {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(connection.isClosed)
+        #expect(!hookRan.value)
     }
 
     @Test("permanent auth failure stops the session without retrying")

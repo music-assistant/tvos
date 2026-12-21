@@ -1,15 +1,33 @@
 import Foundation
 import MusicAssistantKit
 
-/// One selectable row in the player picker.
+/// One player in a player list (the Now Playing picker, the home screen cards).
 public struct PlayerListEntry: Identifiable, Sendable, Equatable {
     public let playerId: String
     public let name: String
     public let playbackState: PlaybackState
-    /// "Artist — Title" of what the player is on, if anything.
-    public let nowPlayingLine: String?
+    /// Title of what the player is on, if anything.
+    public let title: String?
+    public let artist: String?
+    /// The current queue item, for the artwork.
+    let currentItem: QueueItem?
+    /// What the player reports it plays, for the artwork of an external source.
+    let currentMedia: PlayerMedia?
 
     public var id: String { playerId }
+
+    /// "Artist — Title" of what the player is on, if anything.
+    public var nowPlayingLine: String? {
+        guard let title else { return nil }
+        return artist.map { "\($0) — \(title)" } ?? title
+    }
+
+    /// Artwork of what the player is on, resolved against the server origin.
+    public func artworkURL(origin: URL, size: Int) -> URL? {
+        ImageURLBuilder.artworkURL(
+            item: currentItem, playerMedia: currentMedia, origin: origin, size: size
+        )
+    }
 }
 
 /// State source for the player picker: keeps the players/queues known from the
@@ -79,21 +97,22 @@ public final class PlayerPickerModel {
     }
 
     private func entry(for player: Player) -> PlayerListEntry {
-        // Follow the player's active MA queue (group leader) like Now Playing does.
-        let queue = player.activeSource.flatMap { queues[$0] } ?? queues[player.playerId]
+        // On an external source the player plays no queue and reports its media itself.
+        let queue = player.playingQueue(in: queues)
         let item = queue?.currentItem
+        let media = player.currentMedia
         let streamMeta = item?.streamdetails?.streamMetadata
-        let title = streamMeta?.title ?? item?.mediaItem?.name ?? item?.name
-        let artist = streamMeta?.artist ?? item?.mediaItem?.artistNames
-        var line: String?
-        if let title, !title.isEmpty {
-            line = artist.map { "\($0) — \(title)" } ?? title
-        }
+        let title = streamMeta?.title ?? item?.mediaItem?.name ?? item?.name ?? media?.title
+        let artist = streamMeta?.artist ?? item?.mediaItem?.artistNames ?? media?.artist
+        let hasTitle = title.map { !$0.isEmpty } ?? false
         return PlayerListEntry(
             playerId: player.playerId,
             name: player.name ?? player.playerId,
             playbackState: queue?.state ?? player.playbackState,
-            nowPlayingLine: line
+            title: hasTitle ? title : nil,
+            artist: hasTitle ? artist : nil,
+            currentItem: item,
+            currentMedia: media
         )
     }
 }

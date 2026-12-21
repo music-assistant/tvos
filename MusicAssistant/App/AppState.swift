@@ -6,12 +6,14 @@ import UIKit
 /// Top-level presentation state of the app.
 public enum AppPhase: Equatable {
     case setup
-    case idle
+    case home
     case connecting
     case showingDashboard(DashboardType)
     case reconnecting
     case error(message: String)
-    case unsupported(reason: String)
+    /// A cast or server this app cannot show; `savedServer` when the reason is
+    /// the saved server, which can then be signed out of.
+    case unsupported(reason: String, savedServer: Bool)
 }
 
 /// Persisted (non-secret) configuration of the selected server.
@@ -21,8 +23,12 @@ public struct ConfiguredServer: Equatable, Sendable {
     public let name: String
 }
 
-/// Central state machine: routes launch intents, owns the dashboard session
+/// Central state machine: routes launch intents, owns the one session at a time
 /// (connection, auth, snapshot, events) and drives which screen is visible.
+///
+/// On home, and in a dashboard opened from home, that is the home session to the
+/// saved server, signed in with the stored token. A cast replaces it with the
+/// cast's own session; when the cast ends the home session starts again.
 @MainActor
 @Observable
 final class AppState: DashboardRouterDelegate {
@@ -49,23 +55,37 @@ final class AppState: DashboardRouterDelegate {
     /// and until a session has signed in, so Now Playing then offers no transport
     /// controls.
     public private(set) var canControlPlayers = false
+    /// The home screen's state while the home session runs: on home and in a
+    /// dashboard opened from home. Nil without a saved server and during a cast.
+    public private(set) var home: HomeModel?
     private(set) var activeServerOrigin: URL?
 
     private let tokenStore: any TokenStore
     private let defaults: UserDefaults
     private let identityProbe: ServerIdentityProbe
+    private let transport: any MATransportConnecting
+    private let setIdleTimerDisabled: @MainActor (Bool) -> Void
     private var session: MASession?
     private var sessionTasks: [Task<Void, Never>] = []
     private var lastIntent: LaunchIntent?
+    /// Advanced by every open and close from home, so an open still waiting for
+    /// its snapshot knows a later one superseded it.
+    private var homeNavigation = 0
 
     init(
         tokenStore: any TokenStore = KeychainTokenStore(),
         defaults: UserDefaults = .standard,
-        identityProbe: ServerIdentityProbe = ServerIdentityProbe()
+        identityProbe: ServerIdentityProbe = ServerIdentityProbe(),
+        transport: any MATransportConnecting = URLSessionWebSocketTransport(),
+        setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
+            UIApplication.shared.isIdleTimerDisabled = $0
+        }
     ) {
         self.tokenStore = tokenStore
         self.defaults = defaults
         self.identityProbe = identityProbe
+        self.transport = transport
+        self.setIdleTimerDisabled = setIdleTimerDisabled
         self.router.delegate = self
         #if DEBUG
         if let galleryState = GalleryScene.launchState() {
@@ -80,7 +100,7 @@ final class AppState: DashboardRouterDelegate {
             clearConfiguredServer()
         }
         #endif
-        phase = configuredServer == nil ? .setup : .idle
+        enterHome()
         #if DEBUG
         // Test hook: deliver a launch URI from the command line, bypassing the
         // system open-URL confirmation dialog in UI/simulator testing.
@@ -134,14 +154,11 @@ final class AppState: DashboardRouterDelegate {
     }
 
     public func routerHideDashboard() {
-        teardownSession()
-        setPhase(configuredServer == nil ? .setup : .idle)
+        enterHome()
     }
 
     public func routerEnterUnsupported(reason: String) {
-        teardownSession()
-        router.reset()
-        setPhase(.unsupported(reason: reason))
+        enterUnsupported(reason: reason, savedServer: false)
     }
 
     // MARK: - Error/unsupported recovery
@@ -151,14 +168,80 @@ final class AppState: DashboardRouterDelegate {
             router.reset()
             router.handleParseResult(.show(lastIntent))
         } else {
-            dismissToIdle()
+            dismissToHome()
         }
     }
 
-    public func dismissToIdle() {
-        teardownSession()
+    public func dismissToHome() {
         router.reset()
-        setPhase(configuredServer == nil ? .setup : .idle)
+        enterHome()
+    }
+
+    // MARK: - Home
+
+    /// Open Now Playing for a player on the home session.
+    public func openPlayer(_ playerId: String) {
+        openDashboard(.nowPlaying, playerId: playerId, from: .player(playerId))
+    }
+
+    /// Open the Party dashboard on the home session.
+    public func openParty() {
+        openDashboard(.party, playerId: nil, from: .party)
+    }
+
+    /// Open the Music Quiz dashboard on the home session.
+    public func openMusicQuiz() {
+        openDashboard(.musicQuiz, playerId: nil, from: .musicQuiz)
+    }
+
+    /// Leave the visible dashboard (the Menu button): one opened from home
+    /// returns to home on the same session, a cast is dismissed.
+    public func closeDashboard() {
+        guard home != nil else {
+            dismissToHome()
+            return
+        }
+        homeNavigation += 1
+        clearDashboardModels()
+        setPhase(.home)
+    }
+
+    /// Start the home session afresh, e.g. after the server could not be reached.
+    public func retryHome() {
+        enterHome()
+    }
+
+    /// The dashboard type whose state source is live, if any.
+    public var openDashboardType: DashboardType? {
+        if nowPlaying != nil { return .nowPlaying }
+        if partyDashboard != nil { return .party }
+        if musicQuiz != nil { return .musicQuiz }
+        return nil
+    }
+
+    /// Reduce a status of the home session. A server this app cannot work with
+    /// shows the unsupported state. When the server refused the stored token the
+    /// saved sign-in is gone: back to setup to sign in again. Any other failed
+    /// sign-in keeps it, and home shows that the server refused the sign-in.
+    func handleHomeSessionStatus(_ status: MASessionStatus) {
+        home?.apply(status)
+        switch status {
+        case .connected(let info, let auth):
+            if let reason = Self.incompatibility(of: info) {
+                enterUnsupported(reason: reason, savedServer: true)
+                return
+            }
+            applySignIn(auth)
+        case .stopped(.authFailed):
+            // The authenticator removes the token the server refused.
+            guard let server = configuredServer,
+                tokenStore.token(forServer: server.serverId) == nil
+            else { return }
+            signOut()
+            setupError = "The sign-in for \(server.name) is no longer valid. Please sign in again."
+        case .connecting, .reconnecting, .stopped(.requested):
+            break
+        }
     }
 
     // MARK: - Dashboard session
@@ -176,19 +259,9 @@ final class AppState: DashboardRouterDelegate {
                 return
             }
             guard self.router.generation == generation else { return }
-            switch ServerCompatibility.check(info) {
-            case .serverTooOld:
-                self.routerEnterUnsupported(
-                    reason: "The Music Assistant server is too old for this app; please update it"
-                )
+            if let reason = Self.incompatibility(of: info) {
+                self.routerEnterUnsupported(reason: reason)
                 return
-            case .appTooOld:
-                self.routerEnterUnsupported(
-                    reason: "This app is too old for the Music Assistant server; please update it"
-                )
-                return
-            case .compatible:
-                break
             }
             self.launchSession(intent: intent, origin: origin)
         }
@@ -202,23 +275,42 @@ final class AppState: DashboardRouterDelegate {
         let authenticator = DashboardAuthenticator(
             tokenStore: tokenStore, viewerCode: intent.viewerCode
         )
-        let session = MASession(
+        startSession(
             origin: origin,
             authenticator: authenticator,
-            snapshotHook: { [weak self] connection, _ in
+            snapshot: { [weak self] connection in
                 await self?.runSnapshot(connection: connection)
-            }
+            },
+            onStatus: { [weak self] in self?.handleSessionStatus($0) },
+            onEvent: { [weak self] in self?.handleSessionEvent($0) }
+        )
+    }
+
+    /// Create and start the session, delivering its statuses and events to the
+    /// given handlers until it is torn down.
+    private func startSession(
+        origin: URL,
+        authenticator: DashboardAuthenticator,
+        snapshot: @escaping @Sendable (any MACommandSending) async -> Void,
+        onStatus: @escaping @MainActor (MASessionStatus) -> Void,
+        onEvent: @escaping @MainActor (EventMessage) -> Void
+    ) {
+        let session = MASession(
+            origin: origin,
+            transport: transport,
+            authenticator: authenticator,
+            snapshotHook: { connection, _ in await snapshot(connection) }
         )
         self.session = session
 
-        let statusTask = Task { [weak self] in
+        let statusTask = Task {
             for await status in await session.statuses() {
-                self?.handleSessionStatus(status)
+                onStatus(status)
             }
         }
-        let eventTask = Task { [weak self] in
+        let eventTask = Task {
             for await event in await session.events() {
-                self?.handleSessionEvent(event)
+                onEvent(event)
             }
         }
         sessionTasks.append(contentsOf: [statusTask, eventTask])
@@ -269,6 +361,7 @@ final class AppState: DashboardRouterDelegate {
     ) async {
         let client = PartyDashboardClient(connection: connection)
         await PartyDashboardSync.refresh(model, client: client)
+        updateIdleTimer()
         startPartySync(model)
     }
 
@@ -277,7 +370,10 @@ final class AppState: DashboardRouterDelegate {
     private func startPartySync(_ model: PartyDashboardModel) {
         guard partyDashboard === model, !model.pendingWork.isEmpty, let session else { return }
         let client = PartyDashboardClient(connection: session)
-        Task { await PartyDashboardSync.run(model, client: client) }
+        Task {
+            await PartyDashboardSync.run(model, client: client)
+            updateIdleTimer()
+        }
     }
 
     /// Fetch the Music Quiz public state (`music_quiz/public_state`) so the
@@ -294,6 +390,7 @@ final class AppState: DashboardRouterDelegate {
             let state = try await client.publicState()
             guard musicQuiz === model else { return }
             model.applyInitialState(state)
+            updateIdleTimer()
         } catch {
             Log.dashboard.warning("Quiz snapshot fetch failed: \(error)")
             guard musicQuiz === model else { return }
@@ -312,6 +409,7 @@ final class AppState: DashboardRouterDelegate {
             playerPicker?.applySnapshot(players: players, queues: queues)
             guard nowPlaying === model else { return }
             model.applySnapshot(players: players, queues: queues, now: Date())
+            updateIdleTimer()
         } catch {
             Log.dashboard.warning("Snapshot fetch failed: \(error)")
         }
@@ -338,12 +436,7 @@ final class AppState: DashboardRouterDelegate {
             if case .showingDashboard = phase { return }
             if phase != .reconnecting { setPhase(.connecting) }
         case .connected(_, let auth):
-            canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
-            let origin = activeServerOrigin
-            let token = auth.token
-            Task { [artworkLoader] in
-                await artworkLoader.configure(origin: origin, bearerToken: token)
-            }
+            applySignIn(auth)
             if let type = router.activeType {
                 setPhase(.showingDashboard(type))
             }
@@ -370,21 +463,23 @@ final class AppState: DashboardRouterDelegate {
         }
     }
 
-    /// Route a server event into the active dashboard's state source.
+    /// Route a server event into the player list and the active dashboard's
+    /// state source.
     func applyServerEvent(_ event: EventMessage, now: Date = Date()) {
+        defer { updateIdleTimer() }
+        playerPicker?.apply(event: event)
         if let party = partyDashboard {
             party.apply(event: event, now: now)
             startPartySync(party)
             return
         }
         if let quiz = musicQuiz {
-            // A game_removed event returns the dashboard to idle.
+            // A removed game ends a cast; one opened from home waits for the next game.
             if quiz.apply(event: event) {
                 router.hide()
             }
             return
         }
-        playerPicker?.apply(event: event)
         guard let model = nowPlaying else { return }
         model.apply(event: event, now: now)
         if model.needsResync {
@@ -410,6 +505,7 @@ final class AppState: DashboardRouterDelegate {
         playerPicker = nil
         partyDashboard = nil
         musicQuiz = nil
+        home = nil
         activeServerOrigin = nil
         canControlPlayers = false
         Task { await artworkLoader.configure(origin: nil, bearerToken: nil) }
@@ -432,6 +528,7 @@ final class AppState: DashboardRouterDelegate {
         guard playerId != nowPlaying?.playerId else { return }
         let model = NowPlayingModel(playerId: playerId)
         nowPlaying = model
+        home?.lastOpened = .player(playerId)
         guard let session else { return }
         Task { [weak self] in
             await self?.fetchNowPlayingSnapshot(connection: session, model: model)
@@ -523,7 +620,7 @@ final class AppState: DashboardRouterDelegate {
         setupBusy = true
         setupError = nil
         defer { setupBusy = false }
-        let client = MAWebSocketClient()
+        let client = MAWebSocketClient(transport: transport)
         do {
             _ = try await client.connect(origin: origin)
             let deviceName = "Apple TV (\(UIDevice.current.name))"
@@ -540,7 +637,7 @@ final class AppState: DashboardRouterDelegate {
             defaults.set(info.name ?? "Music Assistant", forKey: "server.name")
             pendingServer = nil
             pendingOrigin = nil
-            setPhase(.idle)
+            enterHome()
         } catch let error as LoginError {
             await client.close()
             if case .failed(let message) = error {
@@ -552,16 +649,132 @@ final class AppState: DashboardRouterDelegate {
         }
     }
 
-    public func forgetServer() {
+    /// Sign out: remove the stored token and the saved server, end the session
+    /// and go to setup, where a (different) server can be chosen.
+    public func signOut() {
         if let configured = configuredServer {
             tokenStore.removeToken(forServer: configured.serverId)
         }
         clearConfiguredServer()
-        dismissToIdle()
+        teardownSession()
+        router.reset()
         setPhase(.setup)
     }
 
     // MARK: - Private helpers
+
+    /// Show home on a fresh home session, or setup without a saved server.
+    private func enterHome() {
+        teardownSession()
+        guard let server = configuredServer else {
+            setPhase(.setup)
+            return
+        }
+        let home = HomeModel()
+        self.home = home
+        playerPicker = home.players
+        activeServerOrigin = server.origin
+        setPhase(.home)
+        startSession(
+            origin: server.origin,
+            authenticator: DashboardAuthenticator(tokenStore: tokenStore, viewerCode: nil),
+            snapshot: { [weak self] connection in
+                await self?.runHomeSnapshot(connection: connection)
+            },
+            onStatus: { [weak self] in self?.handleHomeSessionStatus($0) },
+            onEvent: { [weak self] in self?.handleHomeSessionEvent($0) }
+        )
+    }
+
+    /// Show a dashboard on the home session. While connected it appears once its
+    /// snapshot is in, so it never flashes an empty state; otherwise right away,
+    /// filled by the snapshot of the next connect.
+    private func openDashboard(_ type: DashboardType, playerId: String?, from item: HomeModel.Item) {
+        guard phase == .home, let home, let session else { return }
+        home.lastOpened = item
+        homeNavigation += 1
+        let navigation = homeNavigation
+        clearDashboardModels()
+        prepareDashboard(for: type, playerId: playerId)
+        guard home.connection == .connected else {
+            setPhase(.showingDashboard(type))
+            return
+        }
+        Task { [weak self] in
+            await self?.runSnapshot(connection: session)
+            // Skip when something else was opened or closed, or the home session ended meanwhile.
+            guard let self, self.phase == .home, self.home === home,
+                self.homeNavigation == navigation
+            else { return }
+            self.setPhase(.showingDashboard(type))
+        }
+    }
+
+    /// Runs after every (re)connect of the home session: the server's features,
+    /// the players and the open dashboard, if any.
+    private func runHomeSnapshot(connection: any MACommandSending) async {
+        await fetchProviders(connection: connection)
+        // An open Now Playing fetches the players itself, for the picker as well.
+        if nowPlaying == nil {
+            await fetchPlayers(connection: connection)
+        }
+        await runSnapshot(connection: connection)
+    }
+
+    private func fetchPlayers(connection: any MACommandSending) async {
+        guard let picker = playerPicker else { return }
+        do {
+            let players = try await connection.request("players/all", as: [Player].self)
+            let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
+            picker.applySnapshot(players: players, queues: queues)
+        } catch {
+            Log.dashboard.warning("Player list fetch failed: \(error)")
+        }
+    }
+
+    /// Fetch the loaded providers, which tell whether Party and Music Quiz exist.
+    private func fetchProviders(connection: any MACommandSending) async {
+        guard let home else { return }
+        do {
+            home.applyProviders(
+                try await connection.request("providers", as: [ProviderInstance].self)
+            )
+        } catch {
+            Log.dashboard.warning("Provider list fetch failed: \(error)")
+        }
+    }
+
+    private func handleHomeSessionEvent(_ event: EventMessage) {
+        if event.event == .providersUpdated,
+            let providers: [ProviderInstance] = event.decodeData()
+        {
+            home?.applyProviders(providers)
+        }
+        applyServerEvent(event)
+    }
+
+    /// Take over the signed-in user's rights and sign artwork requests with the
+    /// session's token.
+    private func applySignIn(_ auth: AuthOutcome) {
+        canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
+        let origin = activeServerOrigin
+        let token = auth.token
+        Task { [artworkLoader] in
+            await artworkLoader.configure(origin: origin, bearerToken: token)
+        }
+    }
+
+    /// Why this app cannot work with the server, or nil when it can.
+    private static func incompatibility(of info: ServerInfo) -> String? {
+        switch ServerCompatibility.check(info) {
+        case .compatible:
+            nil
+        case .serverTooOld:
+            "The Music Assistant server is too old for this app; please update it"
+        case .appTooOld:
+            "This app is too old for the Music Assistant server; please update it"
+        }
+    }
 
     /// Show an error and end the dashboard session, so the next show intent
     /// starts fresh instead of landing as an idempotent repeat.
@@ -569,6 +782,13 @@ final class AppState: DashboardRouterDelegate {
         teardownSession()
         router.reset()
         setPhase(.error(message: message))
+    }
+
+    /// Show the unsupported state and end the session.
+    private func enterUnsupported(reason: String, savedServer: Bool) {
+        teardownSession()
+        router.reset()
+        setPhase(.unsupported(reason: reason, savedServer: savedServer))
     }
 
     private func clearConfiguredServer() {
@@ -579,15 +799,28 @@ final class AppState: DashboardRouterDelegate {
 
     private func setPhase(_ newPhase: AppPhase) {
         phase = newPhase
-        // Keep the screen awake only while a dashboard is actively displayed.
-        let dashboardVisible: Bool
-        switch newPhase {
+        updateIdleTimer()
+    }
+
+    /// Keep the screen awake while a dashboard shows: a cast always, one opened
+    /// from home only while it has something live.
+    private func updateIdleTimer() {
+        let awake: Bool
+        switch phase {
         case .showingDashboard, .reconnecting:
-            dashboardVisible = nowPlaying != nil || partyDashboard != nil || musicQuiz != nil
+            if home == nil {
+                awake = openDashboardType != nil
+            } else {
+                let now = Date()
+                awake =
+                    nowPlaying?.effectivePlaybackState(now: now) == .playing
+                    || partyDashboard?.playback?.effectivePlaybackState(now: now) == .playing
+                    || musicQuiz?.state != nil
+            }
         default:
-            dashboardVisible = false
+            awake = false
         }
-        UIApplication.shared.isIdleTimerDisabled = dashboardVisible
+        setIdleTimerDisabled(awake)
     }
 }
 
@@ -605,6 +838,7 @@ extension AppState {
         playerPicker = state.playerPicker
         partyDashboard = state.partyDashboard
         musicQuiz = state.musicQuiz
+        home = state.home
         canControlPlayers = state.canControlPlayers
         setPhase(state.phase)
     }

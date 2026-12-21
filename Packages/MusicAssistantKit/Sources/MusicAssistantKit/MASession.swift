@@ -176,6 +176,11 @@ public actor MASession: MACommandSending {
                 let auth = try await authenticator.authenticate(
                     connection: client, serverInfo: info
                 )
+                // A stop during authentication must not reach the snapshot hook.
+                if stopped {
+                    await client.close()
+                    return
+                }
                 self.client = client
                 await snapshotHook(client, info)
                 if stopped {

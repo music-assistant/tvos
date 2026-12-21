@@ -1,0 +1,718 @@
+import Foundation
+import Testing
+
+import MusicAssistantKit
+
+@testable import MusicAssistant
+
+/// A scripted Music Assistant server: every connection greets with the fixture
+/// server info and answers the commands the home session sends.
+final class MockServer: MATransportConnecting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var opened = 0
+    private var connections: [MockConnection] = []
+    private var _role = "user"
+    private var _providers = ["party", "music_quiz"]
+    private var _refusesToken = false
+    private var _greeting = WireFixtures.serverInfoJSON
+    private var _partyPlayer: String?
+    private var _quizState = "null"
+    private var _holdsPlayers = false
+    private var heldReplies: [(MockConnection, String)] = []
+    private var received: [String] = []
+
+    /// The server info every new connection greets with.
+    var greeting: String {
+        get { lock.withLock { _greeting } }
+        set { lock.withLock { _greeting = newValue } }
+    }
+
+    /// The signed-in user's role in the `auth` answer.
+    var role: String {
+        get { lock.withLock { _role } }
+        set { lock.withLock { _role = newValue } }
+    }
+
+    /// Domains of the loaded providers in the `providers` answer.
+    var providers: [String] {
+        get { lock.withLock { _providers } }
+        set { lock.withLock { _providers = newValue } }
+    }
+
+    /// Answer `auth` with an invalid-token error.
+    var refusesToken: Bool {
+        get { lock.withLock { _refusesToken } }
+        set { lock.withLock { _refusesToken = newValue } }
+    }
+
+    /// The player of the party queue in the `party/player` answer.
+    var partyPlayer: String? {
+        get { lock.withLock { _partyPlayer } }
+        set { lock.withLock { _partyPlayer = newValue } }
+    }
+
+    /// The `music_quiz/public_state` answer.
+    var quizState: String {
+        get { lock.withLock { _quizState } }
+        set { lock.withLock { _quizState = newValue } }
+    }
+
+    /// Hold the answers to `players/all` back until `releaseHeldReply()`.
+    var holdsPlayers: Bool {
+        get { lock.withLock { _holdsPlayers } }
+        set { lock.withLock { _holdsPlayers = newValue } }
+    }
+
+    /// Number of answers held back.
+    var heldCount: Int { lock.withLock { heldReplies.count } }
+
+    /// The password `auth/login` accepts.
+    static let password = "secret"
+
+    /// Number of connections opened so far.
+    var openCount: Int { lock.withLock { opened } }
+
+    /// How often `command` was received so far.
+    func count(of command: String) -> Int {
+        lock.withLock { received.filter { $0 == command }.count }
+    }
+
+    /// The most recently opened connection.
+    var lastConnection: MockConnection? { lock.withLock { connections.last } }
+
+    func open(url: URL) async throws -> any MATransportConnection {
+        let connection = MockConnection(greeting: greeting)
+        connection.onSend { [weak self] text, connection in
+            guard let self, let command = SentCommand.parse(text) else { return }
+            self.answer(command, on: connection)
+        }
+        lock.withLock {
+            opened += 1
+            connections.append(connection)
+        }
+        return connection
+    }
+
+    /// Push a server event to the most recent connection.
+    func push(event: String, objectId: String = "", data: String = "null") {
+        lastConnection?.push(WireFixtures.eventJSON(event: event, objectId: objectId, data: data))
+    }
+
+    /// Send the oldest answer held back.
+    func releaseHeldReply() {
+        let held = lock.withLock { heldReplies.isEmpty ? nil : heldReplies.removeFirst() }
+        held.map { $0.0.push($0.1) }
+    }
+
+    private func answer(_ command: SentCommand, on connection: MockConnection) {
+        let reply = reply(to: command)
+        let held = lock.withLock {
+            received.append(command.command)
+            guard _holdsPlayers, command.command == "players/all" else { return false }
+            heldReplies.append((connection, reply))
+            return true
+        }
+        if !held { connection.push(reply) }
+    }
+
+    private func reply(to command: SentCommand) -> String {
+        let id = command.messageId
+        switch command.command {
+        case "auth":
+            if refusesToken {
+                return MockReplies.error(messageId: id, code: 23, details: "Invalid token")
+            }
+            return MockReplies.success(
+                messageId: id,
+                resultJSON: """
+                    {"authenticated":true,"user":{"user_id":"u1","username":"alex",\
+                    "role":"\(role)","display_name":"Alex"}}
+                    """
+            )
+        case "auth/login":
+            if command.args?["password"]?.stringValue == Self.password {
+                return MockReplies.success(
+                    messageId: id,
+                    resultJSON: """
+                        {"success":true,"access_token":"session-token",\
+                        "user":{"user_id":"u1","username":"alex","role":"\(role)"}}
+                        """
+                )
+            }
+            return MockReplies.success(
+                messageId: id,
+                resultJSON: #"{"success":false,"error":"Invalid username or password"}"#
+            )
+        case "providers":
+            return MockReplies.success(
+                messageId: id, resultJSON: WireFixtures.providersJSON(domains: providers)
+            )
+        case "players/all":
+            let players = [
+                WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen"),
+                WireFixtures.playerJSON(playerId: "bedroom", state: "idle", name: "Bedroom"),
+            ]
+            return MockReplies.success(
+                messageId: id, resultJSON: "[\(players.joined(separator: ","))]"
+            )
+        case "player_queues/all":
+            return MockReplies.success(
+                messageId: id, resultJSON: "[\(WireFixtures.playerQueueJSON(queueId: "kitchen"))]"
+            )
+        case "party/config":
+            return MockReplies.success(messageId: id, resultJSON: WireFixtures.partyConfigJSON())
+        case "party/player":
+            return MockReplies.success(
+                messageId: id, resultJSON: partyPlayer.map { "\"\($0)\"" } ?? "null"
+            )
+        case "music_quiz/public_state":
+            return MockReplies.success(messageId: id, resultJSON: quizState)
+        case "party/url":
+            return MockReplies.success(messageId: id, resultJSON: "null")
+        default:
+            return MockReplies.error(messageId: id, code: 12, details: "Invalid command")
+        }
+    }
+}
+
+/// Records what the app asks of the screen's idle timer.
+@MainActor
+final class IdleTimerRecorder {
+    private(set) var isDisabled = false
+
+    func set(_ disabled: Bool) {
+        isDisabled = disabled
+    }
+}
+
+@MainActor
+@Suite("Home session")
+struct HomeSessionTests {
+    private static let serverId = "3aeb2810c1b34a52"
+
+    enum CastEnd: CaseIterable {
+        /// The server hid the dashboard.
+        case hidden
+        /// The Menu button dismissed it.
+        case dismissed
+        /// The cast failed and its error was dismissed.
+        case errorDismissed
+    }
+
+    private func makeAppState(
+        server: MockServer = MockServer(), saved: Bool = true,
+        http: any HTTPGetting = FailingHTTPGetter(),
+        idleTimer: IdleTimerRecorder = IdleTimerRecorder()
+    ) -> (AppState, InMemoryTokenStore) {
+        let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        let tokens = InMemoryTokenStore()
+        if saved {
+            defaults.set(Self.serverId, forKey: "server.id")
+            defaults.set("http://192.0.2.10:8095", forKey: "server.origin")
+            defaults.set("Home", forKey: "server.name")
+            tokens.setToken("stored-token", forServer: Self.serverId)
+        }
+        let appState = AppState(
+            tokenStore: tokens,
+            defaults: defaults,
+            identityProbe: ServerIdentityProbe(http: http),
+            transport: server,
+            setIdleTimerDisabled: { idleTimer.set($0) }
+        )
+        return (appState, tokens)
+    }
+
+    /// Wait until `condition` holds (the session runs asynchronously).
+    private func waitUntil(
+        _ description: String, _ condition: () -> Bool,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        for _ in 0..<300 {
+            if condition() { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        Issue.record("timed out waiting until \(description)", sourceLocation: sourceLocation)
+    }
+
+    private func connectedHome(
+        _ server: MockServer = MockServer(), http: any HTTPGetting = FailingHTTPGetter(),
+        idleTimer: IdleTimerRecorder = IdleTimerRecorder()
+    ) async -> (AppState, InMemoryTokenStore, HomeModel?) {
+        let (appState, tokens) = makeAppState(server: server, http: http, idleTimer: idleTimer)
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        await waitUntil("the players arrived") { appState.home?.players.hasSnapshot == true }
+        return (appState, tokens, appState.home)
+    }
+
+    // MARK: - Starting
+
+    @Test("a saved server starts the home session on launch")
+    func startsWithSavedServer() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+        #expect(appState.phase == .home)
+        #expect(server.openCount == 1)
+        #expect(home?.playerEntries.map(\.playerId) == ["bedroom", "kitchen"])
+        #expect(appState.playerPicker === home?.players)
+        let auth = server.lastConnection?.sent.compactMap(SentCommand.parse)
+            .first { $0.command == "auth" }
+        #expect(auth?.args?["token"]?.stringValue == "stored-token")
+        appState.signOut()
+    }
+
+    @Test("without a saved server the app starts in setup and connects nowhere")
+    func noSessionWithoutServer() async throws {
+        let server = MockServer()
+        let (appState, _) = makeAppState(server: server, saved: false)
+        #expect(appState.phase == .setup)
+        #expect(appState.home == nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(server.openCount == 0)
+    }
+
+    // MARK: - Casts
+
+    @Test("a cast replaces the home session and home comes back when it ends",
+        arguments: CastEnd.allCases)
+    func castReplacesHome(end: CastEnd) async {
+        let server = MockServer()
+        let castFails = end == .errorDismissed
+        let (appState, _, home) = await connectedHome(
+            server, http: castFails ? FailingHTTPGetter() : ServerInfoHTTPGetter()
+        )
+        let homeConnection = server.lastConnection
+
+        appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
+        #expect(appState.phase == .connecting)
+        #expect(appState.home == nil)
+        await waitUntil("the home connection closed") { homeConnection?.isClosed == true }
+
+        var castConnection: MockConnection?
+        if !castFails {
+            await waitUntil("the cast shows") { appState.phase == .showingDashboard(.nowPlaying) }
+            castConnection = server.lastConnection
+            #expect(server.openCount == 2)
+        }
+        switch end {
+        case .hidden:
+            appState.router.hide()
+        case .dismissed:
+            appState.closeDashboard()
+        case .errorDismissed:
+            await waitUntil("the cast failed") {
+                if case .error = appState.phase { return true }
+                return false
+            }
+            appState.dismissToHome()
+        }
+        #expect(appState.phase == .home)
+        #expect(!appState.router.isShowing)
+        #expect(appState.home != nil && appState.home !== home)
+        if let castConnection {
+            await waitUntil("the cast connection closed") { castConnection.isClosed }
+        }
+        await waitUntil("a new home session connected") {
+            appState.home?.connection == .connected && server.openCount == (castFails ? 2 : 3)
+        }
+        appState.signOut()
+    }
+
+    @Test("trying again closes the home session and starts a new one")
+    func retryHomeReplacesSession() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+        let previous = server.lastConnection
+        appState.retryHome()
+        #expect(appState.home != nil && appState.home !== home)
+        await waitUntil("the previous connection closed") { previous?.isClosed == true }
+        await waitUntil("a new home session connected") {
+            appState.home?.connection == .connected && server.openCount == 2
+        }
+        appState.signOut()
+    }
+
+    // MARK: - Dashboards opened from home
+
+    @Test("opening and closing a dashboard from home keeps the session",
+        arguments: [DashboardType.nowPlaying, .party, .musicQuiz])
+    func openAndCloseFromHome(type: DashboardType) async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+
+        switch type {
+        case .nowPlaying: appState.openPlayer("kitchen")
+        case .party: appState.openParty()
+        case .musicQuiz: appState.openMusicQuiz()
+        }
+        await waitUntil("the dashboard shows") { appState.phase == .showingDashboard(type) }
+        #expect(appState.openDashboardType == type)
+        #expect(appState.home === home)
+        #expect(!appState.router.isShowing)
+        if type == .nowPlaying {
+            #expect(appState.nowPlaying?.playerId == "kitchen")
+            #expect(appState.nowPlaying?.hasSnapshot == true)
+        }
+
+        appState.closeDashboard()
+        #expect(appState.phase == .home)
+        #expect(appState.openDashboardType == nil)
+        #expect(appState.home === home)
+        #expect(appState.playerPicker === home?.players)
+        #expect(home?.lastOpened != nil)
+        #expect(server.openCount == 1)
+        appState.signOut()
+    }
+
+    @Test("switching players in Now Playing moves the home focus to the player shown")
+    func switchingPlayerMovesFocus() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+        appState.openPlayer("kitchen")
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        #expect(home?.lastOpened == .player("kitchen"))
+
+        appState.selectPlayer("bedroom")
+        #expect(home?.lastOpened == .player("bedroom"))
+        appState.signOut()
+    }
+
+    @Test("an open that a later open replaced never shows")
+    func laterOpenWins() async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        server.holdsPlayers = true
+        appState.openPlayer("kitchen")
+        await waitUntil("the player's snapshot waits") { server.heldCount == 1 }
+        appState.openParty()
+        await waitUntil("the party's snapshot waits") { server.heldCount == 2 }
+
+        server.holdsPlayers = false
+        server.releaseHeldReply()
+        server.releaseHeldReply()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(appState.phase == .showingDashboard(.party))
+        #expect(appState.openDashboardType == .party)
+        #expect(appState.nowPlaying == nil)
+        appState.signOut()
+    }
+
+    @Test("pressing a tile twice shows its dashboard once, when the last press's snapshot is in")
+    func doublePressShowsOnce() async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        server.holdsPlayers = true
+        appState.openParty()
+        await waitUntil("the first snapshot waits") { server.heldCount == 1 }
+        appState.openParty()
+        await waitUntil("the second snapshot waits") { server.heldCount == 2 }
+
+        server.releaseHeldReply()
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(appState.phase == .home)
+        server.holdsPlayers = false
+        server.releaseHeldReply()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        appState.signOut()
+    }
+
+    @Test("Music Quiz opened from home waits for the next game when one is removed")
+    func quizFromHomeWaitsForNextGame() async {
+        let server = MockServer()
+        server.quizState = WireFixtures.quizPublicStateJSON(phase: "answering")
+        let (appState, _, _) = await connectedHome(server)
+        appState.openMusicQuiz()
+        await waitUntil("the game shows") { appState.phase == .showingDashboard(.musicQuiz) }
+        #expect(appState.musicQuiz?.state != nil)
+
+        server.lastConnection?.push(WireFixtures.quizGameRemovedEventJSON())
+        await waitUntil("the game is gone") { appState.musicQuiz?.state == nil }
+        #expect(appState.phase == .showingDashboard(.musicQuiz))
+        #expect(appState.musicQuiz?.phase == .unknown)
+
+        server.lastConnection?.push(WireFixtures.quizGameUpdatedEventJSON(phase: "lobby"))
+        await waitUntil("the new game shows") { appState.musicQuiz?.state != nil }
+        #expect(appState.phase == .showingDashboard(.musicQuiz))
+        appState.signOut()
+    }
+
+    @Test("a dashboard opened from home keeps the screen awake only while it is live",
+        arguments: [DashboardType.nowPlaying, .party, .musicQuiz])
+    func fromHomeAwakeWhileLive(type: DashboardType) async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        server.quizState = WireFixtures.quizPublicStateJSON(phase: "answering")
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(server, idleTimer: idleTimer)
+        let pushLive = { (live: Bool) in
+            if type == .musicQuiz {
+                server.lastConnection?.push(
+                    live
+                        ? WireFixtures.quizGameUpdatedEventJSON(phase: "lobby")
+                        : WireFixtures.quizGameRemovedEventJSON()
+                )
+            } else {
+                server.push(
+                    event: "queue_updated", objectId: "kitchen",
+                    data: WireFixtures.playerQueueJSON(
+                        queueId: "kitchen", state: live ? "playing" : "paused"
+                    )
+                )
+            }
+        }
+
+        switch type {
+        case .nowPlaying: appState.openPlayer("kitchen")
+        case .party: appState.openParty()
+        case .musicQuiz: appState.openMusicQuiz()
+        }
+        await waitUntil("the dashboard shows") { appState.phase == .showingDashboard(type) }
+        #expect(idleTimer.isDisabled)
+        pushLive(false)
+        await waitUntil("the screen may sleep") { !idleTimer.isDisabled }
+        pushLive(true)
+        await waitUntil("the screen stays awake") { idleTimer.isDisabled }
+        #expect(appState.phase == .showingDashboard(type))
+
+        appState.closeDashboard()
+        #expect(!idleTimer.isDisabled)
+        appState.signOut()
+    }
+
+    @Test("a player opened while home is down keeps the screen awake once the reconnect fills it")
+    func openWhileDownAwakeAfterSnapshot() async {
+        let server = MockServer()
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(server, idleTimer: idleTimer)
+        server.lastConnection?.drop()
+        await waitUntil("home is reconnecting") { appState.home?.connection == .reconnecting }
+
+        appState.openPlayer("kitchen")
+        #expect(appState.phase == .showingDashboard(.nowPlaying))
+        #expect(!idleTimer.isDisabled)
+        // The mock server sends no events, so only the snapshot can wake the screen.
+        await waitUntil("the reconnect's snapshot is in") {
+            appState.nowPlaying?.hasSnapshot == true
+        }
+        #expect(idleTimer.isDisabled)
+        appState.signOut()
+    }
+
+    @Test("Party opened from home loads its queue, and again when the party queue changes")
+    func partyFromHomeSyncs() async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        appState.openParty()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        let loads = server.count(of: "player_queues/items")
+        #expect(loads >= 1)
+
+        server.push(
+            event: "queue_updated", objectId: "kitchen",
+            data: WireFixtures.playerQueueJSON(queueId: "kitchen")
+        )
+        await waitUntil("the queue is loaded again") {
+            server.count(of: "player_queues/items") > loads
+        }
+        appState.signOut()
+    }
+
+    @Test("a cast keeps the screen awake while it shows")
+    func castAwake() async {
+        let server = MockServer()
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(
+            server, http: ServerInfoHTTPGetter(), idleTimer: idleTimer
+        )
+        appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
+        await waitUntil("the cast shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        // The cast's player is not playing, yet a cast keeps the screen awake.
+        #expect(appState.nowPlaying?.presentation.kind == .nothingPlaying)
+        #expect(idleTimer.isDisabled)
+        appState.router.hide()
+        #expect(!idleTimer.isDisabled)
+        appState.signOut()
+    }
+
+    @Test("the player list stays live while a dashboard is open")
+    func playerListLiveBehindDashboard() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+        appState.openParty()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        server.push(
+            event: "player_added",
+            data: WireFixtures.playerJSON(playerId: "attic", name: "Attic")
+        )
+        await waitUntil("the new player is listed") {
+            home?.playerEntries.contains { $0.playerId == "attic" } == true
+        }
+        appState.signOut()
+    }
+
+    // MARK: - Signing in and out
+
+    @Test("signing in saves the server and starts home")
+    func signIn() async {
+        let server = MockServer()
+        let (appState, tokens) = makeAppState(
+            server: server, saved: false, http: ServerInfoHTTPGetter()
+        )
+        await appState.selectServer(origin: URL(string: "http://192.0.2.10:8095")!)
+        await appState.login(username: "alex", password: MockServer.password)
+        #expect(appState.setupError == nil)
+        #expect(appState.configuredServer?.serverId == Self.serverId)
+        #expect(tokens.token(forServer: Self.serverId) == "session-token")
+        #expect(appState.phase == .home)
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        appState.signOut()
+    }
+
+    @Test("a wrong password shows the server's reason and stays in setup")
+    func signInWrongPassword() async {
+        let server = MockServer()
+        let (appState, tokens) = makeAppState(
+            server: server, saved: false, http: ServerInfoHTTPGetter()
+        )
+        await appState.selectServer(origin: URL(string: "http://192.0.2.10:8095")!)
+        await appState.login(username: "alex", password: "wrong")
+        #expect(appState.setupError == "Invalid username or password")
+        #expect(appState.phase == .setup)
+        #expect(appState.pendingServer != nil)
+        #expect(appState.configuredServer == nil)
+        #expect(tokens.token(forServer: Self.serverId) == nil)
+    }
+
+    @Test("a token the server refuses sends the app to setup to sign in again")
+    func refusedToken() async {
+        let server = MockServer()
+        server.refusesToken = true
+        let (appState, tokens) = makeAppState(server: server)
+        await waitUntil("setup shows") { appState.phase == .setup }
+        #expect(appState.home == nil)
+        #expect(appState.configuredServer == nil)
+        #expect(tokens.token(forServer: Self.serverId) == nil)
+        #expect(appState.setupError?.contains("sign in again") == true)
+    }
+
+    @Test("another server at the saved address keeps the sign-in and reads as a refused sign-in")
+    func otherServerKeepsSignIn() async {
+        let server = MockServer()
+        server.greeting = WireFixtures.serverInfoJSON.replacingOccurrences(
+            of: Self.serverId, with: "0123456789abcdef"
+        )
+        let (appState, tokens) = makeAppState(server: server)
+        await waitUntil("home reads a refused sign-in") {
+            appState.home?.connection == .signInFailed
+        }
+        #expect(appState.phase == .home)
+        #expect(appState.configuredServer?.serverId == Self.serverId)
+        #expect(tokens.token(forServer: Self.serverId) == "stored-token")
+
+        server.greeting = WireFixtures.serverInfoJSON
+        appState.retryHome()
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        appState.signOut()
+    }
+
+    @Test("signing out forgets the server and its token and ends the session")
+    func signOut() async throws {
+        let server = MockServer()
+        let (appState, tokens, _) = await connectedHome(server)
+        appState.signOut()
+        #expect(appState.phase == .setup)
+        #expect(appState.home == nil)
+        #expect(appState.playerPicker == nil)
+        #expect(appState.configuredServer == nil)
+        #expect(tokens.token(forServer: Self.serverId) == nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(server.openCount == 1)
+    }
+
+    @Test("a saved server this app cannot work with shows the unsupported state with sign out",
+        arguments: [
+            (
+                #""schema_version":38"#, #""schema_version":20"#,
+                "The Music Assistant server is too old for this app; please update it"
+            ),
+            (
+                #""min_supported_schema_version":28"#, #""min_supported_schema_version":99"#,
+                "This app is too old for the Music Assistant server; please update it"
+            ),
+        ])
+    func incompatibleServer(field: String, value: String, reason: String) async {
+        let server = MockServer()
+        server.greeting = WireFixtures.serverInfoJSON.replacingOccurrences(of: field, with: value)
+        let (appState, _) = makeAppState(server: server)
+        await waitUntil("the unsupported state shows") {
+            appState.phase == .unsupported(reason: reason, savedServer: true)
+        }
+        #expect(appState.home == nil)
+        await waitUntil("the connection closed") { server.lastConnection?.isClosed == true }
+    }
+
+    @Test("a cast to a server this app cannot work with leaves the saved server alone")
+    func incompatibleCast() async {
+        let server = MockServer()
+        let tooOld = WireFixtures.serverInfoJSON.replacingOccurrences(
+            of: #""schema_version":38"#, with: #""schema_version":20"#
+        )
+        let (appState, tokens, _) = await connectedHome(
+            server, http: ServerInfoHTTPGetter(json: tooOld)
+        )
+        appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
+        await waitUntil("the unsupported state shows") {
+            appState.phase == .unsupported(
+                reason: "The Music Assistant server is too old for this app; please update it",
+                savedServer: false
+            )
+        }
+        #expect(appState.configuredServer?.serverId == Self.serverId)
+        #expect(tokens.token(forServer: Self.serverId) == "stored-token")
+
+        appState.dismissToHome()
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        appState.signOut()
+    }
+
+    // MARK: - Features and role
+
+    @Test("the Party and Music Quiz tiles follow the server's providers")
+    func tilesFollowProviders() async {
+        let server = MockServer()
+        server.providers = ["party", "spotify"]
+        let (appState, _, home) = await connectedHome(server)
+        #expect(home?.hasParty == true)
+        #expect(home?.hasMusicQuiz == false)
+
+        server.push(
+            event: "providers_updated", data: WireFixtures.providersJSON(domains: ["music_quiz"])
+        )
+        await waitUntil("the event's providers apply") {
+            home?.hasMusicQuiz == true && home?.hasParty == false
+        }
+        appState.signOut()
+    }
+
+    @Test("player controls follow the signed-in user's role",
+        arguments: [("user", true), ("admin", true), ("guest", false)])
+    func controlsFollowRole(role: String, canControl: Bool) async {
+        let server = MockServer()
+        server.role = role
+        let (appState, _, _) = await connectedHome(server)
+        #expect(appState.canControlPlayers == canControl)
+        appState.signOut()
+    }
+}
+
+/// A probe HTTP getter that answers with the given server info.
+private struct ServerInfoHTTPGetter: HTTPGetting {
+    var json = WireFixtures.serverInfoJSON
+
+    func get(_ url: URL) async throws -> Data {
+        Data(json.utf8)
+    }
+}

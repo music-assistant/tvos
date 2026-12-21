@@ -43,7 +43,7 @@ Rules:
   `target` decodes to a syntactically valid `http`/`https` URL. Structural violations are
   rejected without state changes and logged **with sensitive values redacted**.
 - A structurally valid URI whose `type` value is unrecognized, or a `type` the app knows but
-  cannot render yet → the *unsupported dashboard* state (not an error crash, not idle).
+  cannot render yet → the *unsupported dashboard* state (not an error crash, not the home screen).
 - Repeated delivery of an equivalent intent is **idempotent**. The idempotency key is
   **(server origin, `type`, player)** — the active session is kept and the new `target`'s
   guest code is ignored. A different `dashboard_id` on an otherwise-equivalent intent is
@@ -103,7 +103,7 @@ On every show intent the app resolves the target server **before** choosing cred
    "role"}}` or `{"success": false, "error": "..."}`. The exchange is rate-limited server-side;
    the app MUST NOT retry a failed exchange in a loop.
 4. The resulting guest session is **scoped to the active dashboard session**: kept for
-   foreground reconnects while the dashboard is showing, discarded at hide/idle/replacement.
+   foreground reconnects while the dashboard is showing, discarded at hide/return home/replacement.
    Guest tokens are held in memory (or Keychain marked session-scoped) and never logged.
 5. The guest role cannot send player commands (`players/cmd/*` requires the
    `players.control` scope). When the authenticated user's `role` is `guest`, the app offers
@@ -134,7 +134,7 @@ On every show intent the app resolves the target server **before** choosing cred
   - session present with same `type`/player → keep showing;
   - session present with different `type`/player → treat as replacement (the adapter also
     delivers a new launch URI, whichever arrives first wins; the outcome must be identical);
-  - session **absent** → hide: return to idle, cancel subscriptions, close the socket if the
+  - session **absent** → hide: return to the home screen, cancel subscriptions, close the socket if the
     session was guest-only, drop the guest token.
 - **Hide never launches the app.** The adapter performs no Companion action on hide; an app
   that isn't running simply has nothing to do. (pyatv exposes no foreground-app query, so this

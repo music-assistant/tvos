@@ -681,6 +681,19 @@ public struct Player: Codable, Sendable, Equatable {
         let activeId = activeSource ?? playerId
         return sourceList.first(where: { $0.id == activeId })
     }
+
+    /// The queue this player plays, mirroring the frontend `resolvePlayerQueue`:
+    /// the queue of its active source, or its own queue while it has no source
+    /// and the server marks that queue active. Nil on an external source.
+    ///
+    /// :param queues: The known queues by queue id.
+    public func playingQueue(in queues: [String: PlayerQueue]) -> PlayerQueue? {
+        if let activeSource, !activeSource.isEmpty {
+            return queues[activeSource]
+        }
+        guard let ownQueue = queues[playerId], ownQueue.active else { return nil }
+        return ownQueue
+    }
 }
 
 /// Authenticated user summary returned by auth commands.
@@ -708,6 +721,24 @@ public struct MAUser: Codable, Sendable, Equatable {
         self.username = username
         self.role = role
         self.displayName = displayName
+    }
+}
+
+/// A loaded provider instance as listed by the `providers` command. Only the
+/// fields the app needs; the rest of the payload is ignored.
+public struct ProviderInstance: Codable, Sendable, Equatable {
+    /// The provider type, such as `party` or `music_quiz`.
+    public let domain: String
+    public let instanceId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case domain
+        case instanceId = "instance_id"
+    }
+
+    public init(domain: String, instanceId: String? = nil) {
+        self.domain = domain
+        self.instanceId = instanceId
     }
 }
 
