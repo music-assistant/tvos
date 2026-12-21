@@ -12,29 +12,27 @@ struct PlayerPickerOverlay: View {
     let onDismiss: () -> Void
 
     @FocusState private var focusedId: String?
-    @State private var rowsHeight = CGFloat.infinity
 
     /// Tallest the list grows before it scrolls.
     private static let maxListHeight: CGFloat = 660
+    /// Room around the scrolling rows, so the focused row is not clipped as it grows.
+    private static let focusRoom: CGFloat = 12
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
             Text("Players")
                 .font(.title3.bold())
                 .foregroundStyle(.white.opacity(0.85))
-            ScrollView {
-                VStack(spacing: 14) {
-                    ForEach(entries) { entry in
-                        row(for: entry)
+            // The panel hugs a short list and scrolls a long one.
+            HeightCap(maxHeight: Self.maxListHeight) {
+                ViewThatFits(in: .vertical) {
+                    rows
+                    ScrollView {
+                        rows.padding(Self.focusRoom)
                     }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                    rowsHeight = $0
+                    .padding(-Self.focusRoom)
                 }
             }
-            .scrollClipDisabled()
-            // The panel hugs a short list and scrolls a long one.
-            .frame(height: min(rowsHeight, Self.maxListHeight))
         }
         .padding(44)
         .frame(width: 860)
@@ -42,6 +40,14 @@ struct PlayerPickerOverlay: View {
         .defaultFocus($focusedId, selectedPlayerId ?? entries.first?.id)
         .onExitCommand {
             onDismiss()
+        }
+    }
+
+    private var rows: some View {
+        VStack(spacing: 14) {
+            ForEach(entries) { entry in
+                row(for: entry)
+            }
         }
     }
 
@@ -73,6 +79,26 @@ struct PlayerPickerOverlay: View {
         }
         .buttonStyle(PlayerRowButtonStyle())
         .focused($focusedId, equals: entry.playerId)
+    }
+}
+
+/// Offers its content at most `maxHeight` and takes the height the content settles on.
+private struct HeightCap: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(
+        proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) -> CGSize {
+        let height = min(proposal.height ?? maxHeight, maxHeight)
+        return subviews.first?.sizeThatFits(
+            ProposedViewSize(width: proposal.width, height: height)
+        ) ?? .zero
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
