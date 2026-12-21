@@ -462,7 +462,7 @@ final class AppState: DashboardRouterDelegate {
             return
         }
         if let quiz = musicQuiz {
-            // A game_removed event returns the dashboard to idle.
+            // A removed game ends a cast; one opened from home waits for the next game.
             if quiz.apply(event: event) {
                 router.hide()
             }

@@ -17,6 +17,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _refusesToken = false
     private var _greeting = WireFixtures.serverInfoJSON
     private var _partyPlayer: String?
+    private var _quizState = "null"
     private var _holdsPlayers = false
     private var heldReplies: [(MockConnection, String)] = []
 
@@ -48,6 +49,12 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     var partyPlayer: String? {
         get { lock.withLock { _partyPlayer } }
         set { lock.withLock { _partyPlayer = newValue } }
+    }
+
+    /// The `music_quiz/public_state` answer.
+    var quizState: String {
+        get { lock.withLock { _quizState } }
+        set { lock.withLock { _quizState = newValue } }
     }
 
     /// Hold the answers to `players/all` back until `releaseHeldReply()`.
@@ -152,7 +159,9 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
             return MockReplies.success(
                 messageId: id, resultJSON: partyPlayer.map { "\"\($0)\"" } ?? "null"
             )
-        case "party/url", "music_quiz/public_state":
+        case "music_quiz/public_state":
+            return MockReplies.success(messageId: id, resultJSON: quizState)
+        case "party/url":
             return MockReplies.success(messageId: id, resultJSON: "null")
         default:
             return MockReplies.error(messageId: id, code: 12, details: "Invalid command")
@@ -380,6 +389,26 @@ struct HomeSessionTests {
         try? await Task.sleep(for: .milliseconds(200))
         #expect(appState.phase == .home)
         #expect(appState.openDashboardType == nil)
+        appState.signOut()
+    }
+
+    @Test("Music Quiz opened from home waits for the next game when one is removed")
+    func quizFromHomeWaitsForNextGame() async {
+        let server = MockServer()
+        server.quizState = WireFixtures.quizPublicStateJSON(phase: "answering")
+        let (appState, _, _) = await connectedHome(server)
+        appState.openMusicQuiz()
+        await waitUntil("the game shows") { appState.phase == .showingDashboard(.musicQuiz) }
+        #expect(appState.musicQuiz?.state != nil)
+
+        server.lastConnection?.push(WireFixtures.quizGameRemovedEventJSON())
+        await waitUntil("the game is gone") { appState.musicQuiz?.state == nil }
+        #expect(appState.phase == .showingDashboard(.musicQuiz))
+        #expect(appState.musicQuiz?.phase == .unknown)
+
+        server.lastConnection?.push(WireFixtures.quizGameUpdatedEventJSON(phase: "lobby"))
+        await waitUntil("the new game shows") { appState.musicQuiz?.state != nil }
+        #expect(appState.phase == .showingDashboard(.musicQuiz))
         appState.signOut()
     }
 
