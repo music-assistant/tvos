@@ -13,7 +13,7 @@ name: Release
 #
 # All Apple credentials come from GitHub Secrets (see docs/RELEASING.md). No
 # secrets are stored in the repository. This workflow is intentionally separate
-# from ci.yml, which keeps running the unit/UI tests on every push and PR.
+# from ci.yml, which keeps running the unit tests on main and on every PR.
 
 on:
   push:

@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -57,6 +58,9 @@ jobs:
           fi
           echo "Using simulator $DEVICE_ID"
           echo "device_id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Boot simulator
+        run: xcrun simctl bootstatus "${{ steps.simulator.outputs.device_id }}" -b
 
       - name: Build (tvOS Simulator)
         run: |
