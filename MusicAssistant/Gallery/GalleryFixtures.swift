@@ -163,15 +163,36 @@ enum GalleryFixtures {
         return player
     }
 
+    /// A player that plays `media` from an AirPlay stream of a phone rather than
+    /// from its own queue, `elapsed` seconds in at `now`.
+    static func externalSourcePlayer(
+        id: String, name: String, media: Track, elapsed: Double, now: Date
+    ) -> [String: Any] {
+        var result = player(id: id, name: name, state: "playing", media: media)
+        result["active_source"] = "airplay"
+        result["source_list"] = [
+            [
+                "id": "airplay", "name": "AirPlay", "passive": true, "can_play_pause": true,
+                "can_seek": false, "can_next_previous": true,
+            ]
+        ]
+        if var current = result["current_media"] as? [String: Any] {
+            current["elapsed_time"] = elapsed
+            current["elapsed_time_last_updated"] = now.timeIntervalSince1970
+            result["current_media"] = current
+        }
+        return result
+    }
+
     /// A PlayerQueue (via the shared wire fixture) for `current`, `elapsed`
     /// seconds in, followed by `next`.
     static func queue(
         id: String, state: String, current: [String: Any]?, next: [String: Any]? = nil,
-        elapsed: Double = 0, items: Int = 12, currentIndex: Int = 3
+        elapsed: Double = 0, items: Int = 12, currentIndex: Int = 3, active: Bool = true
     ) throws -> String {
         WireFixtures.playerQueueJSON(
             queueId: id, state: state, elapsed: elapsed,
-            currentItem: try current.map(json), nextItem: try next.map(json),
+            currentItem: try current.map(json), nextItem: try next.map(json), active: active,
             items: items, currentIndex: currentIndex
         )
     }

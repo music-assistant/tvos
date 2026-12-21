@@ -252,6 +252,53 @@ struct NowPlayingModelTests {
         #expect(model.targetQueueId == "leader-1")
         #expect(model.anchor?.elapsed == 7)
     }
+
+    /// The player on an external source, its own queue inactive and holding an older item.
+    private func makeExternalSourceModel() -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON(activeSource: "spotify_connect"))],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON(state: "idle", active: false))],
+            now: now
+        )
+        return model
+    }
+
+    @Test("an external source shows what the player reports, not its inactive queue")
+    func externalSourcePresentation() {
+        let presentation = makeExternalSourceModel().presentation
+        #expect(presentation.kind == .playing)
+        #expect(presentation.title == "Song Title")
+        #expect(presentation.artistLine == "Artist One")
+        #expect(presentation.albumLine == "Album Name")
+        #expect(presentation.playbackState == .playing)
+        #expect(presentation.duration == 300)
+        #expect(presentation.upNext == nil)
+    }
+
+    @Test("an external source's progress runs from the position the player reports")
+    func externalSourceProgress() {
+        let model = makeExternalSourceModel()
+        // current_media reports 12.5 s at the server time `now`.
+        #expect(model.anchor?.elapsed(at: now.addingTimeInterval(10)) == 22.5)
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(99)
+            ),
+            now: now
+        )
+        #expect(model.anchor?.elapsed(at: now.addingTimeInterval(10)) == 22.5)
+        let paused = WireFixtures.playerJSON(state: "paused", activeSource: "spotify_connect")
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(paused.utf8))
+            ),
+            now: now
+        )
+        #expect(model.anchor?.isPlaying == false)
+        #expect(model.presentation.playbackState == .paused)
+    }
 }
 
 @Suite("Artwork URL resolution")

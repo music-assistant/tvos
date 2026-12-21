@@ -80,6 +80,13 @@ struct GallerySceneTests {
             #expect(model.presentation.title == "Low Tide")
             #expect(model.presentation.duration == nil)
             #expect(model.controls.showStop)
+        case .nowPlayingExternal:
+            let model = try #require(state.nowPlaying)
+            #expect(model.presentation.title == GalleryFixtures.velvetStatic.title)
+            #expect(model.presentation.upNext == nil)
+            #expect(model.anchor?.elapsed(at: now) == 64)
+            #expect(model.artworkURL(origin: GalleryFixtures.origin) != nil)
+            #expect(model.controls.canNext && !model.controls.canSeek)
         case .party, .partySwapped:
             let party = try #require(state.partyDashboard)
             #expect(party.qrContent != nil)
