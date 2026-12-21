@@ -60,6 +60,7 @@ jobs:
           echo "device_id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
 
       - name: Boot simulator
+        timeout-minutes: 10
         run: xcrun simctl bootstatus "${{ steps.simulator.outputs.device_id }}" -b
 
       - name: Build (tvOS Simulator)
