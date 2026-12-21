@@ -89,7 +89,7 @@ struct PlayerPickerModelTests {
         #expect(bedroom?.artworkURL(origin: origin, size: 512) == nil)
     }
 
-    @Test("a player on an external source shows what the player reports")
+    @Test("a player on an external source shows what the player reports, not its idle queue")
     func entryFromPlayerMedia() {
         let model = PlayerPickerModel()
         model.applySnapshot(
@@ -100,11 +100,18 @@ struct PlayerPickerModelTests {
                     )
                 )
             ],
-            queues: []
+            // The server keeps the player's own queue, inactive and idle, with its last item.
+            queues: [
+                decodeQueue(
+                    WireFixtures.playerQueueJSON(queueId: "den", state: "idle", active: false)
+                )
+            ]
         )
         let origin = URL(string: "http://192.0.2.10:8095")!
         let den = model.entries(selectedPlayerId: nil).first
+        #expect(den?.playbackState == .playing)
         #expect(den?.title == "Song Title")
+        #expect(den?.artist == "Artist One")
         #expect(den?.nowPlayingLine == "Artist One — Song Title")
         #expect(
             den?.artworkURL(origin: origin, size: 512)
