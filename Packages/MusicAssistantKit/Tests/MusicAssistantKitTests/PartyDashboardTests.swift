@@ -103,6 +103,11 @@ struct PartyQueueEntryDecodingTests {
         #expect(!odd.isGuestRequest)
         #expect(odd.skipVotes == 0)
 
+        let huge = try decode(
+            WireFixtures.partyQueueItemJSON(extraAttributes: #"{"party_skip_votes":1e100}"#)
+        )
+        #expect(huge.skipVotes == 0)
+
         let notAnObject = try decode(WireFixtures.partyQueueItemJSON(extraAttributes: "[]"))
         #expect(!notAnObject.isGuestRequest)
 

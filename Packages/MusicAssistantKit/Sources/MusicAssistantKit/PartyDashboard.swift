@@ -152,7 +152,8 @@ public struct PartyQueueEntry: Decodable, Sendable, Equatable, Identifiable {
         )) ?? nil
         isGuestRequest = extras?["party_guest"]?.boolValue == true
         isBoosted = extras?["party_boosted"]?.boolValue == true
-        skipVotes = max(0, Int(extras?["party_skip_votes"]?.numberValue ?? 0))
+        let votes = extras?["party_skip_votes"]?.numberValue.flatMap { Int(exactly: $0.rounded()) }
+        skipVotes = max(0, votes ?? 0)
         mediaItemJSON = (try? container.decodeIfPresent(JSONValue.self, forKey: .mediaItem)) ?? nil
         let metadata = mediaItemJSON?["metadata"]
         embeddedLyrics = TrackLyrics(
