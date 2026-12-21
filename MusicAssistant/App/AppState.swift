@@ -528,6 +528,7 @@ final class AppState: DashboardRouterDelegate {
         guard playerId != nowPlaying?.playerId else { return }
         let model = NowPlayingModel(playerId: playerId)
         nowPlaying = model
+        home?.lastOpened = .player(playerId)
         guard let session else { return }
         Task { [weak self] in
             await self?.fetchNowPlayingSnapshot(connection: session, model: model)

@@ -36,7 +36,7 @@ final class HomeModel {
     private(set) var hasParty = false
     /// Whether the server runs the Music Quiz plugin.
     private(set) var hasMusicQuiz = false
-    /// What the last dashboard was opened from, to focus it again on return.
+    /// The item of the dashboard last shown, to focus it again on return.
     var lastOpened: Item?
     /// The players and their queues, kept live by the home session.
     let players: PlayerPickerModel

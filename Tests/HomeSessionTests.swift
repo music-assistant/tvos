@@ -363,6 +363,19 @@ struct HomeSessionTests {
         appState.signOut()
     }
 
+    @Test("switching players in Now Playing moves the home focus to the player shown")
+    func switchingPlayerMovesFocus() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+        appState.openPlayer("kitchen")
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        #expect(home?.lastOpened == .player("kitchen"))
+
+        appState.selectPlayer("bedroom")
+        #expect(home?.lastOpened == .player("bedroom"))
+        appState.signOut()
+    }
+
     @Test("an open that a later open replaced never shows")
     func laterOpenWins() async {
         let server = MockServer()
