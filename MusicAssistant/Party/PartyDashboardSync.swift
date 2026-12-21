@@ -116,7 +116,7 @@ enum PartyDashboardSync {
         _ model: PartyDashboardModel, client: PartyDashboardClient
     ) async {
         guard let entry = model.entryNeedingLyrics else { return }
-        guard entry.isTrack, entry.embeddedLyrics.isEmpty, let track = entry.mediaItemJSON else {
+        guard entry.needsLyricsLookup, let track = entry.mediaItemJSON else {
             model.applyLyrics(entry.embeddedLyrics, itemId: entry.id)
             return
         }

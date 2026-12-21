@@ -234,7 +234,7 @@ public final class PartyDashboardModel {
     public var entryNeedingLyrics: PartyQueueEntry? {
         guard isKaraoke, let entry = currentEntry, currentLyrics == .none else { return nil }
         // Only the queue slice carries the track to look lyrics up for.
-        if entry.isTrack, entry.embeddedLyrics.isEmpty, entry.mediaItemJSON == nil { return nil }
+        if entry.needsLyricsLookup, entry.mediaItemJSON == nil { return nil }
         return entry
     }
 
@@ -244,7 +244,7 @@ public final class PartyDashboardModel {
     public func takeEntryToWarmLyrics() -> PartyQueueEntry? {
         guard isKaraoke, case .loaded = currentLyrics,
             let next = stack.first(where: { $0.role == .next(1) })?.entry,
-            next.isTrack, next.embeddedLyrics.isEmpty, next.mediaItemJSON != nil,
+            next.needsLyricsLookup, next.mediaItemJSON != nil,
             warmedLyricsItemIds.insert(next.id).inserted
         else { return nil }
         return next

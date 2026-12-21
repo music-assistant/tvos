@@ -22,18 +22,25 @@ struct PartyLyricsView: View {
             case .loaded(_, .plain(let lines)):
                 PlainLyricsView(lines: lines, anchor: model.playback?.anchor, duration: duration)
             case .loading:
-                VStack(spacing: 24) {
-                    ProgressView()
-                    Text("Fetching lyrics…")
-                        .font(.system(size: 30))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                fetching
+            // The lookup is about to start: no "no lyrics" note in between.
+            case .none where model.entryNeedingLyrics != nil:
+                fetching
             case .loaded(_, nil), .none:
                 if let entry = model.currentEntry {
                     noLyrics(entry: entry)
                 }
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var fetching: some View {
+        VStack(spacing: 24) {
+            ProgressView()
+            Text("Fetching lyrics…")
+                .font(.system(size: 30))
+                .foregroundStyle(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

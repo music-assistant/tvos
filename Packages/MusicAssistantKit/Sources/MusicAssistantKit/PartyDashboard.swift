@@ -123,6 +123,9 @@ public struct PartyQueueEntry: Decodable, Sendable, Equatable, Identifiable {
     /// Whether the media item is a track, the only kind lyrics exist for.
     public var isTrack: Bool { item.mediaItem?.mediaType == .track }
 
+    /// Whether the lyrics have to be looked up: a track without lyrics of its own.
+    public var needsLyricsLookup: Bool { isTrack && embeddedLyrics.isEmpty }
+
     enum CodingKeys: String, CodingKey {
         case extraAttributes = "extra_attributes"
         case mediaItem = "media_item"
