@@ -234,6 +234,17 @@ struct RedactionTests {
         #expect(redacted.contains("dashboard_id=airplay_ap1234567890ab"))
     }
 
+    @Test("the viewer key is masked in the encoded path of a decoded target")
+    func masksEncodedViewerKey() {
+        let target =
+            "http://192.168.1.10:8095/?dashboard=SECRET42"
+            + "&path=%2Fparty%3Fdashboard_id%3Dairplay_ap1234567890ab%26viewer_key%3DK3y-x_Y"
+        let redacted = LaunchIntentRedaction.redact("loading \(target) now")
+        #expect(!redacted.contains("K3y-x_Y"))
+        #expect(redacted.contains("viewer_key%3D<redacted>"))
+        #expect(redacted.contains("dashboard_id%3Dairplay_ap1234567890ab"))
+    }
+
     @Test("tokens are masked")
     func masksTokens() {
         let redacted = LaunchIntentRedaction.redact("auth with token=eyJhbGciOi.abc.def done")

@@ -41,9 +41,10 @@ final class AppState: DashboardRouterDelegate {
     public private(set) var playerPicker: PlayerPickerModel?
     public private(set) var partyDashboard: PartyDashboardModel?
     public private(set) var musicQuiz: MusicQuizDashboardModel?
-    /// Whether the signed-in user may control players; a guest viewer may not,
-    /// so Now Playing then offers no transport controls.
-    public private(set) var canControlPlayers = true
+    /// Whether the session's user may control players. False for a guest viewer
+    /// and until a session has signed in, so Now Playing then offers no transport
+    /// controls.
+    public private(set) var canControlPlayers = false
     private(set) var activeServerOrigin: URL?
 
     private let tokenStore: any TokenStore
@@ -339,7 +340,7 @@ final class AppState: DashboardRouterDelegate {
             if case .showingDashboard = phase { return }
             if phase != .reconnecting { setPhase(.connecting) }
         case .connected(_, let auth):
-            canControlPlayers = auth.user?.canControlPlayers ?? true
+            canControlPlayers = auth.user?.canControlPlayers ?? (auth.mode == .durable)
             let origin = activeServerOrigin
             let token = auth.token
             Task { [artworkLoader] in
@@ -420,6 +421,7 @@ final class AppState: DashboardRouterDelegate {
         partyDashboard = nil
         musicQuiz = nil
         activeServerOrigin = nil
+        canControlPlayers = false
         Task { await artworkLoader.configure(origin: nil, bearerToken: nil) }
     }
 

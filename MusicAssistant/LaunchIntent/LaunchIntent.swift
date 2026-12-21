@@ -204,7 +204,9 @@ public enum LaunchIntentRedaction {
         // Matches `name=value` where value runs until a literal parameter separator,
         // whitespace or quote. Percent-encoded separators inside the value (e.g. the
         // %26 of an encoded target URL) are part of the value and masked with it.
-        let pattern = "(?i)(\(name)=)[^&\\s\"']+"
+        // The assignment itself may be percent-encoded too (`name%3Dvalue`), as in
+        // the encoded `path` of a decoded target.
+        let pattern = "(?i)(\(name)(?:=|%3D))[^&\\s\"']+"
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
         let range = NSRange(text.startIndex..., in: text)
         return regex.stringByReplacingMatches(
