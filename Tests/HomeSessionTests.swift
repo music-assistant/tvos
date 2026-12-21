@@ -201,9 +201,9 @@ struct HomeSessionTests {
     }
 
     private func connectedHome(
-        _ server: MockServer = MockServer()
+        _ server: MockServer = MockServer(), http: any HTTPGetting = FailingHTTPGetter()
     ) async -> (AppState, InMemoryTokenStore, HomeModel?) {
-        let (appState, tokens) = makeAppState(server: server)
+        let (appState, tokens) = makeAppState(server: server, http: http)
         await waitUntil("home is connected") { appState.home?.connection == .connected }
         await waitUntil("the players arrived") { appState.home?.players.hasSnapshot == true }
         return (appState, tokens, appState.home)
@@ -241,12 +241,23 @@ struct HomeSessionTests {
         arguments: CastEnd.allCases)
     func castReplacesHome(end: CastEnd) async {
         let server = MockServer()
-        let (appState, _, home) = await connectedHome(server)
+        let castFails = end == .errorDismissed
+        let (appState, _, home) = await connectedHome(
+            server, http: castFails ? FailingHTTPGetter() : ServerInfoHTTPGetter()
+        )
+        let homeConnection = server.lastConnection
 
         appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
         #expect(appState.phase == .connecting)
         #expect(appState.home == nil)
+        await waitUntil("the home connection closed") { homeConnection?.isClosed == true }
 
+        var castConnection: MockConnection?
+        if !castFails {
+            await waitUntil("the cast shows") { appState.phase == .showingDashboard(.nowPlaying) }
+            castConnection = server.lastConnection
+            #expect(server.openCount == 2)
+        }
         switch end {
         case .hidden:
             appState.router.hide()
@@ -262,6 +273,23 @@ struct HomeSessionTests {
         #expect(appState.phase == .home)
         #expect(!appState.router.isShowing)
         #expect(appState.home != nil && appState.home !== home)
+        if let castConnection {
+            await waitUntil("the cast connection closed") { castConnection.isClosed }
+        }
+        await waitUntil("a new home session connected") {
+            appState.home?.connection == .connected && server.openCount == (castFails ? 2 : 3)
+        }
+        appState.signOut()
+    }
+
+    @Test("trying again closes the home session and starts a new one")
+    func retryHomeReplacesSession() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server)
+        let previous = server.lastConnection
+        appState.retryHome()
+        #expect(appState.home != nil && appState.home !== home)
+        await waitUntil("the previous connection closed") { previous?.isClosed == true }
         await waitUntil("a new home session connected") {
             appState.home?.connection == .connected && server.openCount == 2
         }
