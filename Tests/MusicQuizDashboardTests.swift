@@ -448,6 +448,14 @@ struct MusicQuizAnswerLayoutTests {
     func highlightNearEnd() {
         let layout = QuizTimelineLayout(count: 21, width: 912, highlightedIndex: 19)
         #expect(layout.cutsLeading && !layout.cutsTrailing)
+        #expect(layout.offset == 912 - (21 * 96 + 20 * QuizTimelineLayout.spacing))
+    }
+
+    @Test("a highlight near the oldest end keeps the row against the left edge")
+    func highlightNearStart() {
+        let layout = QuizTimelineLayout(count: 21, width: 912, highlightedIndex: 1)
+        #expect(!layout.cutsLeading && layout.cutsTrailing)
+        #expect(layout.offset == 0)
     }
 
     @Test("the reveal lists pickers under the labels only when picks crowd a label")

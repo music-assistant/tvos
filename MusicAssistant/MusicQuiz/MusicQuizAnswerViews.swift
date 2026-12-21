@@ -307,8 +307,9 @@ struct QuizTimelineStrip: View {
         .shadow(color: highlighted ? QuizPalette.accent.opacity(0.5) : .clear, radius: 18)
     }
 
-    /// Opaque over the strip, fading out at a cut edge; reaches past the top and
-    /// bottom so the highlighted card's glow is not clipped.
+    /// Opaque over the strip, fading out at a cut edge; reaches past the top, the
+    /// bottom and an edge that is not cut, so the highlighted card's glow is not
+    /// clipped.
     private func fadeMask(leading: Bool, trailing: Bool) -> some View {
         HStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
@@ -318,13 +319,15 @@ struct QuizTimelineStrip: View {
                 .frame(width: trailing ? 80 : 0)
         }
         .padding(.vertical, -40)
+        .padding(.leading, leading ? 0 : -30)
+        .padding(.trailing, trailing ? 0 : -30)
     }
 }
 
 /// Where the timeline strip puts its cards: all of them, centred, when they fit
 /// at `minCardWidth`; otherwise a row that runs past the strip, shifted so the
 /// highlighted card sits as close to the middle as the row's ends allow.
-struct QuizTimelineLayout: Equatable {
+struct QuizTimelineLayout {
     static let spacing: CGFloat = 12
     static let minCardWidth: CGFloat = 96
     static let maxCardWidth: CGFloat = 250
