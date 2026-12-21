@@ -54,21 +54,86 @@ struct GallerySceneTests {
             let party = try #require(state.partyDashboard)
             #expect(party.qrContent == nil)
             #expect(party.playback?.presentation.kind == .playing)
-        case .quizLobby:
-            #expect(state.musicQuiz?.phase == .lobby)
-            #expect(state.musicQuiz?.autoStartAt != nil)
-        case .quizAnswering:
-            #expect(state.musicQuiz?.phase == .answering)
-            #expect(state.musicQuiz?.currentRound?.suggestions?.count == 4)
-        case .quizReveal:
-            #expect(state.musicQuiz?.phase == .reveal)
-            #expect(state.musicQuiz?.currentRound?.correctSuggestionId == "s2")
-            #expect(state.musicQuiz?.currentRound?.imageUrl != nil)
-        case .quizFinished:
-            #expect(state.musicQuiz?.phase == .finished)
-            #expect(state.musicQuiz?.winners.map(\.name) == ["Alice"])
         case .quizWaiting:
-            #expect(state.musicQuiz?.phase == .unknown)
+            #expect(state.musicQuiz?.screen == .waiting)
+        case .quizPreparing:
+            #expect(state.musicQuiz?.screen == .preparing)
+        case .quizLobby, .quizLobbyTwo, .quizLobbyTwelve:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.screen == .lobby)
+            #expect(quiz.joinURL != nil)
+            let expected: [GalleryScene: Int] = [.quizLobby: 5, .quizLobbyTwo: 2, .quizLobbyTwelve: 12]
+            #expect(quiz.lobbyPlayers.count == expected[scene])
+            #expect((quiz.autoStartAt != nil) == (scene == .quizLobby))
+        case .quizAnswering:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.screen == .answering)
+            #expect(quiz.currentRound?.suggestions?.count == 4)
+            #expect(quiz.progress.filter { $0.status == .done }.count == 3)
+            #expect(quiz.lateJoinURL != nil)
+        case .quizReveal, .quizRevealTwo, .quizRevealTwelve:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.screen == .reveal)
+            #expect(quiz.currentRound?.correctSuggestionId == "s2")
+            #expect(quiz.currentRound?.imageUrl != nil)
+            #expect(quiz.currentRound?.fastest?.name == "Alice")
+            #expect(quiz.standings.first?.roundPoints == 1000)
+            #expect(quiz.pickers(of: "s2").contains("Alice"))
+        case .quizTriviaAnswering:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.game == .trivia)
+            #expect(quiz.currentRound?.question != nil)
+            #expect(quiz.progress.count == 12)
+        case .quizTriviaReveal:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.game == .trivia)
+            #expect(quiz.currentRound?.answerLabel == "The Quiet Hours")
+            #expect(quiz.currentRound?.imageUrl == nil)
+        case .quizTimelineAnswering:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.answerType == .timeline)
+            #expect(quiz.currentRound?.timeline?.count == 4)
+            #expect(quiz.progress.map(\.status).contains(.partial))
+        case .quizTimelineReveal:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.currentRound?.revealedEntry?.releaseYear == 1997)
+            #expect(quiz.standings.first { $0.name == "Alice" }?.roundPoints == 1250)
+        case .quizTimelineAnsweringLong, .quizTimelineRevealLong:
+            let quiz = try #require(state.musicQuiz)
+            let timeline = try #require(quiz.currentRound?.timeline)
+            #expect(timeline.count == 21)
+            #expect(quiz.screen == (scene == .quizTimelineRevealLong ? .reveal : .answering))
+            #expect(
+                quiz.currentRound?.revealedEntry
+                    == (scene == .quizTimelineRevealLong ? timeline[19] : nil)
+            )
+            if scene == .quizTimelineRevealLong {
+                #expect(quiz.standings.first { $0.name == "Bob" }?.roundPoints == 1000)
+            }
+        case .quizTitleRevealAnswering:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.answerType == .hintText)
+            #expect(quiz.currentRound?.mask?.contains(nil) == true)
+            #expect(quiz.progress.prefix(2).map(\.name) == ["Charlie", "Alice"])
+        case .quizTitleRevealReveal:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.currentRound?.mask?.contains(nil) == false)
+            #expect(quiz.standings.first?.name == "Charlie")
+        case .quizGenericAnswering, .quizGenericReveal:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.game == .other)
+            #expect(quiz.answerType == .unknown)
+            #expect(quiz.currentRound?.question != nil)
+        case .quizFinished, .quizFinishedTwo, .quizFinishedTwelve:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.screen == .finished)
+            #expect(quiz.winners.count == 1)
+            #expect(quiz.awards.count == 4)
+            #expect(quiz.isFinalRound)
+        case .quizFinishedNoWinner:
+            let quiz = try #require(state.musicQuiz)
+            #expect(quiz.winners.isEmpty)
+            #expect(quiz.awards.isEmpty)
         }
     }
 

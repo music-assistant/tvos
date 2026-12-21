@@ -1,0 +1,308 @@
+import MusicAssistantKit
+import SwiftUI
+
+/// A running round: while answering, the game's hero over the answer area and
+/// who has answered; at the reveal, the answer beside the standings.
+struct MusicQuizRoundView: View {
+    let model: MusicQuizDashboardModel
+    let round: QuizRound
+
+    var body: some View {
+        if model.screen == .reveal {
+            reveal
+        } else {
+            answering
+        }
+    }
+
+    // MARK: - Answering
+
+    private var answering: some View {
+        VStack(spacing: 30) {
+            answeringHero
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            answeringArea
+            if !model.progress.isEmpty {
+                QuizPlayerRail(players: model.progress, doneLabel: doneLabel)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var answeringHero: some View {
+        switch model.game {
+        case .guessTheSong, .titleReveal:
+            QuizListeningHero(
+                title: Text("Name that track"), subtitle: Text("Answer on your phone")
+            )
+        case .musicTimeline:
+            QuizListeningHero(
+                title: Text("Listen closely"),
+                subtitle: Text(
+                    "Place the playing song on the timeline. Its details stay hidden until the reveal."
+                )
+            )
+        case .trivia, .other:
+            if let question = round.question, !question.isEmpty {
+                QuizQuestionHero(question: question)
+            } else {
+                QuizListeningHero(title: Text("Answer on your phone"), subtitle: nil)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var answeringArea: some View {
+        if model.answerType == .hintText, let mask = round.mask, !mask.isEmpty {
+            VStack(spacing: 26) {
+                QuizTitleMask(mask: mask)
+                if let total = round.hintCount, total > 0 {
+                    QuizHintStatus(
+                        revealed: round.revealedCount ?? 0, total: total,
+                        allowedTypos: round.allowedTypos
+                    )
+                }
+            }
+        } else if model.answerType == .timeline, let timeline = round.timeline,
+            !timeline.isEmpty
+        {
+            QuizTimelineStrip(entries: timeline)
+        } else if let suggestions = round.suggestions, !suggestions.isEmpty {
+            QuizOptionsGrid(suggestions: suggestions)
+        }
+    }
+
+    private var doneLabel: Text {
+        model.answerType == .hintText ? Text("guessed") : Text("answered")
+    }
+
+    // MARK: - Reveal
+
+    private var reveal: some View {
+        HStack(alignment: .top, spacing: 48) {
+            VStack(alignment: .leading, spacing: 36) {
+                revealHero
+                revealArea
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            QuizLeaderboard(
+                title: Text("Leaderboard"),
+                standings: Array(model.standings.prefix(Self.visibleStandings)),
+                roundStats: true
+            )
+            .frame(width: 640)
+        }
+    }
+
+    @ViewBuilder
+    private var revealHero: some View {
+        switch model.game {
+        case .trivia:
+            QuizTriviaRevealHero(round: round)
+        case .musicTimeline where round.revealedEntry != nil:
+            QuizTimelineRevealHero(round: round)
+        default:
+            QuizSongRevealHero(round: round)
+        }
+    }
+
+    @ViewBuilder
+    private var revealArea: some View {
+        if model.answerType == .timeline, let timeline = round.timeline, !timeline.isEmpty {
+            QuizTimelineStrip(entries: timeline, highlightedId: round.revealedEntry?.entryId)
+        } else if let suggestions = round.suggestions, !suggestions.isEmpty,
+            let correctId = round.correctSuggestionId
+        {
+            QuizOptionsGrid(
+                suggestions: suggestions, correctId: correctId, pickers: model.pickers(of:)
+            )
+        }
+    }
+
+    /// A TV is read from across the room: only the head of the board stays legible.
+    private static let visibleStandings = 8
+}
+
+/// "A song is playing": bouncing bars with a big prompt.
+struct QuizListeningHero: View {
+    let title: Text
+    let subtitle: Text?
+
+    var body: some View {
+        VStack(spacing: 20) {
+            QuizEqualizer(height: 100)
+            title
+                .font(.system(size: 64, weight: .heavy))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            if let subtitle {
+                subtitle
+                    .font(.system(size: 28, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 1200)
+            }
+        }
+    }
+}
+
+/// A trivia question, as large as the room allows.
+struct QuizQuestionHero: View {
+    let question: String
+
+    var body: some View {
+        Text(question)
+            .font(.system(size: 64, weight: .heavy))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: 1400)
+    }
+}
+
+/// The revealed song: artwork, how the room did, the round's question (if it
+/// had one), the answer and the fastest player.
+struct QuizSongRevealHero: View {
+    let round: QuizRound
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 44) {
+            QuizArtwork(path: round.imageUrl, side: 330, cornerRadius: 30)
+                .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
+            VStack(alignment: .leading, spacing: 16) {
+                if let result = round.result {
+                    QuizRoundResultText(result: result)
+                }
+                if let question = round.question, !question.isEmpty {
+                    Text(question)
+                        .font(.system(size: 30, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                }
+                Text(round.answerLabel ?? "—")
+                    .font(.system(size: 58, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.6)
+                if let fastest = round.fastest {
+                    QuizFastestPill(fastest: fastest)
+                        .padding(.top, 8)
+                }
+            }
+        }
+    }
+}
+
+/// The revealed trivia answer under its question.
+struct QuizTriviaRevealHero: View {
+    let round: QuizRound
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let question = round.question, !question.isEmpty {
+                Text(question)
+                    .font(.system(size: 36, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+            }
+            Text("The answer was")
+                .quizCaption()
+                .padding(.top, 12)
+            Text(round.answerLabel ?? "—")
+                .font(.system(size: 66, weight: .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .minimumScaleFactor(0.6)
+            HStack(spacing: 24) {
+                if let result = round.result {
+                    QuizRoundResultText(result: result)
+                }
+                if let fastest = round.fastest {
+                    QuizFastestPill(fastest: fastest)
+                }
+            }
+            .padding(.top, 6)
+        }
+    }
+}
+
+/// The revealed timeline song: artwork with its year, title and artist.
+struct QuizTimelineRevealHero: View {
+    let round: QuizRound
+
+    var body: some View {
+        let entry = round.revealedEntry
+        HStack(alignment: .center, spacing: 44) {
+            QuizArtwork(path: entry?.imageUrl ?? round.imageUrl, side: 290, cornerRadius: 28)
+                .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
+            VStack(alignment: .leading, spacing: 12) {
+                if let result = round.result {
+                    QuizRoundResultText(result: result)
+                }
+                Text(entry?.releaseYear.map { String($0) } ?? "—")
+                    .font(.system(size: 44, weight: .black).monospacedDigit())
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 6)
+                    .background(QuizPalette.accent, in: Capsule())
+                Text(entry?.title ?? round.answerLabel ?? "—")
+                    .font(.system(size: 54, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                if let artist = entry?.artist {
+                    Text(artist)
+                        .font(.system(size: 34, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                }
+                if let fastest = round.fastest {
+                    QuizFastestPill(fastest: fastest)
+                        .padding(.top, 6)
+                }
+            }
+        }
+    }
+}
+
+/// How many players got the round right, as one line for the whole room.
+struct QuizRoundResultText: View {
+    let result: QuizRoundResult
+
+    var body: some View {
+        Group {
+            if result.correct == 0 {
+                Text("Nobody got it right this time")
+            } else if result.correct >= result.total {
+                Text("Everyone got it right!")
+            } else {
+                Text("\(result.correct) of \(result.total) got it right")
+            }
+        }
+        .quizCaption()
+    }
+}
+
+/// "Fastest: Alice 2.1s".
+struct QuizFastestPill: View {
+    let fastest: QuizFastestAnswer
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "bolt.fill")
+                .foregroundStyle(QuizPalette.gold)
+            Text("Fastest: \(fastest.name)")
+                .foregroundStyle(.white)
+                .lineLimit(1)
+            Text("\(fastest.seconds, format: .number.precision(.fractionLength(1)))s")
+                .foregroundStyle(QuizPalette.accent)
+                .monospacedDigit()
+        }
+        .font(.system(size: 28, weight: .semibold))
+        .padding(.horizontal, 26)
+        .padding(.vertical, 12)
+        .background(QuizPalette.accent.opacity(0.16), in: Capsule())
+    }
+}
