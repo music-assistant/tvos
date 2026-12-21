@@ -501,3 +501,27 @@ struct MusicQuizAnswerLayoutTests {
         #expect(compact == [9, 10, 11, 12])
     }
 }
+
+@MainActor
+@Suite("Music Quiz lobby layout")
+struct MusicQuizLobbyLayoutTests {
+    /// The player box of the lobby on a 1080p TV, next to the join code.
+    let box = CGSize(width: 930, height: 334)
+
+    @Test("every player gets a chip when they all fit")
+    func everyoneFits() {
+        let grid = QuizLobbyGrid(count: 24, size: box)
+        #expect(grid.visibleCount == 24)
+        #expect(grid.hiddenCount == 0)
+    }
+
+    @Test("players who do not fit are counted on the last place")
+    func crowdIsCounted() {
+        // Eight columns of three rows.
+        for count in [25, 30, 100] {
+            let grid = QuizLobbyGrid(count: count, size: box)
+            #expect(grid.visibleCount == 23, "\(count) players")
+            #expect(grid.hiddenCount == count - 23, "\(count) players")
+        }
+    }
+}
