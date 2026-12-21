@@ -25,6 +25,8 @@ extension GalleryScene {
                 phase: "lobby", now: now, players: lobbyPlayers(12), quizType: "trivia",
                 roundCount: 10, extra: ["suggestion_count": 4, "language": "en"]
             )
+        case .quizLobbyThirty, .quizLobbyHundred:
+            return try F.quizState(phase: "lobby", now: now, players: lobbyPlayers(crowdSize))
         case .quizAnswering:
             let answered: Set = ["Alice", "Charlie", "Eve"]
             let players = zip(F.quizNames.prefix(5), [2100, 2400, 1500, 900, 1200]).map {
@@ -45,6 +47,14 @@ extension GalleryScene {
             ])
         case .quizRevealTwelve:
             return try songReveal(now: now, results: twelveResults, lateJoiner: "Lena")
+        case .quizRevealThirty, .quizRevealHundred:
+            return try songReveal(now: now, results: crowdResults)
+        case .quizAnsweringSixOptions, .quizAnsweringNineOptions, .quizAnsweringTwelveOptions,
+            .quizRevealSixOptions, .quizRevealNineOptions, .quizRevealTwelveOptions,
+            .quizTriviaAnsweringSixOptions, .quizTriviaAnsweringNineOptions,
+            .quizTriviaAnsweringTwelveOptions, .quizTriviaRevealSixOptions,
+            .quizTriviaRevealNineOptions, .quizTriviaRevealTwelveOptions:
+            return try manyOptions(now: now)
         case .quizTriviaAnswering:
             let players = F.quizNames.enumerated().map { index, name in
                 F.quizPlayer(
@@ -264,6 +274,9 @@ extension GalleryScene {
                 now: now,
                 scores: [6100, 5800, 7300, 4400, 5800, 3900, 3100, 2700, 2200, 1500, 900, 400]
             )
+        case .quizFinishedThirty, .quizFinishedHundred:
+            let scores = (0..<crowdSize).map { max(0, 7300 - $0 * 70 - $0 % 4 * 20) }
+            return try finished(now: now, scores: scores)
         case .quizFinishedNoWinner:
             return try finished(now: now, scores: [0, 0, 0, 0])
         default:
@@ -289,6 +302,23 @@ extension GalleryScene {
         ]
     }
 
+    /// Wrong guess-the-song options, labelled as the server labels them.
+    private static let songDistractors = [
+        "Mira Okafor - Copper Coast", "The Lowland Choir - Harbor Lights",
+        "Elsa Varga - Paper Moons", "Tomas Reyes - Cinder Road",
+        "The Fair Weathers - Blue Meridian (Acoustic Version)", "Noor Haddad - Static Garden",
+        "Northern Line Collective - Everything We Left at the Harbour",
+        "Ilse Brandt - Night Ferry", "Selma Rhodes, Ivo Brandt - Neon Tides",
+        "Kai Moreno - Velvet Static", "Juno & The Lanterns - Driftwood",
+    ]
+
+    /// Wrong answers to `triviaQuestion`.
+    private static let triviaDistractors = [
+        "Aurora Vale", "Northern Line Collective", "Juno & The Lanterns", "The Lowland Choir",
+        "Mira Okafor & The Tidewater Orchestra", "The Fair Weathers", "Kai Moreno", "The Kestrels",
+        "Selma Rhodes", "Paper Moons", "Static Garden",
+    ]
+
     private static var timelineConfig: [String: Any] {
         [
             "artist_bonus_mode": "free_text", "title_bonus_mode": "off",
@@ -311,6 +341,102 @@ extension GalleryScene {
             if right { awarded += 1 }
             return (name, before[index], right ? "s2" : ["s1", "s3", "s4"][index % 3], points)
         }
+    }
+
+    /// Players in the crowded scenes.
+    private var crowdSize: Int {
+        switch self {
+        case .quizLobbyHundred, .quizRevealHundred, .quizFinishedHundred: 100
+        default: 30
+        }
+    }
+
+    /// Answer options in the many-options scenes.
+    private var optionCount: Int {
+        switch self {
+        case .quizAnsweringSixOptions, .quizRevealSixOptions, .quizTriviaAnsweringSixOptions,
+            .quizTriviaRevealSixOptions:
+            6
+        case .quizAnsweringNineOptions, .quizRevealNineOptions, .quizTriviaAnsweringNineOptions,
+            .quizTriviaRevealNineOptions:
+            9
+        default: 12
+        }
+    }
+
+    /// A crowd's (name, score before, pick, points) of a guess-the-song reveal:
+    /// every third player picks a wrong option.
+    private var crowdResults: [(String, Int, String, Int)] {
+        var awarded = 0
+        return GalleryFixtures.quizCrowd(crowdSize).enumerated().map { index, name in
+            let right = index % 3 != 1
+            let points = right ? max(1000 - 10 * awarded, 200) : 0
+            if right { awarded += 1 }
+            let pick = right ? "s2" : ["s1", "s3", "s4"][index / 3 % 3]
+            return (name, max(0, 3000 - index * 30), pick, points)
+        }
+    }
+
+    /// A guess-the-song or trivia round with `optionCount` options, answering or
+    /// revealed; the right option is the second to last.
+    private func manyOptions(now: Date) throws -> QuizState {
+        typealias F = GalleryFixtures
+        let trivia = [
+            .quizTriviaAnsweringSixOptions, .quizTriviaAnsweringNineOptions,
+            .quizTriviaAnsweringTwelveOptions, .quizTriviaRevealSixOptions,
+            .quizTriviaRevealNineOptions, .quizTriviaRevealTwelveOptions,
+        ].contains(self)
+        let revealed = [
+            .quizRevealSixOptions, .quizRevealNineOptions, .quizRevealTwelveOptions,
+            .quizTriviaRevealSixOptions, .quizTriviaRevealNineOptions,
+            .quizTriviaRevealTwelveOptions,
+        ].contains(self)
+        let correctLabel = trivia ? "The Quiet Hours" : "Aurora Vale - Glass Horizon"
+        let distractors = trivia ? Self.triviaDistractors : Self.songDistractors
+        var labels = Array(distractors.prefix(optionCount - 1))
+        labels.insert(correctLabel, at: optionCount - 2)
+        let ids = labels.indices.map { "o\($0 + 1)" }
+        let correctId = ids[optionCount - 2]
+        let wrongIds = ids.filter { $0 != correctId }
+        var round = F.quizRoundBase(
+            now: now, index: 2, deadlineIn: revealed ? -2 : 17,
+            autoAdvanceIn: revealed ? 9 : nil, question: trivia ? Self.triviaQuestion : nil
+        )
+        round["suggestions"] = zip(ids, labels).map { ["suggestion_id": $0, "label": $1] }
+        let players: [[String: Any]]
+        if revealed {
+            var awarded = 0
+            let results = F.quizNames.enumerated().map { index, name in
+                let right = index % 3 != 1
+                let points = right ? 1000 - 80 * awarded : 0
+                if right { awarded += 1 }
+                let pick = right ? correctId : wrongIds[index * 2 % wrongIds.count]
+                return (name, 2600 - index * 150, pick, points)
+            }
+            players = choicePlayers(results, roundIndex: 2)
+            round["correct_suggestion_id"] = correctId
+            round.merge(
+                F.quizRevealFields(
+                    now: now, answerLabel: correctLabel, track: trivia ? nil : F.glassHorizon,
+                    fastest: ("Alice", 3.1), correct: results.filter { $0.3 > 0 }.count,
+                    total: results.count
+                )
+            ) { _, new in new }
+            if trivia { round["image_url"] = NSNull() }
+        } else {
+            players = F.quizNames.enumerated().map { index, name in
+                F.quizPlayer(
+                    name, score: 2600 - index * 150,
+                    fields: F.choiceFields(answered: index % 4 != 3)
+                )
+            }
+        }
+        var config: [String: Any] = ["suggestion_count": optionCount]
+        if trivia { config["language"] = "en" }
+        return try F.quizState(
+            phase: revealed ? "reveal" : "answering", now: now, players: players, round: round,
+            quizType: trivia ? "trivia" : "guess_the_song", roundCount: 10, extra: config
+        )
     }
 
     /// The shared timeline, with the round's song placed once revealed.
@@ -371,7 +497,7 @@ extension GalleryScene {
     }
 
     private func lobbyPlayers(_ count: Int) -> [[String: Any]] {
-        GalleryFixtures.quizNames.prefix(count).map {
+        GalleryFixtures.quizCrowd(count).map {
             GalleryFixtures.quizPlayer($0, score: 0, fields: ["answered": false])
         }
     }
@@ -419,11 +545,11 @@ extension GalleryScene {
 
     private func finished(now: Date, scores: [Int]) throws -> QuizState {
         typealias F = GalleryFixtures
-        let players = zip(F.quizNames, scores).map {
+        let names = F.quizCrowd(scores.count)
+        let players = zip(names, scores).map {
             F.quizPlayer($0, score: $1, fields: F.choiceFields(answered: true, pick: "s2", points: 0))
         }
         let anyScore = scores.contains { $0 > 0 }
-        let names = Array(F.quizNames.prefix(scores.count))
         let awards: [[String: Any]] =
             anyScore
             ? [

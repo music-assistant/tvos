@@ -131,11 +131,14 @@ struct GallerySceneTests {
             #expect(state.musicQuiz?.screen == .waiting)
         case .quizPreparing:
             #expect(state.musicQuiz?.screen == .preparing)
-        case .quizLobby, .quizLobbyTwo, .quizLobbyTwelve:
+        case .quizLobby, .quizLobbyTwo, .quizLobbyTwelve, .quizLobbyThirty, .quizLobbyHundred:
             let quiz = try #require(state.musicQuiz)
             #expect(quiz.screen == .lobby)
             #expect(quiz.joinURL != nil)
-            let expected: [GalleryScene: Int] = [.quizLobby: 5, .quizLobbyTwo: 2, .quizLobbyTwelve: 12]
+            let expected: [GalleryScene: Int] = [
+                .quizLobby: 5, .quizLobbyTwo: 2, .quizLobbyTwelve: 12, .quizLobbyThirty: 30,
+                .quizLobbyHundred: 100,
+            ]
             #expect(quiz.lobbyPlayers.count == expected[scene])
             #expect((quiz.autoStartAt != nil) == (scene == .quizLobby))
         case .quizAnswering:
@@ -144,7 +147,7 @@ struct GallerySceneTests {
             #expect(quiz.currentRound?.suggestions?.count == 4)
             #expect(quiz.progress.filter { $0.status == .done }.count == 3)
             #expect(quiz.lateJoinURL != nil)
-        case .quizReveal, .quizRevealTwo, .quizRevealTwelve:
+        case .quizReveal, .quizRevealTwo, .quizRevealTwelve, .quizRevealThirty, .quizRevealHundred:
             let quiz = try #require(state.musicQuiz)
             #expect(quiz.screen == .reveal)
             #expect(quiz.currentRound?.correctSuggestionId == "s2")
@@ -152,6 +155,24 @@ struct GallerySceneTests {
             #expect(quiz.currentRound?.fastest?.name == "Alice")
             #expect(quiz.standings.first?.roundPoints == 1000)
             #expect(quiz.pickers(of: "s2").contains("Alice"))
+        case .quizAnsweringSixOptions, .quizAnsweringNineOptions, .quizAnsweringTwelveOptions,
+            .quizRevealSixOptions, .quizRevealNineOptions, .quizRevealTwelveOptions,
+            .quizTriviaAnsweringSixOptions, .quizTriviaAnsweringNineOptions,
+            .quizTriviaAnsweringTwelveOptions, .quizTriviaRevealSixOptions,
+            .quizTriviaRevealNineOptions, .quizTriviaRevealTwelveOptions:
+            let quiz = try #require(state.musicQuiz)
+            let suggestions = try #require(quiz.currentRound?.suggestions)
+            #expect([6, 9, 12].contains(suggestions.count))
+            #expect(scene.rawValue.hasSuffix("-\(suggestions.count)-options"))
+            let trivia = scene.rawValue.hasPrefix("quiz-trivia")
+            #expect(quiz.game == (trivia ? .trivia : .guessTheSong))
+            #expect(quiz.screen == (scene.rawValue.contains("reveal") ? .reveal : .answering))
+            if quiz.screen == .reveal {
+                let correct = try #require(quiz.currentRound?.correctSuggestionId)
+                let correctLabel = suggestions.first { $0.suggestionId == correct }?.label
+                #expect(quiz.currentRound?.answerLabel == correctLabel)
+                #expect(quiz.pickers(of: correct).contains("Alice"))
+            }
         case .quizTriviaAnswering:
             let quiz = try #require(state.musicQuiz)
             #expect(quiz.game == .trivia)
@@ -197,7 +218,8 @@ struct GallerySceneTests {
             #expect(quiz.game == .other)
             #expect(quiz.answerType == .unknown)
             #expect(quiz.currentRound?.question != nil)
-        case .quizFinished, .quizFinishedTwo, .quizFinishedTwelve:
+        case .quizFinished, .quizFinishedTwo, .quizFinishedTwelve, .quizFinishedThirty,
+            .quizFinishedHundred:
             let quiz = try #require(state.musicQuiz)
             #expect(quiz.screen == .finished)
             #expect(quiz.winners.count == 1)
