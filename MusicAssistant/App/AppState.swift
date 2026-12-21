@@ -728,14 +728,12 @@ final class AppState: DashboardRouterDelegate {
     }
 
     private func handleHomeSessionEvent(_ event: EventMessage) {
-        guard event.event == .providersUpdated else {
-            applyServerEvent(event)
-            return
+        if event.event == .providersUpdated,
+            let providers: [ProviderInstance] = event.decodeData()
+        {
+            home?.applyProviders(providers)
         }
-        guard let session else { return }
-        Task { [weak self] in
-            await self?.fetchProviders(connection: session)
-        }
+        applyServerEvent(event)
     }
 
     /// Take over the signed-in user's rights and sign artwork requests with the

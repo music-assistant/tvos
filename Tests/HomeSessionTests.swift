@@ -490,9 +490,10 @@ struct HomeSessionTests {
         #expect(home?.hasParty == true)
         #expect(home?.hasMusicQuiz == false)
 
-        server.providers = ["music_quiz"]
-        server.push(event: "providers_updated", data: "[]")
-        await waitUntil("the providers were fetched again") {
+        server.push(
+            event: "providers_updated", data: WireFixtures.providersJSON(domains: ["music_quiz"])
+        )
+        await waitUntil("the event's providers apply") {
             home?.hasMusicQuiz == true && home?.hasParty == false
         }
         appState.signOut()
