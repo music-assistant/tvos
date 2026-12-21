@@ -11,7 +11,9 @@ public enum AppPhase: Equatable {
     case showingDashboard(DashboardType)
     case reconnecting
     case error(message: String)
-    case unsupported(reason: String)
+    /// A cast or server this app cannot show; `savedServer` when the reason is
+    /// the saved server, which can then be signed out of.
+    case unsupported(reason: String, savedServer: Bool)
 }
 
 /// Persisted (non-secret) configuration of the selected server.
@@ -156,9 +158,7 @@ final class AppState: DashboardRouterDelegate {
     }
 
     public func routerEnterUnsupported(reason: String) {
-        teardownSession()
-        router.reset()
-        setPhase(.unsupported(reason: reason))
+        enterUnsupported(reason: reason, savedServer: false)
     }
 
     // MARK: - Error/unsupported recovery
@@ -228,7 +228,7 @@ final class AppState: DashboardRouterDelegate {
         switch status {
         case .connected(let info, let auth):
             if let reason = Self.incompatibility(of: info) {
-                routerEnterUnsupported(reason: reason)
+                enterUnsupported(reason: reason, savedServer: true)
                 return
             }
             applySignIn(auth)
@@ -781,6 +781,13 @@ final class AppState: DashboardRouterDelegate {
         teardownSession()
         router.reset()
         setPhase(.error(message: message))
+    }
+
+    /// Show the unsupported state and end the session.
+    private func enterUnsupported(reason: String, savedServer: Bool) {
+        teardownSession()
+        router.reset()
+        setPhase(.unsupported(reason: reason, savedServer: savedServer))
     }
 
     private func clearConfiguredServer() {

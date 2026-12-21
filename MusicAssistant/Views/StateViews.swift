@@ -68,6 +68,8 @@ struct ErrorView: View {
 struct UnsupportedView: View {
     @Environment(AppState.self) private var appState
     let reason: String
+    /// Offer signing out, so another server can be chosen.
+    var offersSignOut = false
 
     var body: some View {
         VStack(spacing: 32) {
@@ -82,8 +84,15 @@ struct UnsupportedView: View {
                 .foregroundStyle(.white.opacity(0.55))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 900)
-            Button("OK") {
-                appState.dismissToHome()
+            HStack(spacing: 40) {
+                Button("OK") {
+                    appState.dismissToHome()
+                }
+                if offersSignOut {
+                    Button("Sign Out") {
+                        appState.signOut()
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

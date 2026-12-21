@@ -36,8 +36,8 @@ struct RootView: View {
                 dashboardScreen(type: type, reconnecting: homeIsReconnecting)
             case .error(let message):
                 ErrorView(message: message)
-            case .unsupported(let reason):
-                UnsupportedView(reason: reason)
+            case .unsupported(let reason, let savedServer):
+                UnsupportedView(reason: reason, offersSignOut: savedServer)
             }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: appState.phase)

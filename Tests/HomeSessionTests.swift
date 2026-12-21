@@ -577,7 +577,7 @@ struct HomeSessionTests {
         #expect(server.openCount == 1)
     }
 
-    @Test("a server this app cannot work with shows the unsupported state",
+    @Test("a saved server this app cannot work with shows the unsupported state with sign out",
         arguments: [
             (
                 #""schema_version":38"#, #""schema_version":20"#,
@@ -593,10 +593,34 @@ struct HomeSessionTests {
         server.greeting = WireFixtures.serverInfoJSON.replacingOccurrences(of: field, with: value)
         let (appState, _) = makeAppState(server: server)
         await waitUntil("the unsupported state shows") {
-            appState.phase == .unsupported(reason: reason)
+            appState.phase == .unsupported(reason: reason, savedServer: true)
         }
         #expect(appState.home == nil)
         await waitUntil("the connection closed") { server.lastConnection?.isClosed == true }
+    }
+
+    @Test("a cast to a server this app cannot work with leaves the saved server alone")
+    func incompatibleCast() async {
+        let server = MockServer()
+        let tooOld = WireFixtures.serverInfoJSON.replacingOccurrences(
+            of: #""schema_version":38"#, with: #""schema_version":20"#
+        )
+        let (appState, tokens, _) = await connectedHome(
+            server, http: ServerInfoHTTPGetter(json: tooOld)
+        )
+        appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
+        await waitUntil("the unsupported state shows") {
+            appState.phase == .unsupported(
+                reason: "The Music Assistant server is too old for this app; please update it",
+                savedServer: false
+            )
+        }
+        #expect(appState.configuredServer?.serverId == Self.serverId)
+        #expect(tokens.token(forServer: Self.serverId) == "stored-token")
+
+        appState.dismissToHome()
+        await waitUntil("home is connected") { appState.home?.connection == .connected }
+        appState.signOut()
     }
 
     // MARK: - Features and role
@@ -629,9 +653,11 @@ struct HomeSessionTests {
     }
 }
 
-/// A probe HTTP getter that answers with the fixture server info.
+/// A probe HTTP getter that answers with the given server info.
 private struct ServerInfoHTTPGetter: HTTPGetting {
+    var json = WireFixtures.serverInfoJSON
+
     func get(_ url: URL) async throws -> Data {
-        Data(WireFixtures.serverInfoJSON.utf8)
+        Data(json.utf8)
     }
 }

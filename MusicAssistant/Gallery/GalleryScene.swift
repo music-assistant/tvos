@@ -39,6 +39,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case reconnecting
     case error
     case unsupported
+    case unsupportedSavedServer = "unsupported-saved-server"
     case nowPlaying = "now-playing"
     case nowPlayingPaused = "now-playing-paused"
     case nowPlayingNothing = "now-playing-nothing"
@@ -211,10 +212,11 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return state
         case .error:
             return GalleryState(phase: .error(message: "Could not reach the Music Assistant server"))
-        case .unsupported:
+        case .unsupported, .unsupportedSavedServer:
             return GalleryState(
                 phase: .unsupported(
-                    reason: "The Music Assistant server is too old for this app; please update it"
+                    reason: "The Music Assistant server is too old for this app; please update it",
+                    savedServer: self == .unsupportedSavedServer
                 )
             )
         case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker:
