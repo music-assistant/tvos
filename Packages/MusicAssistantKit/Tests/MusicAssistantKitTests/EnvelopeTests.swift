@@ -152,6 +152,8 @@ struct ModelDecodingTests {
         #expect(player.activeSource == "ap1234567890ab")
         #expect(player.currentMedia?.title == "Song Title")
         #expect(player.currentMedia?.imageURL == "/imageproxy/cc33dd44?size=512")
+        #expect(player.currentMedia?.elapsedTime == 12.5)
+        #expect(player.currentMedia?.elapsedTimeLastUpdated == 1_753_221_000.0)
     }
 
     @Test("Player falls back to the legacy state alias")

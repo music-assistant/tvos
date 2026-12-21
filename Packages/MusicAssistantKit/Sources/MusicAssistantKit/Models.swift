@@ -474,6 +474,10 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
     public let imageURL: String?
     public let duration: Double?
     public let queueItemId: String?
+    /// Playback position in seconds at `elapsedTimeLastUpdated`.
+    public let elapsedTime: Double?
+    /// Server time (epoch seconds) at which `elapsedTime` was taken.
+    public let elapsedTimeLastUpdated: Double?
 
     enum CodingKeys: String, CodingKey {
         case uri
@@ -482,6 +486,8 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
         case imageURL = "image_url"
         case duration
         case queueItemId = "queue_item_id"
+        case elapsedTime = "elapsed_time"
+        case elapsedTimeLastUpdated = "elapsed_time_last_updated"
     }
 
     public init(
@@ -492,7 +498,9 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
         album: String? = nil,
         imageURL: String? = nil,
         duration: Double? = nil,
-        queueItemId: String? = nil
+        queueItemId: String? = nil,
+        elapsedTime: Double? = nil,
+        elapsedTimeLastUpdated: Double? = nil
     ) {
         self.uri = uri
         self.mediaType = mediaType
@@ -502,6 +510,8 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
         self.imageURL = imageURL
         self.duration = duration
         self.queueItemId = queueItemId
+        self.elapsedTime = elapsedTime
+        self.elapsedTimeLastUpdated = elapsedTimeLastUpdated
     }
 }
 
