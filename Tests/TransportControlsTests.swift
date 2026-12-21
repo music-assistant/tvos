@@ -135,9 +135,9 @@ struct TransportCapabilityTests {
 
     /// A one-entry `source_list` whose sole source advertises the given flags.
     private func sourceListJSON(
-        canPlayPause: Bool, canSeek: Bool, canNextPrevious: Bool
+        id: String = "spotify", canPlayPause: Bool, canSeek: Bool, canNextPrevious: Bool
     ) -> String {
-        "[\(WireFixtures.playerSourceJSON(id: "spotify", canPlayPause: canPlayPause, canSeek: canSeek, canNextPrevious: canNextPrevious))]"
+        "[\(WireFixtures.playerSourceJSON(id: id, canPlayPause: canPlayPause, canSeek: canSeek, canNextPrevious: canNextPrevious))]"
     }
 
     @Test("an active source's flags override the queue/player fallback (enabled)")
@@ -207,12 +207,14 @@ struct TransportCapabilityTests {
 
     @Test("an active audio source takes priority over the player's active source")
     func audioSourceBeatsPlayerSource() {
+        // The audio source plays in the player's own queue, which the source
+        // list names under the player's id.
         let model = makeModel(
             playerJSON: WireFixtures.playerJSON(
-                activeSource: "spotify",
                 supportedFeatures: ["pause", "seek", "next_previous"],
                 sourceList: sourceListJSON(
-                    canPlayPause: false, canSeek: true, canNextPrevious: false)
+                    id: "ap1234567890ab", canPlayPause: false, canSeek: true,
+                    canNextPrevious: false)
             ),
             queueJSON: WireFixtures.playerQueueJSON(
                 currentItem: WireFixtures.audioSourceQueueItemJSON(

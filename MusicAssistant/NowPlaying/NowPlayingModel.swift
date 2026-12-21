@@ -245,12 +245,12 @@ public final class NowPlayingModel {
             canPrevious = sourceCaps.canNextPrevious
             canNext = sourceCaps.canNextPrevious
             canSeek = sourceCaps.canSeek
-        } else if queue?.active == true {
-            let index = queue?.currentIndex ?? 0
-            let itemCount = queue?.items ?? 0
+        } else if let queue = activeQueue {
+            let index = queue.currentIndex ?? 0
+            let itemCount = queue.items ?? 0
             canPlayPause = player.supports(.pause)
-            canPrevious = index > 0 || queue?.repeatMode == .all
-            canNext = index < itemCount - 1 || queue?.nextItem != nil || queue?.repeatMode == .all
+            canPrevious = index > 0 || queue.repeatMode == .all
+            canNext = index < itemCount - 1 || queue.nextItem != nil || queue.repeatMode == .all
             canSeek = (currentItemDuration ?? 0) > 0
         } else {
             let hasMedia = player.currentMedia != nil
@@ -412,9 +412,12 @@ public final class NowPlayingModel {
 
     // MARK: - Private
 
-    /// The player's queue while it plays on the player; nil while another source
-    /// (a TV input, Spotify Connect, AirPlay from a phone) plays instead.
-    private var activeQueue: PlayerQueue? { queue?.active == true ? queue : nil }
+    /// The queue the player plays; nil while another source (a TV input, Spotify
+    /// Connect, AirPlay from a phone) plays instead.
+    private var activeQueue: PlayerQueue? {
+        guard let queue else { return nil }
+        return player?.playingQueue(in: [queue.queueId: queue])
+    }
 
     /// Duration of the current queue item, if known.
     private var currentItemDuration: Double? {

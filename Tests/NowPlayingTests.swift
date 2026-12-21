@@ -299,6 +299,22 @@ struct NowPlayingModelTests {
         #expect(model.anchor?.isPlaying == false)
         #expect(model.presentation.playbackState == .paused)
     }
+
+    @Test("a player that moves to an external source shows what it reports right away")
+    func externalSourceAfterPlayerUpdate() {
+        let model = makeModel()
+        #expect(model.presentation.title == "Live Title")
+        let moved = WireFixtures.playerJSON(activeSource: "spotify_connect")
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(moved.utf8))
+            ),
+            now: now
+        )
+        #expect(model.presentation.title == "Song Title")
+        #expect(model.anchor?.elapsed(at: now) == 12.5)
+    }
 }
 
 @Suite("Artwork URL resolution")
