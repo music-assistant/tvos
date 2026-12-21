@@ -272,9 +272,10 @@ final class AppState: DashboardRouterDelegate {
         startPartySync(model)
     }
 
-    /// Start the Party dashboard's pending work, if any, without waiting for it.
+    /// Start the pending work of the Party dashboard on screen, if any, without
+    /// waiting for it.
     private func startPartySync(_ model: PartyDashboardModel) {
-        guard !model.pendingWork.isEmpty, let session else { return }
+        guard partyDashboard === model, !model.pendingWork.isEmpty, let session else { return }
         let client = PartyDashboardClient(connection: session)
         Task { await PartyDashboardSync.run(model, client: client) }
     }
