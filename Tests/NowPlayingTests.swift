@@ -337,6 +337,32 @@ struct NowPlayingModelTests {
         #expect(model.presentation.playbackState == .paused)
     }
 
+    @Test(
+        "an external source's position counts from when the server measured it, on the server's clock",
+        arguments: [0.0, 90.0]
+    )
+    func externalSourceAnchorsAtServerMeasurement(serverAhead: Double) {
+        // current_media reports 12.5 s at the fixture's time, read on the server's clock.
+        let player = WireFixtures.playerJSON(activeSource: "spotify_connect")
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(player)],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON(state: "idle", active: false))],
+            now: now, serverOffset: serverAhead
+        )
+        #expect(model.anchor?.elapsed(at: now) == 12.5 + serverAhead)
+
+        let later = now.addingTimeInterval(20)
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(player.utf8))
+            ),
+            now: later, serverOffset: serverAhead
+        )
+        #expect(model.anchor?.elapsed(at: later) == 32.5 + serverAhead)
+    }
+
     @Test("a player that moves back to its queue takes the queue's position")
     func backToQueueReanchors() {
         let model = makeExternalSourceModel()
