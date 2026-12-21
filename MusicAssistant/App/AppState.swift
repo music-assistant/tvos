@@ -65,6 +65,9 @@ final class AppState: DashboardRouterDelegate {
     private var session: MASession?
     private var sessionTasks: [Task<Void, Never>] = []
     private var lastIntent: LaunchIntent?
+    /// Advanced by every open and close from home, so an open still waiting for
+    /// its snapshot knows a later one superseded it.
+    private var homeNavigation = 0
 
     init(
         tokenStore: any TokenStore = KeychainTokenStore(),
@@ -193,6 +196,7 @@ final class AppState: DashboardRouterDelegate {
             dismissToHome()
             return
         }
+        homeNavigation += 1
         clearDashboardModels()
         setPhase(.home)
     }
@@ -686,6 +690,8 @@ final class AppState: DashboardRouterDelegate {
     private func openDashboard(_ type: DashboardType, playerId: String?, from item: HomeModel.Item) {
         guard phase == .home, let home, let session else { return }
         home.lastOpened = item
+        homeNavigation += 1
+        let navigation = homeNavigation
         clearDashboardModels()
         prepareDashboard(for: type, playerId: playerId)
         guard home.connection == .connected else {
@@ -694,8 +700,9 @@ final class AppState: DashboardRouterDelegate {
         }
         Task { [weak self] in
             await self?.runSnapshot(connection: session)
-            // Skip when something else was opened or the home session ended meanwhile.
-            guard let self, self.phase == .home, self.home === home, home.lastOpened == item
+            // Skip when something else was opened or closed, or the home session ended meanwhile.
+            guard let self, self.phase == .home, self.home === home,
+                self.homeNavigation == navigation
             else { return }
             self.setPhase(.showingDashboard(type))
         }

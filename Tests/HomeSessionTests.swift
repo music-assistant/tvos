@@ -15,6 +15,9 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _role = "user"
     private var _providers = ["party", "music_quiz"]
     private var _refusesToken = false
+    private var _partyPlayer: String?
+    private var _holdsPlayers = false
+    private var heldReplies: [(MockConnection, String)] = []
 
     /// The signed-in user's role in the `auth` answer.
     var role: String {
@@ -34,6 +37,21 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         set { lock.withLock { _refusesToken = newValue } }
     }
 
+    /// The player of the party queue in the `party/player` answer.
+    var partyPlayer: String? {
+        get { lock.withLock { _partyPlayer } }
+        set { lock.withLock { _partyPlayer = newValue } }
+    }
+
+    /// Hold the answers to `players/all` back until `releaseHeldReply()`.
+    var holdsPlayers: Bool {
+        get { lock.withLock { _holdsPlayers } }
+        set { lock.withLock { _holdsPlayers = newValue } }
+    }
+
+    /// Number of answers held back.
+    var heldCount: Int { lock.withLock { heldReplies.count } }
+
     /// The password `auth/login` accepts.
     static let password = "secret"
 
@@ -47,7 +65,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
         connection.onSend { [weak self] text, connection in
             guard let self, let command = SentCommand.parse(text) else { return }
-            connection.push(self.reply(to: command))
+            self.answer(command, on: connection)
         }
         lock.withLock {
             opened += 1
@@ -59,6 +77,22 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     /// Push a server event to the most recent connection.
     func push(event: String, data: String = "null") {
         lastConnection?.push(WireFixtures.eventJSON(event: event, objectId: "", data: data))
+    }
+
+    /// Send the oldest answer held back.
+    func releaseHeldReply() {
+        let held = lock.withLock { heldReplies.isEmpty ? nil : heldReplies.removeFirst() }
+        held.map { $0.0.push($0.1) }
+    }
+
+    private func answer(_ command: SentCommand, on connection: MockConnection) {
+        let reply = reply(to: command)
+        let held = lock.withLock {
+            guard _holdsPlayers, command.command == "players/all" else { return false }
+            heldReplies.append((connection, reply))
+            return true
+        }
+        if !held { connection.push(reply) }
     }
 
     private func reply(to command: SentCommand) -> String {
@@ -107,7 +141,11 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
             )
         case "party/config":
             return MockReplies.success(messageId: id, resultJSON: WireFixtures.partyConfigJSON())
-        case "party/url", "party/player", "music_quiz/public_state":
+        case "party/player":
+            return MockReplies.success(
+                messageId: id, resultJSON: partyPlayer.map { "\"\($0)\"" } ?? "null"
+            )
+        case "party/url", "music_quiz/public_state":
             return MockReplies.success(messageId: id, resultJSON: "null")
         default:
             return MockReplies.error(messageId: id, code: 12, details: "Invalid command")
@@ -261,6 +299,52 @@ struct HomeSessionTests {
         #expect(home?.lastOpened != nil)
         #expect(!UIApplication.shared.isIdleTimerDisabled)
         #expect(server.openCount == 1)
+        appState.signOut()
+    }
+
+    @Test("an open that a later open replaced never shows")
+    func laterOpenWins() async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        server.holdsPlayers = true
+        appState.openPlayer("kitchen")
+        await waitUntil("the player's snapshot waits") { server.heldCount == 1 }
+        appState.openParty()
+        await waitUntil("the party's snapshot waits") { server.heldCount == 2 }
+
+        server.holdsPlayers = false
+        server.releaseHeldReply()
+        server.releaseHeldReply()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(appState.phase == .showingDashboard(.party))
+        #expect(appState.openDashboardType == .party)
+        #expect(appState.nowPlaying == nil)
+        appState.signOut()
+    }
+
+    @Test("pressing a tile twice shows its dashboard once and a close keeps it closed")
+    func doublePressShowsOnce() async {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        server.holdsPlayers = true
+        appState.openParty()
+        await waitUntil("the first snapshot waits") { server.heldCount == 1 }
+        appState.openParty()
+        await waitUntil("the second snapshot waits") { server.heldCount == 2 }
+
+        server.releaseHeldReply()
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(appState.phase == .home)
+        server.holdsPlayers = false
+        server.releaseHeldReply()
+        await waitUntil("the party shows") { appState.phase == .showingDashboard(.party) }
+        appState.closeDashboard()
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(appState.phase == .home)
+        #expect(appState.openDashboardType == nil)
         appState.signOut()
     }
 
