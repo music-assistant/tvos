@@ -137,7 +137,10 @@ public final class NowPlayingModel {
 
     /// Apply an authoritative snapshot (players/all + player_queues/all).
     /// Replaces all prior state; events observed before this are superseded.
-    public func applySnapshot(players: [Player], queues: [PlayerQueue], now: Date) {
+    /// `serverOffset` is the server clock minus the device clock, in seconds.
+    public func applySnapshot(
+        players: [Player], queues: [PlayerQueue], now: Date, serverOffset: TimeInterval = 0
+    ) {
         let player = players.first(where: { $0.playerId == playerId })
         self.player = player
 
@@ -150,7 +153,7 @@ public final class NowPlayingModel {
         }
         self.queue = chosenQueue
         self.targetQueueId = chosenQueue?.queueId ?? playerId
-        reanchor(now: now)
+        reanchor(now: now, serverOffset: serverOffset)
         self.hasSnapshot = true
         self.needsResync = false
         clearOptimisticState()
@@ -158,7 +161,8 @@ public final class NowPlayingModel {
 
     /// Reduce a server event into local state. Events arriving before the
     /// first snapshot (or for other players/queues) are ignored.
-    public func apply(event: EventMessage, now: Date) {
+    /// `serverOffset` is the server clock minus the device clock, in seconds.
+    public func apply(event: EventMessage, now: Date, serverOffset: TimeInterval = 0) {
         guard hasSnapshot else { return }
         switch event.event {
         case .playerUpdated:
@@ -175,7 +179,7 @@ public final class NowPlayingModel {
             // The player's media drives the timeline while no queue plays; a move
             // back to the queue takes the queue's position.
             if activeQueue == nil || !wasOnQueue {
-                reanchor(now: now)
+                reanchor(now: now, serverOffset: serverOffset)
                 clearOptimisticState()
             }
         case .playerRemoved:
@@ -187,7 +191,7 @@ public final class NowPlayingModel {
             guard event.objectId == targetQueueId else { return }
             guard let updated: PlayerQueue = event.decodeData() else { return }
             queue = updated
-            reanchor(now: now)
+            reanchor(now: now, serverOffset: serverOffset)
             clearOptimisticState()
         case .queueTimeUpdated:
             guard event.objectId == targetQueueId, activeQueue != nil else { return }
@@ -434,11 +438,14 @@ public final class NowPlayingModel {
 
     /// Take the progress anchor from the active queue, else from the position
     /// the player reports with its current media.
-    private func reanchor(now: Date) {
+    private func reanchor(now: Date, serverOffset: TimeInterval) {
         if let activeQueue {
-            anchor = Self.anchor(fromQueue: activeQueue, now: now)
+            anchor = Self.anchor(fromQueue: activeQueue, now: now, serverOffset: serverOffset)
         } else if let player, let media = player.currentMedia {
-            anchor = Self.anchor(fromMedia: media, isPlaying: player.playbackState == .playing)
+            anchor = Self.anchor(
+                fromMedia: media, isPlaying: player.playbackState == .playing, now: now,
+                serverOffset: serverOffset
+            )
         } else {
             anchor = nil
         }
@@ -467,28 +474,45 @@ public final class NowPlayingModel {
         optimisticExpiresAt = nil
     }
 
-    private static func anchor(fromQueue queue: PlayerQueue, now: Date) -> ProgressAnchor {
-        // Anchored at local receipt time: the server's elapsed_time is current
-        // when the object is serialized, and local anchoring avoids clock-skew
-        // between server and Apple TV.
+    private static func anchor(
+        fromQueue queue: PlayerQueue, now: Date, serverOffset: TimeInterval
+    ) -> ProgressAnchor {
         ProgressAnchor(
             elapsed: queue.elapsedTime,
-            capturedAt: now,
+            capturedAt: measuredAt(
+                queue.elapsedTimeLastUpdated, now: now, serverOffset: serverOffset
+            ),
             speed: queue.playbackSpeed,
             isPlaying: queue.state == .playing
         )
     }
 
-    private static func anchor(fromMedia media: PlayerMedia, isPlaying: Bool) -> ProgressAnchor? {
+    private static func anchor(
+        fromMedia media: PlayerMedia, isPlaying: Bool, now: Date, serverOffset: TimeInterval
+    ) -> ProgressAnchor? {
+        // This position only changes on play, pause or seek, so without the
+        // time it was measured at it says nothing.
         guard let elapsed = media.elapsedTime, let updated = media.elapsedTimeLastUpdated else {
             return nil
         }
-        // Anchored at the server's timestamp: this position only changes on play,
-        // pause or seek, so the time it arrives here says nothing about it.
         return ProgressAnchor(
             elapsed: elapsed,
-            capturedAt: Date(timeIntervalSince1970: updated),
+            capturedAt: measuredAt(updated, now: now, serverOffset: serverOffset),
             isPlaying: isPlaying
+        )
+    }
+
+    /// The moment on the device clock at which the server measured a position;
+    /// `now` when it sent no time with it.
+    ///
+    /// :param serverTime: When the server measured it, in epoch seconds on its clock.
+    private static func measuredAt(
+        _ serverTime: Double?, now: Date, serverOffset: TimeInterval
+    ) -> Date {
+        guard let serverTime else { return now }
+        // A position can be measured well before it is sent, never after.
+        return now.addingTimeInterval(
+            -max(0, now.timeIntervalSince1970 + serverOffset - serverTime)
         )
     }
 }

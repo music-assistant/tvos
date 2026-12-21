@@ -8,18 +8,30 @@ import MusicAssistantKit
 enum PartyDashboardSync {
     /// Load the whole party state: configuration, join URL, party player, its
     /// playback and the queue slice. Lyrics the screen needs are left as
-    /// pending work, since a lookup can take seconds.
-    static func refresh(_ model: PartyDashboardModel, client: PartyDashboardClient) async {
+    /// pending work, since a lookup can take seconds. `serverOffset` is the
+    /// server clock minus the device clock, in seconds.
+    static func refresh(
+        _ model: PartyDashboardModel, client: PartyDashboardClient,
+        serverOffset: TimeInterval = 0
+    ) async {
         model.requestWork(.reload)
-        await load(model.takePendingWork(), model: model, client: client)
+        await load(
+            model.takePendingWork(), model: model, client: client, serverOffset: serverOffset
+        )
         if model.entryNeedingLyrics != nil {
             model.requestWork(.lyrics)
         }
     }
 
-    /// Perform the work events have marked as pending, if any.
-    static func run(_ model: PartyDashboardModel, client: PartyDashboardClient) async {
-        await load(model.takePendingWork(), model: model, client: client)
+    /// Perform the work events have marked as pending, if any. `serverOffset`
+    /// is the server clock minus the device clock, in seconds.
+    static func run(
+        _ model: PartyDashboardModel, client: PartyDashboardClient,
+        serverOffset: TimeInterval = 0
+    ) async {
+        await load(
+            model.takePendingWork(), model: model, client: client, serverOffset: serverOffset
+        )
         await loadLyricsIfNeeded(model, client: client)
         await warmNextLyrics(model, client: client)
     }
@@ -28,7 +40,8 @@ enum PartyDashboardSync {
 
     /// Perform `work`, except for the lyrics.
     private static func load(
-        _ work: PartySyncWork, model: PartyDashboardModel, client: PartyDashboardClient
+        _ work: PartySyncWork, model: PartyDashboardModel, client: PartyDashboardClient,
+        serverOffset: TimeInterval
     ) async {
         if work.contains(.reload) {
             await loadConfig(model, client: client)
@@ -41,7 +54,10 @@ enum PartyDashboardSync {
         }
         var needsQueue = work.contains(.queue)
         if needsSnapshot, let playback = model.playback {
-            needsQueue = await snapshot(playback, owner: model, client: client) || needsQueue
+            needsQueue =
+                await snapshot(
+                    playback, owner: model, client: client, serverOffset: serverOffset
+                ) || needsQueue
         }
         if needsQueue {
             await loadQueueSlice(model, client: client)
@@ -81,12 +97,16 @@ enum PartyDashboardSync {
 
     /// Snapshot the party player's playback; true when it was applied.
     private static func snapshot(
-        _ playback: NowPlayingModel, owner: PartyDashboardModel, client: PartyDashboardClient
+        _ playback: NowPlayingModel, owner: PartyDashboardModel, client: PartyDashboardClient,
+        serverOffset: TimeInterval
     ) async -> Bool {
         do {
             let snapshot = try await client.playback()
             guard owner.playback === playback else { return false }
-            playback.applySnapshot(players: snapshot.players, queues: snapshot.queues, now: Date())
+            playback.applySnapshot(
+                players: snapshot.players, queues: snapshot.queues, now: Date(),
+                serverOffset: serverOffset
+            )
             return true
         } catch {
             Log.dashboard.warning("Party playback snapshot failed: \(error)")

@@ -265,8 +265,9 @@ public final class PartyDashboardModel {
 
     /// Route a server event: playback events go to the playback model, and
     /// what the event made stale is added to `pendingWork`.
-    public func apply(event: EventMessage, now: Date = Date()) {
-        playback?.apply(event: event, now: now)
+    /// `serverOffset` is the server clock minus the device clock, in seconds.
+    public func apply(event: EventMessage, now: Date = Date(), serverOffset: TimeInterval = 0) {
+        playback?.apply(event: event, now: now, serverOffset: serverOffset)
         switch event.event {
         case .providersUpdated, .coreStateUpdated:
             // Party settings were saved, or the join address may have changed.

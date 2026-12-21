@@ -360,7 +360,7 @@ final class AppState: DashboardRouterDelegate {
         connection: any MACommandSending, model: PartyDashboardModel
     ) async {
         let client = PartyDashboardClient(connection: connection)
-        await PartyDashboardSync.refresh(model, client: client)
+        await PartyDashboardSync.refresh(model, client: client, serverOffset: serverOffset)
         updateIdleTimer()
         startPartySync(model)
     }
@@ -371,7 +371,7 @@ final class AppState: DashboardRouterDelegate {
         guard partyDashboard === model, !model.pendingWork.isEmpty, let session else { return }
         let client = PartyDashboardClient(connection: session)
         Task {
-            await PartyDashboardSync.run(model, client: client)
+            await PartyDashboardSync.run(model, client: client, serverOffset: serverOffset)
             updateIdleTimer()
         }
     }
@@ -408,7 +408,9 @@ final class AppState: DashboardRouterDelegate {
             // its own (a switch away while fetching makes this one stale).
             playerPicker?.applySnapshot(players: players, queues: queues)
             guard nowPlaying === model else { return }
-            model.applySnapshot(players: players, queues: queues, now: Date())
+            model.applySnapshot(
+                players: players, queues: queues, now: Date(), serverOffset: serverOffset
+            )
             updateIdleTimer()
         } catch {
             Log.dashboard.warning("Snapshot fetch failed: \(error)")
@@ -469,7 +471,7 @@ final class AppState: DashboardRouterDelegate {
         defer { updateIdleTimer() }
         playerPicker?.apply(event: event)
         if let party = partyDashboard {
-            party.apply(event: event, now: now)
+            party.apply(event: event, now: now, serverOffset: serverOffset)
             startPartySync(party)
             return
         }
@@ -481,7 +483,7 @@ final class AppState: DashboardRouterDelegate {
             return
         }
         guard let model = nowPlaying else { return }
-        model.apply(event: event, now: now)
+        model.apply(event: event, now: now, serverOffset: serverOffset)
         if model.needsResync {
             model.clearResyncFlag()
             guard let session else { return }
@@ -795,6 +797,11 @@ final class AppState: DashboardRouterDelegate {
         defaults.removeObject(forKey: "server.id")
         defaults.removeObject(forKey: "server.origin")
         defaults.removeObject(forKey: "server.name")
+    }
+
+    /// The current session's server clock minus the device clock, in seconds.
+    private var serverOffset: TimeInterval {
+        session?.clock.offset ?? 0
     }
 
     private func setPhase(_ newPhase: AppPhase) {

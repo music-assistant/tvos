@@ -185,13 +185,13 @@ enum GalleryFixtures {
     }
 
     /// A PlayerQueue (via the shared wire fixture) for `current`, `elapsed`
-    /// seconds in, followed by `next`.
+    /// seconds in when the scene is built, followed by `next`.
     static func queue(
         id: String, state: String, current: [String: Any]?, next: [String: Any]? = nil,
         elapsed: Double = 0, items: Int = 12, currentIndex: Int = 3, active: Bool = true
     ) throws -> String {
         WireFixtures.playerQueueJSON(
-            queueId: id, state: state, elapsed: elapsed,
+            queueId: id, state: state, elapsed: elapsed, elapsedTimeLastUpdated: nil,
             currentItem: try current.map(json), nextItem: try next.map(json), active: active,
             items: items, currentIndex: currentIndex
         )

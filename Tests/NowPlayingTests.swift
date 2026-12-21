@@ -101,6 +101,37 @@ struct NowPlayingModelTests {
         #expect(model.hasSnapshot)
     }
 
+    @Test(
+        "a queue's position counts from when the server measured it, on the server's clock",
+        arguments: [0.0, 90.0, -90.0]
+    )
+    func anchorsAtServerMeasurement(serverAhead: Double) {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        // Measured 4 s before `now`, on a server clock `serverAhead` ahead of the device.
+        let snapshotQueue = WireFixtures.playerQueueJSON(
+            elapsed: 42.5, elapsedTimeLastUpdated: now.timeIntervalSince1970 + serverAhead - 4
+        )
+        model.applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON())],
+            queues: [decodeQueue(snapshotQueue)],
+            now: now, serverOffset: serverAhead
+        )
+        #expect(model.anchor?.elapsed(at: now) == 46.5)
+
+        let later = now.addingTimeInterval(20)
+        let updatedQueue = WireFixtures.playerQueueJSON(
+            elapsed: 100, elapsedTimeLastUpdated: later.timeIntervalSince1970 + serverAhead - 3
+        )
+        model.apply(
+            event: EventMessage(
+                event: .queueUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(updatedQueue.utf8))
+            ),
+            now: later, serverOffset: serverAhead
+        )
+        #expect(model.anchor?.elapsed(at: later) == 103)
+    }
+
     @Test("queue_time_updated re-anchors at the event time")
     func timeEventReanchors() {
         let model = makeModel()
@@ -170,7 +201,13 @@ struct NowPlayingModelTests {
         let later = now.addingTimeInterval(30)
         model.applySnapshot(
             players: [decodePlayer(WireFixtures.playerJSON())],
-            queues: [decodeQueue(WireFixtures.playerQueueJSON(elapsed: 120))],
+            queues: [
+                decodeQueue(
+                    WireFixtures.playerQueueJSON(
+                        elapsed: 120, elapsedTimeLastUpdated: later.timeIntervalSince1970
+                    )
+                )
+            ],
             now: later
         )
         #expect(model.anchor?.elapsed == 120)
