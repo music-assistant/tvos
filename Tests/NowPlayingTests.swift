@@ -497,6 +497,77 @@ struct NowPlayingModelTests {
         #expect(model.presentation.hidesPosition)
         #expect(!model.presentation.hasProgressBar)
     }
+
+    @Test("the palette of the player's media colours the background")
+    func backdropFromPalette() {
+        let presentation = makeModel().presentation
+        #expect(presentation.backdropColor == RGBColor(red: 60, green: 43, blue: 94))
+        #expect(!presentation.awaitsBackdropColor)
+    }
+
+    @Test("a palette the server sends after its media colours the background then")
+    func backdropArrivesLater() {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON(palette: "null"))],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON())],
+            now: now
+        )
+        #expect(model.presentation.backdropColor == nil)
+        #expect(model.presentation.awaitsBackdropColor)
+        model.apply(event: event(.playerUpdated, WireFixtures.playerJSON()), now: now)
+        #expect(model.presentation.backdropColor == RGBColor(red: 60, green: 43, blue: 94))
+        #expect(!model.presentation.awaitsBackdropColor)
+    }
+
+    @Test(
+        "no palette is awaited once resolved, without artwork or with nothing playing",
+        arguments: [
+            WireFixtures.playerJSON(palette: #"{"on_light":null}"#),
+            WireFixtures.playerJSON(palette: "null").replacingOccurrences(
+                of: #""image_url":"/imageproxy/cc33dd44?size=512""#, with: #""image_url":null"#
+            ),
+            WireFixtures.playerJSON(state: "idle", hasCurrentMedia: false),
+        ]
+    )
+    func noBackdropAwaited(playerJSON: String) {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(playerJSON)],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON())],
+            now: now
+        )
+        #expect(model.presentation.backdropColor == nil)
+        #expect(!model.presentation.awaitsBackdropColor)
+    }
+}
+
+@Suite("Palette gradient")
+struct PaletteGradientTests {
+    // Expected colours: `Color(base).lighten(0.25)` / `.darken(0.25)` of the
+    // `color` package (5.0.3) the web's Now Playing dashboard uses.
+    @Test(
+        "lightens the top and darkens the bottom by a quarter, as the web does",
+        arguments: [
+            ([60, 43, 94], [75, 54, 118], [45, 32, 70]),
+            ([63, 127, 114], [79, 159, 143], [47, 95, 86]),
+            ([92, 35, 85], [115, 44, 106], [69, 26, 64]),
+            ([200, 30, 30], [226, 62, 62], [150, 23, 23]),
+            // Rounds the way the web does only with the hue normalised as the package does.
+            ([56, 32, 192], [82, 58, 222], [42, 24, 144]),
+            ([128, 128, 128], [160, 160, 160], [96, 96, 96]),
+            ([0, 0, 0], [0, 0, 0], [0, 0, 0]),
+            ([255, 255, 255], [255, 255, 255], [191, 191, 191]),
+        ]
+    )
+    func matchesWeb(base: [Int], top: [Int], bottom: [Int]) {
+        func color(_ channels: [Int]) -> RGBColor {
+            RGBColor(red: channels[0], green: channels[1], blue: channels[2])
+        }
+        let gradient = PaletteGradient(base: color(base))
+        #expect(gradient.top == color(top))
+        #expect(gradient.bottom == color(bottom))
+    }
 }
 
 @Suite("Artwork URL resolution")

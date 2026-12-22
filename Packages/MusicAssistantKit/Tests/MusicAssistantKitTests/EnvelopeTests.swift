@@ -156,6 +156,50 @@ struct ModelDecodingTests {
         #expect(player.currentMedia?.elapsedTimeLastUpdated == 1_753_221_000.0)
     }
 
+    @Test("current media carries the on_light colour of its palette")
+    func mediaPalette() throws {
+        let player = try decodePlayer(WireFixtures.playerJSON())
+        #expect(
+            player.currentMedia?.palette?.onLight == RGBColor(red: 60, green: 43, blue: 94)
+        )
+    }
+
+    @Test("a missing or null palette decodes to none")
+    func mediaWithoutPalette() throws {
+        let null = try decodePlayer(WireFixtures.playerJSON(palette: "null"))
+        #expect(null.currentMedia?.title == "Song Title")
+        #expect(null.currentMedia?.palette == nil)
+        let missing = try decodePlayer(
+            WireFixtures.playerJSON(palette: "null")
+                .replacingOccurrences(of: "\"palette\":null,", with: "")
+        )
+        #expect(missing.currentMedia?.title == "Song Title")
+        #expect(missing.currentMedia?.palette == nil)
+    }
+
+    @Test(
+        "a null or malformed colour or palette gives no colour, never a failed player",
+        arguments: [
+            #"{"on_light":null}"#, #"{"on_light":[60,43]}"#, #"{"on_light":[60,43,94,1]}"#,
+            #"{"on_light":[60,43,256]}"#, #"{"on_light":[-1,43,94]}"#,
+            #"{"on_light":[60.5,43,94]}"#, ##"{"on_light":"#3c2b5e"}"##, #"{}"#, #""dark""#,
+            "[60,43,94]",
+        ]
+    )
+    func malformedPalette(palette: String) throws {
+        let player = try decodePlayer(WireFixtures.playerJSON(palette: palette))
+        #expect(player.currentMedia?.title == "Song Title")
+        #expect(player.currentMedia?.palette?.onLight == nil)
+    }
+
+    @Test("a colour encodes back to its wire triple")
+    func colourRoundTrip() throws {
+        let color = RGBColor(red: 1, green: 2, blue: 255)
+        let data = try JSONEncoder().encode(color)
+        #expect(String(decoding: data, as: UTF8.self) == "[1,2,255]")
+        #expect(try JSONDecoder().decode(RGBColor.self, from: data) == color)
+    }
+
     @Test("Player falls back to the legacy state alias")
     func playerLegacyState() throws {
         var json = WireFixtures.playerJSON()
@@ -229,5 +273,9 @@ struct ModelDecodingTests {
             MAWebSocketClient.websocketURL(origin: URL(string: "https://ma.example.com/")!)?
                 .absoluteString == "wss://ma.example.com/ws"
         )
+    }
+
+    private func decodePlayer(_ json: String) throws -> Player {
+        try JSONDecoder().decode(Player.self, from: Data(json.utf8))
     }
 }

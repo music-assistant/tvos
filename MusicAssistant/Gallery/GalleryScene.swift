@@ -277,7 +277,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
             // The server reports the stream's song, with the station as its album.
             let onAir = F.Track(
                 id: radio.id, title: "Low Tide", artists: ["Selma Rhodes"], album: radio.title,
-                duration: reportsSong ? 214 : nil, mediaType: radio.mediaType
+                duration: reportsSong ? 214 : nil, mediaType: radio.mediaType,
+                palette: radio.palette
             )
             let item = F.queueItem(
                 radio, queueId: "living-room", index: 0, streamTitle: onAir.title,

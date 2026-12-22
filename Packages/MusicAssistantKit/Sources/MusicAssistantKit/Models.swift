@@ -476,6 +476,58 @@ public struct PlayerQueue: Codable, Sendable, Equatable {
     }
 }
 
+/// An sRGB colour as the server sends it: `[r, g, b]`, each channel 0...255.
+public struct RGBColor: Codable, Sendable, Hashable {
+    public let red: Int
+    public let green: Int
+    public let blue: Int
+
+    public init(red: Int, green: Int, blue: Int) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
+    public init(from decoder: Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        let channels = try (0..<3).map { _ in try container.decode(Int.self) }
+        guard container.isAtEnd, channels.allSatisfy((0...255).contains) else {
+            throw DecodingError.dataCorruptedError(
+                in: container, debugDescription: "expected three channels in 0...255"
+            )
+        }
+        red = channels[0]
+        green = channels[1]
+        blue = channels[2]
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.unkeyedContainer()
+        try container.encode(contentsOf: [red, green, blue])
+    }
+}
+
+/// Colours the server derived from the artwork of the media
+/// (music_assistant_models MediaItemPalette), reduced to what the app uses.
+/// Decoded tolerantly: a missing, null or malformed colour is nil.
+public struct MediaItemPalette: Codable, Sendable, Equatable {
+    /// A dark colour of the artwork that white text reads well on.
+    public let onLight: RGBColor?
+
+    enum CodingKeys: String, CodingKey {
+        case onLight = "on_light"
+    }
+
+    public init(onLight: RGBColor? = nil) {
+        self.onLight = onLight
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try? decoder.container(keyedBy: CodingKeys.self)
+        onLight = try? container?.decodeIfPresent(RGBColor.self, forKey: .onLight)
+    }
+}
+
 /// Media currently loaded on a player (music_assistant_models PlayerMedia).
 public struct PlayerMedia: Codable, Sendable, Equatable {
     public let uri: String?
@@ -484,6 +536,9 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
     public let artist: String?
     public let album: String?
     public let imageURL: String?
+    /// Colours of the artwork at `imageURL`; nil until the server has resolved
+    /// them, which it may send in a later update of the player.
+    public let palette: MediaItemPalette?
     public let duration: Double?
     public let queueItemId: String?
     /// Playback position in seconds at `elapsedTimeLastUpdated`.
@@ -496,7 +551,7 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
         case mediaType = "media_type"
         case title, artist, album
         case imageURL = "image_url"
-        case duration
+        case palette, duration
         case queueItemId = "queue_item_id"
         case elapsedTime = "elapsed_time"
         case elapsedTimeLastUpdated = "elapsed_time_last_updated"
@@ -509,6 +564,7 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
         artist: String? = nil,
         album: String? = nil,
         imageURL: String? = nil,
+        palette: MediaItemPalette? = nil,
         duration: Double? = nil,
         queueItemId: String? = nil,
         elapsedTime: Double? = nil,
@@ -520,6 +576,7 @@ public struct PlayerMedia: Codable, Sendable, Equatable {
         self.artist = artist
         self.album = album
         self.imageURL = imageURL
+        self.palette = palette
         self.duration = duration
         self.queueItemId = queueItemId
         self.elapsedTime = elapsedTime
