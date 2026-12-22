@@ -246,12 +246,13 @@ end
 # Pure-Ruby helper: fail before the build when a TestFlight group does not
 # exist; pilot skips an unknown group without an error.
 def verify_tester_groups(groups)
-  known = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).get_beta_groups.map(&:name)
-  missing = groups - known
+  known = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).get_beta_groups
+  missing = groups - known.map(&:name)
   return if missing.empty?
 
+  listed = known.map { |group| "#{group.name} (#{group.is_internal_group ? 'internal' : 'external'})" }
   UI.user_error!(
-    "Unknown TestFlight group: #{missing.join(', ')}. Groups of this app: #{known.join(', ')}. " \
+    "Unknown TestFlight group: #{missing.join(', ')}. Groups of this app: #{listed.join(', ')}. " \
     "See docs/RELEASING.md."
   )
 end
