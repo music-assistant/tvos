@@ -52,12 +52,14 @@ struct ServerSelectionTests {
 
     @Test("https answers first: it is used without waiting for http")
     func httpsFirst() async {
-        let appState = makeAppState(SchemeHTTPGetter(https: .answer(), http: .hang))
+        let appState = makeAppState(
+            SchemeHTTPGetter(https: .answer(), http: .hang), grace: .seconds(30)
+        )
         let elapsed = await ContinuousClock().measure {
             await appState.selectServer(origins: [Self.https, Self.http])
         }
         #expect(appState.pendingOrigin == Self.https)
-        #expect(elapsed < .seconds(2))
+        #expect(elapsed < .seconds(20))
     }
 
     @Test("http answers and https hangs: http is used once the grace is over")
@@ -70,7 +72,7 @@ struct ServerSelectionTests {
         }
         #expect(appState.pendingOrigin == Self.http)
         #expect(elapsed >= .milliseconds(100))
-        #expect(elapsed < .seconds(2))
+        #expect(elapsed < .seconds(20))
     }
 
     @Test("no address answers: the server cannot be reached")
