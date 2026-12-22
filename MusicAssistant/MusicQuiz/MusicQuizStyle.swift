@@ -89,7 +89,8 @@ extension View {
 }
 
 /// A player's avatar: initials on a colour derived from the name, so a player
-/// keeps the same colour on every screen and on the phones.
+/// keeps the same colour on every screen and on the phones. VoiceOver skips it:
+/// the name it stands for is said with it.
 struct QuizAvatar: View {
     let name: String
     let size: CGFloat
@@ -102,6 +103,7 @@ struct QuizAvatar: View {
             .minimumScaleFactor(0.5)
             .frame(width: size, height: size)
             .background(Circle().fill(Self.color(for: name)))
+            .accessibilityHidden(true)
     }
 
     /// Up to two letters: first and last word, or the first two of a single word.
@@ -125,7 +127,7 @@ struct QuizAvatar: View {
     }
 }
 
-/// Bouncing bars that signal "a song is playing, listen".
+/// Bouncing bars that signal "a song is playing, listen"; hidden from VoiceOver.
 struct QuizEqualizer: View {
     var height: CGFloat = 130
 
@@ -162,10 +164,11 @@ struct QuizEqualizer: View {
         }
         .frame(height: height)
         .onAppear { bouncing = true }
+        .accessibilityHidden(true)
     }
 }
 
-/// A join QR code on a white tile, generated once per address.
+/// The quiz's join QR code on a white tile, generated once per address.
 struct QuizQRCode: View {
     let content: String
     let side: CGFloat
@@ -189,11 +192,14 @@ struct QuizQRCode: View {
         .task(id: content) {
             image = QRCodeGenerator.image(from: content)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("QR code to join the quiz"))
+        .accessibilityAddTraits(.isImage)
     }
 }
 
 /// Artwork from the server for a raw image path, with a placeholder while it
-/// loads or when there is none.
+/// loads or when there is none. VoiceOver skips it: the song is named next to it.
 struct QuizArtwork: View {
     let path: String?
     let side: CGFloat
@@ -227,6 +233,7 @@ struct QuizArtwork: View {
                 image = loaded
             }
         }
+        .accessibilityHidden(true)
     }
 }
 

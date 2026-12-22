@@ -39,12 +39,14 @@ struct TransportControlBar: View {
     private var bar: some View {
         HStack(spacing: 40) {
             if capabilities.canPrevious {
-                controlButton(.previous, systemImage: "backward.fill") {
+                controlButton(.previous, systemImage: "backward.fill", label: Text("Previous")) {
                     onAction(.previous)
                 }
             }
             if capabilities.canSeek {
-                controlButton(.seekBack, systemImage: "gobackward.15") {
+                controlButton(
+                    .seekBack, systemImage: "gobackward.15", label: Text("Back 15 seconds")
+                ) {
                     onSeekRelative(-15)
                 }
             }
@@ -52,18 +54,21 @@ struct TransportControlBar: View {
                 controlButton(
                     .playPause,
                     systemImage: centerGlyph(center),
+                    label: centerLabel(center),
                     prominent: true
                 ) {
                     onAction(center.action)
                 }
             }
             if capabilities.canSeek {
-                controlButton(.seekForward, systemImage: "goforward.15") {
+                controlButton(
+                    .seekForward, systemImage: "goforward.15", label: Text("Forward 15 seconds")
+                ) {
                     onSeekRelative(15)
                 }
             }
             if capabilities.canNext {
-                controlButton(.next, systemImage: "forward.fill") {
+                controlButton(.next, systemImage: "forward.fill", label: Text("Next")) {
                     onAction(.next)
                 }
             }
@@ -72,6 +77,8 @@ struct TransportControlBar: View {
         .padding(.vertical, 34)
         .background(.ultraThinMaterial, in: Capsule())
         .opacity(isActive ? 1 : 0.55)
+        // At rest the bar is only a visual hint; VoiceOver meets the live buttons.
+        .accessibilityHidden(!isActive)
     }
 
     /// Where focus should land when the bar appears.
@@ -88,9 +95,15 @@ struct TransportControlBar: View {
         return playbackState == .playing ? "pause.fill" : "play.fill"
     }
 
+    /// What the center control does, for VoiceOver.
+    private func centerLabel(_ center: TransportCapabilities.CenterControl) -> Text {
+        if center.isStop { return Text("Stop") }
+        return playbackState == .playing ? Text("Pause") : Text("Play")
+    }
+
     @ViewBuilder
     private func controlButton(
-        _ control: Control, systemImage: String, prominent: Bool = false,
+        _ control: Control, systemImage: String, label: Text, prominent: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         if isActive {
@@ -102,6 +115,7 @@ struct TransportControlBar: View {
             }
             .buttonStyle(TransportButtonStyle(prominent: prominent))
             .focused($focused, equals: control)
+            .accessibilityLabel(label)
         } else {
             // Resting hint: the same glyph, unfocusable and in its dim state.
             Image(systemName: systemImage)

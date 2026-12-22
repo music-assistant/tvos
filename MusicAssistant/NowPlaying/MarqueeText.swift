@@ -3,7 +3,7 @@ import SwiftUI
 /// One line of text that scrolls sideways when it does not fit, like the web's
 /// MarqueeText. Lines inside the same `marqueeGroup` scroll in step. With Reduce
 /// Motion on, the text stands still: it wraps up to `stillLineLimit` lines,
-/// shrinks to fit and is cut short after that.
+/// shrinks to fit and is cut short after that. VoiceOver reads the plain text.
 struct MarqueeText: View {
     let text: String
     let stillLineLimit: Int
@@ -45,6 +45,9 @@ struct MarqueeText: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
             .clipped()
             .preference(key: MarqueeOverflowKey.self, value: overflow)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: text))
+            .accessibilityAddTraits(.isStaticText)
         }
     }
 }

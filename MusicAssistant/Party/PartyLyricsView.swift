@@ -38,6 +38,7 @@ struct PartyLyricsView: View {
     private var fetching: some View {
         VStack(spacing: 24) {
             ProgressView()
+                .accessibilityHidden(true)
             Text("Fetching lyrics…")
                 .font(.system(size: 30))
                 .foregroundStyle(.white.opacity(0.6))
@@ -67,6 +68,7 @@ struct PartyLyricsView: View {
                 loader: artworkLoader, side: 300, cornerRadius: 26
             )
             .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
+            .accessibilityHidden(true)
             Text("No lyrics for this song")
                 .font(.system(size: 32, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
@@ -97,6 +99,9 @@ private struct KaraokeLinesView: View {
                 } else {
                     lines(active: active, position: position)
                         .transition(.opacity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Lyrics"))
+                        .accessibilityValue(spokenLine(active: active))
                 }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: intro)
@@ -126,6 +131,14 @@ private struct KaraokeLinesView: View {
                 .padding(.top, 28)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The lit line as VoiceOver reads it.
+    private func spokenLine(active: Int?) -> Text {
+        guard let active, lyrics.lines.indices.contains(active) else { return Text(verbatim: "") }
+        let line = lyrics.lines[active]
+        return line.isBreak ? Text("Instrumental") : Text(verbatim: line.text)
     }
 
     private func lines(active: Int?, position: Double) -> some View {
@@ -246,6 +259,9 @@ private struct PlainLyricsView: View {
                     }
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Lyrics"))
+            .accessibilityValue(Text(verbatim: lines.indices.contains(focus) ? lines[focus] : ""))
         }
     }
 

@@ -18,6 +18,7 @@ struct QuizPlayerRail: View {
                     .font(.system(size: 46, weight: .heavy).monospacedDigit())
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
+                    .accessibilityLabel(Text("\(done) of \(players.count)"))
                 doneLabel
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
@@ -28,6 +29,7 @@ struct QuizPlayerRail: View {
                 }
             }
             .fixedSize()
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             HStack(alignment: .top, spacing: 12) {
                 ForEach(players.prefix(Self.maxVisible)) { player in
@@ -39,6 +41,9 @@ struct QuizPlayerRail: View {
                         .foregroundStyle(.white.opacity(0.8))
                         .frame(width: 68, height: 68)
                         .background(Circle().fill(.white.opacity(0.12)))
+                        .accessibilityLabel(
+                            Text("\(players.count - Self.maxVisible) more players")
+                        )
                 }
             }
         }
@@ -80,6 +85,17 @@ struct QuizPlayerRail: View {
                 .lineLimit(1)
         }
         .frame(width: 92)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: player.name))
+        .accessibilityValue(status(player.status))
+    }
+
+    private func status(_ status: QuizPlayerProgress.Status) -> Text {
+        switch status {
+        case .done: doneLabel
+        case .partial: Text("placed")
+        case .waiting: Text("not yet")
+        }
     }
 }
 
@@ -100,12 +116,14 @@ struct QuizLeaderboard: View {
                 .quizCaption(size: 22)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
+                .accessibilityAddTraits(.isHeader)
             ForEach(standings) { row in
                 HStack(spacing: 16) {
                     Text("\(row.rank)")
                         .font(.system(size: 26, weight: .heavy).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.55))
                         .frame(width: 40)
+                        .accessibilityLabel(Text("Rank \(row.rank)"))
                     QuizAvatar(name: row.name, size: rowHeight * 0.74)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(row.name)
@@ -128,6 +146,7 @@ struct QuizLeaderboard: View {
                     Text("\(row.score)")
                         .font(.system(size: 30, weight: .heavy).monospacedDigit())
                         .foregroundStyle(.white)
+                        .accessibilityLabel(Text("\(row.score) points"))
                     if roundStats {
                         roundPoints(row.roundPoints)
                         rankChange(row.rankChange)
@@ -135,6 +154,7 @@ struct QuizLeaderboard: View {
                 }
                 .padding(.horizontal, 10)
                 .frame(height: rowHeight)
+                .accessibilityElement(children: .combine)
             }
         }
         .padding(.horizontal, 18)
@@ -142,15 +162,19 @@ struct QuizLeaderboard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .quizCard()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: standings)
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Private
 
     private func roundPoints(_ points: Int?) -> some View {
-        Text(points.map { "+\($0)" } ?? "")
+        (points.map { Text("+\($0)") } ?? Text(verbatim: ""))
             .font(.system(size: 24, weight: .bold).monospacedDigit())
             .foregroundStyle((points ?? 0) > 0 ? QuizPalette.correct : .white.opacity(0.5))
             .frame(width: 86, alignment: .trailing)
+            .accessibilityLabel(
+                points.map { Text("\($0) points this round") } ?? Text(verbatim: "")
+            )
     }
 
     private func rankChange(_ change: Int?) -> some View {
@@ -158,10 +182,13 @@ struct QuizLeaderboard: View {
             if let change {
                 if change > 0 {
                     Text("▲\(change)").foregroundStyle(QuizPalette.correct)
+                        .accessibilityLabel(Text("up \(change) places"))
                 } else if change < 0 {
                     Text("▼\(-change)").foregroundStyle(QuizPalette.wrong)
+                        .accessibilityLabel(Text("down \(-change) places"))
                 } else {
                     Text("–").foregroundStyle(.white.opacity(0.5))
+                        .accessibilityLabel(Text("same place"))
                 }
             }
         }

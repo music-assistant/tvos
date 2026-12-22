@@ -85,6 +85,7 @@ struct MusicQuizRoundView: View {
                 revealArea
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
             QuizLeaderboard(
                 title: Text("Leaderboard"),
                 standings: Array(model.standings.prefix(Self.visibleStandings)),
@@ -145,6 +146,7 @@ struct QuizListeningHero: View {
                     .frame(maxWidth: 1200)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -193,6 +195,7 @@ struct QuizSongRevealHero: View {
                         .padding(.top, 8)
                 }
             }
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -229,6 +232,7 @@ struct QuizTriviaRevealHero: View {
             }
             .padding(.top, 6)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -267,6 +271,7 @@ struct QuizTimelineRevealHero: View {
                         .padding(.top, 6)
                 }
             }
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -297,12 +302,18 @@ struct QuizFastestPill: View {
         HStack(spacing: 12) {
             Image(systemName: "bolt.fill")
                 .foregroundStyle(QuizPalette.gold)
+                .accessibilityHidden(true)
             Text("Fastest: \(fastest.name)")
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Text("\(fastest.seconds, format: .number.precision(.fractionLength(1)))s")
                 .foregroundStyle(QuizPalette.accent)
                 .monospacedDigit()
+                .accessibilityLabel(
+                    Text(
+                        "\(fastest.seconds, format: .number.precision(.fractionLength(1))) seconds"
+                    )
+                )
         }
         .font(.system(size: 28, weight: .semibold))
         .padding(.horizontal, 26)

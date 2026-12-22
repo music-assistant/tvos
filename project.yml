@@ -1,6 +1,7 @@
 name: MusicAssistant
 options:
   bundleIdPrefix: io.music-assistant
+  developmentLanguage: en
   deploymentTarget:
     tvOS: "17.0"
   createIntermediateGroups: true
@@ -12,6 +13,8 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: true
     CODE_SIGNING_ALLOWED: "NO"
     CODE_SIGN_IDENTITY: ""
+    SWIFT_EMIT_LOC_STRINGS: "YES"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: "YES"
 
 packages:
   MusicAssistantKit:

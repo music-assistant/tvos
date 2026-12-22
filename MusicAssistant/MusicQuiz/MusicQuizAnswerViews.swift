@@ -94,6 +94,18 @@ struct QuizOptionsGrid: View {
                 .strokeBorder(tone == .correct ? QuizPalette.correct : .clear, lineWidth: 4)
         )
         .scaleEffect(tone == .correct ? 1.02 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(Self.letter(index)), \(label)"))
+        .accessibilityValue(Self.spokenResult(correct: tone == .correct, pickers: pickers))
+    }
+
+    /// The reveal of an option for VoiceOver: whether it is right and who picked it.
+    private static func spokenResult(correct: Bool, pickers: [String]) -> Text {
+        let parts = [
+            correct ? String(localized: "Correct answer") : nil,
+            pickers.isEmpty ? nil : String(localized: "Picked by \(quizNameList(pickers))"),
+        ]
+        return Text(verbatim: parts.compactMap { $0 }.joined(separator: ", "))
     }
 
     private func letterBox(index: Int, tone: Tone, side: CGFloat) -> some View {
@@ -206,6 +218,9 @@ struct QuizTitleMask: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.45), value: mask)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Title"))
+        .accessibilityValue(Text(verbatim: spokenMask))
     }
 
     // MARK: - Private
@@ -229,6 +244,15 @@ struct QuizTitleMask: View {
         }
         if !current.isEmpty { words.append(current) }
         return words
+    }
+
+    /// The title as VoiceOver reads it: the shown letters, "blank" for a hidden one.
+    private var spokenMask: String {
+        let blank = String(localized: "blank", comment: "VoiceOver: a hidden letter of a title")
+        return words.map { word in
+            word.map { $0.character ?? blank }.joined(separator: " ")
+        }
+        .joined(separator: ", ")
     }
 
     /// Smaller cells for longer titles, so the server's longest still fits.
@@ -269,20 +293,22 @@ struct QuizHintStatus: View {
             ProgressView(value: Double(revealed), total: Double(max(total, 1)))
                 .tint(QuizPalette.accent)
                 .frame(width: 760)
+                .accessibilityHidden(true)
             HStack(spacing: 12) {
                 Text("\(revealed) of \(total) hints revealed")
                 Text("·")
+                    .accessibilityHidden(true)
                 typoText
             }
             .font(.system(size: 26, weight: .medium))
             .foregroundStyle(.white.opacity(0.65))
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var typoText: Text {
         switch allowedTypos ?? 0 {
         case 0: Text("Exact spelling required")
-        case 1: Text("Up to 1 typo allowed")
         case let count: Text("Up to \(count) typos allowed")
         }
     }
@@ -303,6 +329,8 @@ struct QuizTimelineStrip: View {
                 Text("Newer")
             }
             .quizCaption(size: 18)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Timeline, from older to newer"))
             GeometryReader { geometry in
                 let layout = QuizTimelineLayout(
                     count: entries.count, width: geometry.size.width,
@@ -362,6 +390,8 @@ struct QuizTimelineStrip: View {
                 .strokeBorder(highlighted ? QuizPalette.accent : .clear, lineWidth: 3)
         )
         .shadow(color: highlighted ? QuizPalette.accent.opacity(0.5) : .clear, radius: 18)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(highlighted ? Text("This round's song") : Text(verbatim: ""))
     }
 
     /// Opaque over the strip, fading out at a cut edge; reaches past the top, the

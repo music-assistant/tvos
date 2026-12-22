@@ -25,6 +25,18 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
         return artist.map { "\($0) — \(title)" } ?? title
     }
 
+    /// What VoiceOver says after the player's name: its state and what it is on.
+    var accessibilityStatus: String {
+        let state: String? =
+            switch playbackState {
+            case .playing: String(localized: "Playing")
+            case .paused: String(localized: "Paused")
+            case .idle, .unknown: nil
+            }
+        let parts = playbackState == .idle ? [] : [state, title, artist].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Not playing") : parts.joined(separator: ", ")
+    }
+
     /// Artwork of what the player is on, resolved against the server origin.
     public func artworkURL(origin: URL, size: Int) -> URL? {
         ImageURLBuilder.artworkURL(

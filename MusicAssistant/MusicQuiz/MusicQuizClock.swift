@@ -7,7 +7,9 @@ func quizSecondsLeft(until deadline: Double, at date: Date) -> Int {
 
 /// A countdown formatted like the web dashboard: "25s", or "1:05" from a minute.
 func quizCountdownLabel(_ seconds: Int) -> String {
-    seconds < 60 ? "\(seconds)s" : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    seconds < 60
+        ? String(localized: "\(seconds)s", comment: "A countdown in seconds, e.g. 25s")
+        : String(format: "%d:%02d", seconds / 60, seconds % 60)
 }
 
 /// A once-a-second schedule that ticks as a countdown to `deadline` (epoch
@@ -49,15 +51,15 @@ struct QuizHeaderClock: View {
         case .answer(let deadline, let total):
             let left = quizSecondsLeft(until: deadline, at: date)
             let urgent = total > 0 && Double(left) <= total * 0.25
-            clock(value: quizCountdownLabel(left), urgent: urgent) { Text("Time left") }
+            clock(seconds: left, urgent: urgent) { Text("Time left") }
         case .nextRound(let deadline, let isFinal):
             let left = quizSecondsLeft(until: deadline, at: date)
             if left > 0 {
-                clock(value: quizCountdownLabel(left), urgent: false) {
+                clock(seconds: left, urgent: false) {
                     isFinal ? Text("Final results") : Text("Next round")
                 }
             } else {
-                clock(value: nil, urgent: false) {
+                clock(seconds: nil, urgent: false) {
                     isFinal ? Text("Waiting for final results…") : Text("Waiting for next round…")
                 }
             }
@@ -65,9 +67,10 @@ struct QuizHeaderClock: View {
     }
 
     private func clock(
-        value: String?, urgent: Bool, @ViewBuilder caption: () -> Text
+        seconds: Int?, urgent: Bool, @ViewBuilder caption: () -> Text
     ) -> some View {
-        VStack(spacing: 6) {
+        let value = seconds.map(quizCountdownLabel)
+        return VStack(spacing: 6) {
             if let value {
                 Text(value)
                     .font(.system(size: 76, weight: .heavy).monospacedDigit())
@@ -80,6 +83,9 @@ struct QuizHeaderClock: View {
         }
         .frame(minWidth: 140)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caption())
+        .accessibilityValue(Text(verbatim: seconds.map { spokenDuration(Double($0)) } ?? ""))
     }
 }
 
@@ -104,6 +110,8 @@ struct QuizTimerBar: View {
         }
         .frame(height: 10)
         .background(.white.opacity(0.08))
+        // The header clock says the same.
+        .accessibilityHidden(true)
     }
 }
 
@@ -117,6 +125,9 @@ struct QuizAutoStartPill: View {
             Group {
                 if left > 0 {
                     Text("Game starts in \(quizCountdownLabel(left))")
+                        .accessibilityLabel(
+                            Text("Game starts in \(spokenDuration(Double(left)))")
+                        )
                 } else {
                     Text("Waiting for game to start…")
                 }

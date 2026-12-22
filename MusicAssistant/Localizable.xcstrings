@@ -1,0 +1,947 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ of %@" : {
+      "comment" : "VoiceOver: playback position, e.g. \"1 minute of 3 minutes, 20 seconds\"",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ seconds" : {
+
+    },
+    "%@ seconds to spare" : {
+
+    },
+    "%@ tie for the win with %lld points" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ tie for the win with %#@points@"
+          },
+          "substitutions" : {
+            "points" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg point"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg points"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ wins with %lld points" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wins with %#@points@"
+          },
+          "substitutions" : {
+            "points" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg point"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg points"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@s" : {
+
+    },
+    "%@s to spare" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld / %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "%lld correct" : {
+
+    },
+    "%lld in a row" : {
+
+    },
+    "%lld more players" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more player"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more players"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld got it right" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld got it right"
+          }
+        }
+      }
+    },
+    "%lld of %lld hints revealed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %#@hints@ revealed"
+          },
+          "substitutions" : {
+            "hints" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hint"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hints"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld skip votes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld skip votes"
+          }
+        }
+      }
+    },
+    "%lld placed" : {
+
+    },
+    "%lld players" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld player"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld players"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld points" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld point"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld points"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld points this round" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld point this round"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld points this round"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld rounds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld round"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rounds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld rounds played" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld round played"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rounds played"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld seconds to answer" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld second to answer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconds to answer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%llds" : {
+      "comment" : "A countdown in seconds, e.g. 25s"
+    },
+    "+%lld" : {
+
+    },
+    "About" : {
+
+    },
+    "Account" : {
+
+    },
+    "Address" : {
+
+    },
+    "Answer on your phone" : {
+
+    },
+    "Answer revealed!" : {
+
+    },
+    "Answer trivia questions about music. Pick the answer you think is right before time runs out." : {
+
+    },
+    "Answers are open!" : {
+
+    },
+    "Ask the host to check which players this display may use." : {
+
+    },
+    "Back" : {
+
+    },
+    "Back 15 seconds" : {
+
+    },
+    "Boost" : {
+
+    },
+    "Can't see the party player" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Can’t reach %@" : {
+
+    },
+    "Can’t sign in to %@" : {
+
+    },
+    "Check that the server is running. The Apple TV keeps trying." : {
+
+    },
+    "Choose a server" : {
+
+    },
+    "Closest call" : {
+
+    },
+    "Coming up" : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect to your Music Assistant server\nto use this Apple TV as a dashboard" : {
+
+    },
+    "Connecting" : {
+
+    },
+    "Connecting to %@…" : {
+
+    },
+    "Correct answer" : {
+
+    },
+    "Could not connect to the server" : {
+
+    },
+    "Could not reach a Music Assistant server at this address" : {
+
+    },
+    "Could not reach the Music Assistant server" : {
+
+    },
+    "Dismiss" : {
+
+    },
+    "Enjoy the track!" : {
+
+    },
+    "Enter a valid address such as 192.168.1.10:8095" : {
+
+    },
+    "Everyone got it right!" : {
+
+    },
+    "Exact spelling required" : {
+
+    },
+    "Fastest answer" : {
+
+    },
+    "Fastest: %@" : {
+
+    },
+    "Fetching lyrics…" : {
+
+    },
+    "Final results" : {
+
+    },
+    "Forward 15 seconds" : {
+
+    },
+    "Game starts in %@" : {
+
+    },
+    "Getting the next game ready" : {
+
+    },
+    "Guess the Song" : {
+
+    },
+    "Guest boost" : {
+
+    },
+    "Guest request" : {
+
+    },
+    "Guests add songs from their phones" : {
+
+    },
+    "Instrumental" : {
+
+    },
+    "Join anytime" : {
+
+    },
+    "Leaderboard" : {
+
+    },
+    "Listen closely" : {
+
+    },
+    "Listen to the song that's playing and pick the correct title from the options before time runs out." : {
+
+    },
+    "Listen to the song that's playing and type its title. More letters are revealed over time and small typos are fine, but the faster you guess, the more points you get." : {
+
+    },
+    "Loading your selected music and creating the rounds. This may take a moment." : {
+
+    },
+    "Longest streak" : {
+
+    },
+    "Lyrics" : {
+
+    },
+    "Lyrics appear when the singing starts…" : {
+
+    },
+    "Most correct" : {
+
+    },
+    "Music Assistant" : {
+
+    },
+    "Music Quiz" : {
+
+    },
+    "Music Timeline" : {
+
+    },
+    "Music Trivia" : {
+
+    },
+    "Name" : {
+
+    },
+    "Name that track" : {
+
+    },
+    "Newer" : {
+
+    },
+    "Next" : {
+
+    },
+    "Next round" : {
+
+    },
+    "No lyrics for this song" : {
+
+    },
+    "No players yet" : {
+
+    },
+    "No winner this time" : {
+
+    },
+    "Nobody got it right this time" : {
+
+    },
+    "Not playing" : {
+
+    },
+    "Not supported" : {
+
+    },
+    "Nothing playing" : {
+
+    },
+    "Nothing playing right now" : {
+
+    },
+    "Now Playing" : {
+
+    },
+    "Now playing" : {
+
+    },
+    "OK" : {
+
+    },
+    "Older" : {
+
+    },
+    "Or enter an address" : {
+
+    },
+    "Other players" : {
+
+    },
+    "PARTY" : {
+
+    },
+    "Party" : {
+
+    },
+    "Password" : {
+
+    },
+    "Pause" : {
+
+    },
+    "Paused" : {
+
+    },
+    "Pick a name" : {
+
+    },
+    "Picked by %@" : {
+
+    },
+    "Place the playing song on the timeline. Its details stay hidden until the reveal." : {
+
+    },
+    "Play" : {
+
+    },
+    "Play on your phone" : {
+
+    },
+    "Play some music to get the party started" : {
+
+    },
+    "Playback position" : {
+
+    },
+    "Played" : {
+
+    },
+    "Players" : {
+
+    },
+    "Players you add in Music Assistant show up here." : {
+
+    },
+    "Playing" : {
+
+    },
+    "Powered by Music Assistant" : {
+
+    },
+    "Preparing your game" : {
+
+    },
+    "Previous" : {
+
+    },
+    "Privacy Policy" : {
+
+    },
+    "QR code that opens the privacy policy" : {
+
+    },
+    "QR code to join the party" : {
+
+    },
+    "QR code to join the quiz" : {
+
+    },
+    "Quiz finished" : {
+
+    },
+    "Rank %lld" : {
+
+    },
+    "Reconnecting" : {
+
+    },
+    "Request" : {
+
+    },
+    "Round %lld / %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Round %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "Round %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Round %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Scan" : {
+
+    },
+    "Scan the code to add the first song" : {
+
+    },
+    "Scan to join" : {
+
+    },
+    "Scan to join the party" : {
+
+    },
+    "Searching on your network…" : {
+
+    },
+    "Server" : {
+
+    },
+    "Server address" : {
+
+    },
+    "Server: %@" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Show the quiz on the big screen" : {
+
+    },
+    "Sign In" : {
+
+    },
+    "Sign Out" : {
+
+    },
+    "Sign in to %@" : {
+
+    },
+    "Sign out of %@?" : {
+
+    },
+    "Signed in as" : {
+
+    },
+    "Skip %lld/%lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skip %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "Something went wrong" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Stopped" : {
+
+    },
+    "Swipe down to choose another player." : {
+
+    },
+    "Swipe up or click for the playback controls." : {
+
+    },
+    "Swipe up or click for the playback controls. Swipe down to choose another player." : {
+
+    },
+    "The %@ dashboard is not available yet" : {
+
+    },
+    "The Music Assistant server is too old for this app; please update it" : {
+
+    },
+    "The answer was" : {
+
+    },
+    "The app talks only to your own Music Assistant server. Scan the code with your phone to read the full privacy policy, or open this address:" : {
+
+    },
+    "The server refused the sign-in. Try again, or sign out in Settings." : {
+
+    },
+    "The sign-in for %@ is no longer valid. Please sign in again." : {
+
+    },
+    "This Apple TV also shows dashboards you cast from Music Assistant." : {
+
+    },
+    "This Apple TV forgets the server and your sign-in. You can then sign in again or choose another server." : {
+
+    },
+    "This Music Assistant server is too old for this app" : {
+
+    },
+    "This app is too old for the Music Assistant server; please update it" : {
+
+    },
+    "This app is too old for this Music Assistant server" : {
+
+    },
+    "This round's song" : {
+
+    },
+    "Time left" : {
+
+    },
+    "Timeline, from older to newer" : {
+
+    },
+    "Title" : {
+
+    },
+    "Title Reveal" : {
+
+    },
+    "To use another server, sign out and choose it on the next screen." : {
+
+    },
+    "Try Again" : {
+
+    },
+    "Up Next" : {
+
+    },
+    "Up to %lld typos allowed" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Up to %lld typo allowed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Up to %lld typos allowed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Username" : {
+
+    },
+    "Version" : {
+
+    },
+    "Waiting for final results…" : {
+
+    },
+    "Waiting for game to start…" : {
+
+    },
+    "Waiting for next round…" : {
+
+    },
+    "Waiting for players to join" : {
+
+    },
+    "Waiting for the host to start the quiz…" : {
+
+    },
+    "Waiting for the quiz to start" : {
+
+    },
+    "With friends" : {
+
+    },
+    "answered" : {
+
+    },
+    "blank" : {
+      "comment" : "VoiceOver: a hidden letter of a title"
+    },
+    "contract version %lld is not supported (app supports %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "contract version %1$lld is not supported (app supports %2$@)"
+          }
+        }
+      }
+    },
+    "dashboard type '%@' is not supported by this app" : {
+
+    },
+    "down %lld places" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "down %lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "down %lld places"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "guessed" : {
+
+    },
+    "host or host:port" : {
+
+    },
+    "not yet" : {
+
+    },
+    "placed" : {
+
+    },
+    "remote-access dashboard URLs are not supported; the server must be reachable on the local network" : {
+
+    },
+    "same place" : {
+
+    },
+    "unknown dashboard type '%@'" : {
+
+    },
+    "up %lld places" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "up %lld place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "up %lld places"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "·" : {
+
+    },
+    "· %lld" : {
+
+    },
+    "–" : {
+
+    },
+    "▲%lld" : {
+
+    },
+    "▼%lld" : {
+
+    }
+  },
+  "version" : "1.0"
+}

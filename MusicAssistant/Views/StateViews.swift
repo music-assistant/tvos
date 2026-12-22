@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Fullscreen progress state used while connecting.
 struct ConnectingView: View {
-    let label: String
+    let label: LocalizedStringKey
 
     var body: some View {
         VStack(spacing: 30) {
             ProgressView()
                 .scaleEffect(1.6)
+                .accessibilityHidden(true)
             Text(label)
                 .font(.title2)
                 .foregroundStyle(.white.opacity(0.6))
@@ -29,6 +30,8 @@ struct ReconnectingBadge: View {
         .padding(.horizontal, 28)
         .padding(.vertical, 16)
         .background(.ultraThinMaterial, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Reconnecting"))
     }
 }
 
@@ -42,9 +45,11 @@ struct ErrorView: View {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 80, weight: .light))
                 .foregroundStyle(.orange.opacity(0.8))
+                .accessibilityHidden(true)
             Text("Something went wrong")
                 .font(.title.bold())
                 .foregroundStyle(.white.opacity(0.9))
+                .accessibilityAddTraits(.isHeader)
             Text(message)
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.55))
@@ -76,9 +81,11 @@ struct UnsupportedView: View {
             Image(systemName: "questionmark.app.dashed")
                 .font(.system(size: 80, weight: .light))
                 .foregroundStyle(.white.opacity(0.4))
+                .accessibilityHidden(true)
             Text("Not supported")
                 .font(.title.bold())
                 .foregroundStyle(.white.opacity(0.9))
+                .accessibilityAddTraits(.isHeader)
             Text(reason)
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.55))

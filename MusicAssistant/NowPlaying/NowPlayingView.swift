@@ -46,7 +46,7 @@ struct NowPlayingView: View {
         GeometryReader { geometry in
             ZStack {
                 content(presentation: presentation, controls: controls, size: geometry.size)
-                interactionLayer(controls: controls)
+                interactionLayer(presentation: presentation, controls: controls)
             }
         }
         .dashboardBackground { background }
@@ -116,6 +116,7 @@ struct NowPlayingView: View {
             Image(systemName: "music.note")
                 .font(.system(size: 90, weight: .light))
                 .foregroundStyle(.white.opacity(0.35))
+                .accessibilityHidden(true)
             Text("Nothing playing")
                 .font(.title2)
                 .foregroundStyle(.white.opacity(0.55))
@@ -167,6 +168,7 @@ struct NowPlayingView: View {
         .frame(width: side, height: side)
         .clipShape(RoundedRectangle(cornerRadius: 24))
         .shadow(color: .black.opacity(0.55), radius: 40, y: 18)
+        .accessibilityHidden(true)
     }
 
     private func trackInfo(presentation: NowPlayingPresentation) -> some View {
@@ -186,6 +188,7 @@ struct NowPlayingView: View {
             }
         }
         .marqueeGroup(id: [presentation.title, presentation.artistLine, presentation.albumLine])
+        .accessibilityElement(children: .combine)
     }
 
     /// State glyph, Up Next and the player name, sitting under the progress bar.
@@ -194,6 +197,7 @@ struct NowPlayingView: View {
             Image(systemName: stateGlyph(presentation.playbackState))
                 .font(.system(size: 28, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.65))
+                .accessibilityLabel(stateLabel(presentation.playbackState))
             if let next = presentation.upNext, presentation.playbackState != .idle {
                 upNextView(next)
             }
@@ -222,6 +226,11 @@ struct NowPlayingView: View {
                     .lineLimit(1)
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Up Next"))
+        .accessibilityValue(
+            Text(verbatim: [info.title, info.artistLine].compactMap { $0 }.joined(separator: ", "))
+        )
     }
 
     private var upNextThumb: some View {
@@ -270,6 +279,9 @@ struct NowPlayingView: View {
                 .font(.system(size: 26, weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Playback position"))
+            .accessibilityValue(Text(spokenPosition(elapsed ?? 0, of: presentation.duration)))
         }
     }
 
@@ -297,6 +309,14 @@ struct NowPlayingView: View {
         }
     }
 
+    private func stateLabel(_ state: PlaybackState) -> Text {
+        switch state {
+        case .playing: Text("Playing")
+        case .paused: Text("Paused")
+        case .idle, .unknown: Text("Stopped")
+        }
+    }
+
     static func timestamp(_ seconds: Double) -> String {
         let total = Int(seconds.rounded(.down))
         let hours = total / 3600
@@ -311,10 +331,12 @@ struct NowPlayingView: View {
     // MARK: - Interaction overlays
 
     @ViewBuilder
-    private func interactionLayer(controls: TransportCapabilities) -> some View {
+    private func interactionLayer(
+        presentation: NowPlayingPresentation, controls: TransportCapabilities
+    ) -> some View {
         ZStack {
             if overlay == .none {
-                ambientCatcher(controls: controls)
+                ambientCatcher(presentation: presentation, controls: controls)
             }
             if overlay == .picker {
                 Color.black.opacity(0.5)
@@ -344,11 +366,24 @@ struct NowPlayingView: View {
         }
     }
 
-    /// Invisible focusable surface that captures ambient remote input.
-    private func ambientCatcher(controls: TransportCapabilities) -> some View {
+    /// Invisible focusable surface that captures ambient remote input. VoiceOver
+    /// reads it as what is playing, with the gestures it offers as a hint.
+    private func ambientCatcher(
+        presentation: NowPlayingPresentation, controls: TransportCapabilities
+    ) -> some View {
         Color.clear
             .contentShape(Rectangle())
             .focusable()
+            .accessibilityLabel(Text("Now Playing"))
+            .accessibilityValue(
+                presentation.kind == .playing
+                    ? Text(
+                        verbatim: [presentation.title, presentation.artistLine]
+                            .compactMap { $0 }.joined(separator: ", ")
+                    )
+                    : Text("Nothing playing")
+            )
+            .accessibilityHint(ambientHint(controls: controls))
             .onMoveCommand { direction in
                 apply(
                     NowPlayingInteraction.onMove(
@@ -360,6 +395,16 @@ struct NowPlayingView: View {
             .onTapGesture {
                 apply(NowPlayingInteraction.onSelect(controls: controls))
             }
+    }
+
+    private func ambientHint(controls: TransportCapabilities) -> Text {
+        switch (controls.any, pickerEntries.count > 1) {
+        case (true, true):
+            Text("Swipe up or click for the playback controls. Swipe down to choose another player.")
+        case (true, false): Text("Swipe up or click for the playback controls.")
+        case (false, true): Text("Swipe down to choose another player.")
+        case (false, false): Text(verbatim: "")
+        }
     }
 
     private var pickerOverlay: some View {

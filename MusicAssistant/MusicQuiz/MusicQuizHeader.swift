@@ -17,6 +17,7 @@ struct MusicQuizHeader: View {
                         QuizPalette.accent.opacity(0.16),
                         in: RoundedRectangle(cornerRadius: 22, style: .continuous)
                     )
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Group {
                         if let name = model.gameName, !name.isEmpty {
@@ -33,6 +34,8 @@ struct MusicQuizHeader: View {
                         .quizCaption(size: 22)
                         .lineLimit(1)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -50,6 +53,9 @@ struct MusicQuizHeader: View {
                         .foregroundStyle(.white.opacity(0.7))
                         .frame(width: 90, alignment: .leading)
                 }
+                .accessibilityElement(children: .combine)
+                // The address, for who cannot scan the code.
+                .accessibilityValue(Text(verbatim: joinURL))
             }
         }
         .frame(height: 112)
@@ -111,14 +117,16 @@ struct MusicQuizHeader: View {
             }
             Group {
                 if finished {
-                    count == 1 ? Text("1 round played") : Text("\(count) rounds played")
+                    Text("\(count) rounds played")
                 } else {
                     Text("Round \(index + 1) / \(count)")
+                        .accessibilityLabel(Text("Round \(index + 1) of \(count)"))
                 }
             }
             .font(.system(size: 26, weight: .semibold).monospacedDigit())
             .foregroundStyle(.white.opacity(0.7))
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func segmentColor(_ segment: Int, current: Int, finished: Bool) -> Color {

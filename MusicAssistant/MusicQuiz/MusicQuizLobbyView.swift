@@ -20,6 +20,7 @@ struct MusicQuizLobbyView: View {
                 }
             }
             .frame(maxWidth: model.joinURL == nil ? 1200 : .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -39,6 +40,9 @@ struct MusicQuizLobbyView: View {
                 step(3, Text("Play on your phone"))
             }
         }
+        .accessibilityElement(children: .combine)
+        // The address, for who cannot scan the code.
+        .accessibilityValue(Text(verbatim: url))
     }
 
     private func step(_ number: Int, _ label: Text) -> some View {
@@ -53,6 +57,7 @@ struct MusicQuizLobbyView: View {
                 .foregroundStyle(.white.opacity(0.8))
                 .fixedSize()
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var rules: some View {
@@ -60,6 +65,7 @@ struct MusicQuizLobbyView: View {
             model.game.label
                 .font(.system(size: 40, weight: .bold))
                 .foregroundStyle(.white)
+                .accessibilityAddTraits(.isHeader)
             if let howToPlay = model.game.howToPlay {
                 howToPlay
                     .font(.system(size: 28))
@@ -67,7 +73,7 @@ struct MusicQuizLobbyView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 14) {
-                chip(model.roundCount == 1 ? Text("1 round") : Text("\(model.roundCount) rounds"))
+                chip(Text("\(model.roundCount) rounds"))
                 if let seconds = model.state?.answerDuration {
                     chip(Text("\(seconds) seconds to answer"))
                 }
@@ -96,6 +102,9 @@ struct MusicQuizLobbyView: View {
             }
             .font(.system(size: 38, weight: .bold))
             .foregroundStyle(.white)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("\(names.count) players"))
+            .accessibilityAddTraits(.isHeader)
             if names.isEmpty {
                 Text("Waiting for the host to start the quiz…")
                     .font(.system(size: 28))
@@ -137,6 +146,7 @@ struct MusicQuizLobbyView: View {
                         .lineLimit(1)
                 }
                 .frame(height: chip.size.height, alignment: .top)
+                .accessibilityElement(children: .combine)
                 .transition(
                     reduceMotion
                         ? .opacity : .scale(scale: 0.4).combined(with: .opacity)
@@ -149,6 +159,7 @@ struct MusicQuizLobbyView: View {
                     .frame(width: chip.avatar, height: chip.avatar)
                     .background(Circle().fill(.white.opacity(0.12)))
                     .frame(height: chip.size.height, alignment: .top)
+                    .accessibilityLabel(Text("\(hidden) more players"))
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.4), value: names)
@@ -162,6 +173,7 @@ struct MusicQuizPreparingView: View {
             ProgressView()
                 .scaleEffect(1.6)
                 .tint(QuizPalette.accent)
+                .accessibilityHidden(true)
             Text("Preparing your game")
                 .font(.system(size: 56, weight: .heavy))
                 .foregroundStyle(.white)
@@ -182,6 +194,7 @@ struct MusicQuizWaitingView: View {
             Image(systemName: "opticaldisc")
                 .font(.system(size: 120, weight: .ultraLight))
                 .foregroundStyle(QuizPalette.accent.opacity(0.7))
+                .accessibilityHidden(true)
             Text("Waiting for the quiz to start")
                 .font(.system(size: 48, weight: .bold))
                 .foregroundStyle(.white.opacity(0.8))

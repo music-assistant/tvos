@@ -23,6 +23,7 @@ struct PlayerPickerOverlay: View {
             Text("Players")
                 .font(.title3.bold())
                 .foregroundStyle(.white.opacity(0.85))
+                .accessibilityAddTraits(.isHeader)
             // The panel hugs a short list and scrolls a long one.
             HeightCap(maxHeight: Self.maxListHeight) {
                 ViewThatFits(in: .vertical) {
@@ -37,6 +38,8 @@ struct PlayerPickerOverlay: View {
         .padding(44)
         .frame(width: 860)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 32))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .defaultFocus($focusedId, selectedPlayerId ?? entries.first?.id)
         .onExitCommand {
             onDismiss()
@@ -79,6 +82,9 @@ struct PlayerPickerOverlay: View {
         }
         .buttonStyle(PlayerRowButtonStyle())
         .focused($focusedId, equals: entry.playerId)
+        .accessibilityLabel(Text(verbatim: entry.name))
+        .accessibilityValue(Text(verbatim: entry.accessibilityStatus))
+        .accessibilityAddTraits(entry.playerId == selectedPlayerId ? .isSelected : [])
     }
 }
 

@@ -103,6 +103,20 @@ struct PlayerPickerModelTests {
         #expect(!entry(.playing, title: nil).isActive)
     }
 
+    @Test("VoiceOver hears a player's state, then what it is on")
+    func entrySpokenStatus() {
+        func status(_ state: PlaybackState, title: String?, artist: String? = nil) -> String {
+            PlayerListEntry(
+                playerId: "p", name: "P", playbackState: state, title: title, artist: artist,
+                currentItem: nil, currentMedia: nil
+            ).accessibilityStatus
+        }
+        #expect(status(.playing, title: "Song", artist: "Artist") == "Playing, Song, Artist")
+        #expect(status(.paused, title: "Song") == "Paused, Song")
+        #expect(status(.playing, title: nil) == "Playing")
+        #expect(status(.idle, title: "Song") == "Not playing")
+    }
+
     @Test("a player on an external source shows what the player reports, not its idle queue")
     func entryFromPlayerMedia() {
         let model = PlayerPickerModel()

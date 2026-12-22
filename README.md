@@ -64,6 +64,7 @@ xcodebuild test -project MusicAssistant.xcodeproj -scheme MusicAssistant \
 
 - Deployment target tvOS 17.0, Swift 6, no third-party runtime dependencies.
 - The project file is generated — edit `project.yml`, not the `.xcodeproj`.
+- The app's text is in the String Catalog `MusicAssistant/Localizable.xcstrings`. Building in Xcode keeps it in step with the code; from the command line, run `scripts/sync-strings.sh`.
 - The reusable client (websocket transport, tolerant wire models, auth, discovery) lives in the local Swift package [`Packages/MusicAssistantKit`](Packages/MusicAssistantKit); the app layers the launch-URI handling, dashboard routing, Keychain storage and the SwiftUI screens on top.
 - The server↔app launch contract is documented in [`docs/launch-contract.md`](docs/launch-contract.md).
 - The layered app icon and Top Shelf images are generated from the vector sources in [`Design/`](Design/README.md) — edit the SVGs there and run `Design/generate-assets.sh`, never the PNGs in the asset catalog.

@@ -66,6 +66,7 @@ struct RootView: View {
                 // These dashboards have nothing focusable; without a focused view
                 // the Menu button would leave the app instead of the dashboard.
                 Color.clear.focusable()
+                    .accessibilityLabel(type == .party ? Text("Party") : Text("Music Quiz"))
             }
             dashboard(type: type)
             if reconnecting {
@@ -119,7 +120,9 @@ struct RootView: View {
                 }
             }
         } else {
-            UnsupportedView(reason: "The \(type.rawValue) dashboard is not available yet")
+            UnsupportedView(
+                reason: String(localized: "The \(type.rawValue) dashboard is not available yet")
+            )
         }
     }
 }

@@ -100,15 +100,18 @@ struct HomeView: View {
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(width: 84, height: 84)
                 .background(.white.opacity(0.1), in: Circle())
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Music Assistant")
                     .font(.system(size: 40, weight: .bold))
                     .foregroundStyle(.white.opacity(0.95))
+                    .accessibilityAddTraits(.isHeader)
                 if let subtitle = Self.serverSubtitle(for: server.name) {
                     Label(subtitle, systemImage: "server.rack")
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
+                        .accessibilityLabel(Text("Server: \(subtitle)"))
                 }
             }
             if home.connection == .reconnecting {
@@ -124,6 +127,8 @@ struct HomeView: View {
                 .padding(.vertical, 6)
                 .background(.white.opacity(0.1), in: Capsule())
                 .padding(.leading, 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Reconnecting"))
             }
             Spacer(minLength: 40)
             Button {
@@ -188,6 +193,8 @@ struct HomeView: View {
                     }
                     .buttonStyle(.card)
                     .focused($focus, equals: .item(.player(entry.playerId)))
+                    .accessibilityLabel(Text(verbatim: entry.name))
+                    .accessibilityValue(Text(verbatim: entry.accessibilityStatus))
                 }
             }
             .padding(.vertical, 18)
@@ -197,11 +204,14 @@ struct HomeView: View {
     }
 
     /// Why home shows no players, with a button to start the home session afresh.
-    private func problemPanel(systemImage: String, title: String, detail: String) -> some View {
+    private func problemPanel(
+        systemImage: String, title: LocalizedStringKey, detail: LocalizedStringKey
+    ) -> some View {
         HStack(alignment: .center, spacing: 36) {
             Image(systemName: systemImage)
                 .font(.system(size: 56, weight: .light))
                 .foregroundStyle(.orange.opacity(0.85))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
                     .font(.system(size: 34, weight: .semibold))
@@ -210,6 +220,7 @@ struct HomeView: View {
                     .font(.system(size: 26))
                     .foregroundStyle(.white.opacity(0.55))
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 20)
             Button("Try Again") {
                 appState.retryHome()
@@ -223,15 +234,20 @@ struct HomeView: View {
         .focusSection()
     }
 
-    private func messagePanel(progress: Bool, title: String, detail: String?) -> some View {
+    private func messagePanel(
+        progress: Bool, title: LocalizedStringKey, detail: LocalizedStringKey?
+    ) -> some View {
         HStack(spacing: 28) {
-            if progress {
-                ProgressView()
-            } else {
-                Image(systemName: "hifispeaker")
-                    .font(.system(size: 52, weight: .light))
-                    .foregroundStyle(.white.opacity(0.4))
+            Group {
+                if progress {
+                    ProgressView()
+                } else {
+                    Image(systemName: "hifispeaker")
+                        .font(.system(size: 52, weight: .light))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
             }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 8) {
                 Text(title)
                     .font(.system(size: 32, weight: .semibold))
@@ -247,6 +263,7 @@ struct HomeView: View {
         .padding(.vertical, 44)
         .frame(maxWidth: 1400, alignment: .leading)
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 28))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Party and Music Quiz
@@ -283,8 +300,8 @@ struct HomeView: View {
     }
 
     private func tile(
-        _ item: HomeModel.Item, title: String, systemImage: String, detail: String,
-        tint: Color, action: @escaping () -> Void
+        _ item: HomeModel.Item, title: LocalizedStringKey, systemImage: String,
+        detail: LocalizedStringKey, tint: Color, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 28) {
@@ -293,6 +310,7 @@ struct HomeView: View {
                     .foregroundStyle(.white)
                     .frame(width: 84, height: 84)
                     .background(tint.gradient, in: Circle())
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
                         .font(.system(size: 32, weight: .bold))
@@ -308,19 +326,23 @@ struct HomeView: View {
         }
         .buttonStyle(.card)
         .focused($focus, equals: .item(item))
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(detail))
     }
 
     // MARK: - Shared pieces
 
-    private func sectionTitle(_ title: String) -> some View {
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.system(size: 30, weight: .semibold))
             .foregroundStyle(.white.opacity(0.7))
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var castHint: some View {
         HStack(spacing: 14) {
             Image(systemName: "airplay.video")
+                .accessibilityHidden(true)
             Text("This Apple TV also shows dashboards you cast from Music Assistant.")
         }
         .font(.system(size: 24))
@@ -408,7 +430,7 @@ struct PlayerCard: View {
                 Text(entry.name)
                     .font(.system(size: 27, weight: .semibold))
                     .lineLimit(1)
-                Text(isActive ? (entry.title ?? "") : "Not playing")
+                (isActive ? Text(verbatim: entry.title ?? "") : Text("Not playing"))
                     .font(.system(size: 22))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

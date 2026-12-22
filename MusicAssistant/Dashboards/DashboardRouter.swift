@@ -80,7 +80,9 @@ public final class DashboardRouter {
             activeType = nil
             activePlayerId = nil
             delegate?.routerEnterUnsupported(
-                reason: "dashboard type '\(sessionTypeRaw)' is not supported by this app"
+                reason: String(
+                    localized: "dashboard type '\(sessionTypeRaw)' is not supported by this app"
+                )
             )
             return
         }

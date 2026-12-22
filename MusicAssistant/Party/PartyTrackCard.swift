@@ -22,6 +22,7 @@ struct PartyTrackCard: View {
     var body: some View {
         HStack(spacing: metrics.spacing) {
             artwork
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: metrics.lineSpacing) {
                 if isCurrent {
                     stateLabel
@@ -31,11 +32,12 @@ struct PartyTrackCard: View {
                     .foregroundStyle(.white.opacity(0.95))
                     .lineLimit(isCurrent ? 2 : 1)
                     .minimumScaleFactor(isCurrent ? 0.75 : 1)
-                if let subtitle {
-                    Text(subtitle)
+                if !subtitleParts.isEmpty {
+                    Text(subtitleParts.joined(separator: " • "))
                         .font(.system(size: metrics.subtitleSize, weight: .medium))
                         .foregroundStyle(.white.opacity(0.68))
                         .lineLimit(1)
+                        .accessibilityLabel(Text(verbatim: subtitleParts.joined(separator: ", ")))
                 }
                 if isCurrent, model.showsProgressBar, let duration, duration > 0 {
                     progress(duration: duration)
@@ -53,6 +55,8 @@ struct PartyTrackCard: View {
             }
         }
         .shadow(color: (tint ?? .black).opacity(isCurrent ? 0.35 : 0), radius: 30, y: 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(roleText)
     }
 
     // MARK: - Parts
@@ -106,9 +110,16 @@ struct PartyTrackCard: View {
                         text: isCurrent ? (item.entry.isBoosted ? "Boost" : "Request") : nil,
                         tint: tint
                     )
+                    .accessibilityLabel(
+                        item.entry.isBoosted ? Text("Guest boost") : Text("Guest request")
+                    )
                 }
                 if let votes {
-                    pill(icon: "forward.fill", text: votes, tint: .red)
+                    pill(
+                        icon: "forward.fill", text: "Skip \(votes.count)/\(votes.required)",
+                        tint: .red
+                    )
+                    .accessibilityLabel(Text("\(votes.count) of \(votes.required) skip votes"))
                 }
             }
         }
@@ -129,6 +140,7 @@ struct PartyTrackCard: View {
         .padding(.vertical, 8)
         .background(Capsule().fill(tint.opacity(0.4)))
         .overlay(Capsule().strokeBorder(tint.opacity(0.7), lineWidth: 1.5))
+        .accessibilityElement(children: .ignore)
     }
 
     private func progress(duration: Double) -> some View {
@@ -158,6 +170,9 @@ struct PartyTrackCard: View {
             }
             .font(.system(size: metrics.timeSize, weight: .medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.6))
+            // A label, not a value: the card reads its parts' labels as one.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(spokenPosition(elapsed, of: duration)))
         }
     }
 
@@ -177,6 +192,15 @@ struct PartyTrackCard: View {
         }
     }
 
+    /// Where the song stands in the queue, for VoiceOver; the current song says it in its label.
+    private var roleText: Text {
+        switch item.role {
+        case .previous: Text("Played")
+        case .current: Text(verbatim: "")
+        case .next: Text("Coming up")
+        }
+    }
+
     private var title: String {
         let item = item.entry.item
         return item.streamdetails?.streamMetadata?.title
@@ -185,16 +209,15 @@ struct PartyTrackCard: View {
             ?? ""
     }
 
-    /// "Artist • Album", or the live stream's artist.
-    private var subtitle: String? {
+    /// Artist and album, or the live stream's artist; empty when unknown.
+    private var subtitleParts: [String] {
         let item = item.entry.item
         if let streamArtist = item.streamdetails?.streamMetadata?.artist, !streamArtist.isEmpty {
-            return streamArtist
+            return [streamArtist]
         }
-        let parts = [item.mediaItem?.artistNames, item.mediaItem?.album?.name]
+        return [item.mediaItem?.artistNames, item.mediaItem?.album?.name]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " • ")
     }
 
     private var duration: Double? {
@@ -202,9 +225,9 @@ struct PartyTrackCard: View {
     }
 
     /// The skip vote tally while a vote is open.
-    private var skipVotes: LocalizedStringKey? {
+    private var skipVotes: (count: Int, required: Int)? {
         guard let required = model.skipVotesRequired, item.entry.skipVotes > 0 else { return nil }
-        return "Skip \(item.entry.skipVotes)/\(required)"
+        return (item.entry.skipVotes, required)
     }
 
     /// The badge colour of a guest request or boost; nil for other songs.
