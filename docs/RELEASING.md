@@ -29,8 +29,8 @@ is supplied through **GitHub Secrets**.
 - **Build number** (`CFBundleVersion`) is the GitHub Actions **run number**, so it
   increases automatically on every run. App Store Connect requires each upload for
   a given version to have a higher build number than the last. Re-running a run
-  keeps its number: after a run that failed once the build was uploaded, start a
-  new run or finish by hand in App Store Connect.
+  keeps its number: after a run that failed once the build was uploaded, finish
+  by hand in App Store Connect or publish a new release.
 - **Release notes:** the body of the GitHub release becomes the TestFlight
   "What to Test" text, or the App Store "What's New" text of the version. It is
   turned into plain text: headings and bullets lose their markdown, and the PR
@@ -270,7 +270,8 @@ currently requires, so move the pin when that requirement changes.
    server, so describe in the review notes how the reviewer can test the app (a
    demo server address and sign-in details).
 3. Set the repository variable `TESTFLIGHT_EXTERNAL_GROUPS` to the group name
-   (exact spelling; a beta stops before the build when the group is unknown).
+   (exact spelling; a beta stops before the build when no external group has
+   that name).
 4. **App Store page, before the first submission:**
    - Age rating questionnaire.
    - App Privacy answers: **Data Not Collected**.

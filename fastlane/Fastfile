@@ -35,7 +35,7 @@ platform :tvos do
   lane :beta do |options|
     api_key = api_key_from_env
     groups = ENV["TESTFLIGHT_EXTERNAL_GROUPS"].to_s.split(",").map(&:strip).reject(&:empty?)
-    verify_tester_groups(groups) unless groups.empty?
+    groups = external_group_ids(groups) unless groups.empty?
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
 
     changelog = store_text(ENV["RELEASE_CHANGELOG"])
@@ -229,7 +229,7 @@ end
 # notes and cuts the text at the 4000 characters the App Store allows.
 def store_text(markdown)
   text = markdown.to_s.gsub(/<!--.*?-->/m, "")
-  text = text.gsub(/^#+ *New Contributors\b.*\n?(?:\s*[*-] .*\n?)*/, "")
+  text = text.gsub(/^#+ *New Contributors\b.*\n?\s*(?:[*-] .*\n?)*/, "")
   lines = text.lines.map(&:rstrip).reject { |line| line.start_with?("**Full Changelog**") }
   lines.map! do |line|
     line
@@ -243,18 +243,20 @@ def store_text(markdown)
   lines.join("\n").gsub(/\n{3,}/, "\n\n").strip[0, 4000]
 end
 
-# Pure-Ruby helper: fail before the build when a TestFlight group does not
-# exist; pilot skips an unknown group without an error.
-def verify_tester_groups(groups)
-  known = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).get_beta_groups
-  missing = groups - known.map(&:name)
-  return if missing.empty?
-
-  listed = known.map { |group| "#{group.name} (#{group.is_internal_group ? 'internal' : 'external'})" }
-  UI.user_error!(
-    "Unknown TestFlight group: #{missing.join(', ')}. Groups of this app: #{listed.join(', ')}. " \
-    "See docs/RELEASING.md."
-  )
+# Pure-Ruby helper: the ids of the named external TestFlight groups. Fails
+# before the build when one does not exist, which pilot skips without an error.
+# Ids, because an internal group can have the same name and Apple refuses a
+# build that is sent to an internal group this way.
+def external_group_ids(names)
+  known = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).get_beta_groups.reject(&:is_internal_group)
+  missing = names - known.map(&:name)
+  unless missing.empty?
+    UI.user_error!(
+      "Unknown external TestFlight group: #{missing.join(', ')}. External groups of this app: " \
+      "#{known.map(&:name).join(', ')}. See docs/RELEASING.md."
+    )
+  end
+  known.select { |group| names.include?(group.name) }.map(&:id)
 end
 
 # Pure-Ruby helper: fetch a required environment variable or fail clearly.
