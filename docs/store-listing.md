@@ -102,7 +102,9 @@ A Debug build draws every screen with example data, so no server is needed. The 
 
 ```sh
 scripts/gallery-screenshots.sh --device <simulator udid> --out <folder> \
-  home now-playing now-playing-picker party party-karaoke quiz-lobby quiz-answering
+  home now-playing now-playing-picker party party-karaoke quiz-lobby
+# The countdown, between two ticks.
+scripts/gallery-screenshots.sh --device <simulator udid> --out <folder> --wait 4.5 quiz-answering
 # The podium, after the confetti.
 scripts/gallery-screenshots.sh --device <simulator udid> --out <folder> --wait 8 quiz-finished
 ```
