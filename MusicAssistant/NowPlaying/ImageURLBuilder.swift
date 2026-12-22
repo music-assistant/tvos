@@ -39,6 +39,11 @@ public enum ImageURLBuilder {
     ) -> URL? {
         guard !path.isEmpty else { return nil }
         if path.hasPrefix("http://") || path.hasPrefix("https://") {
+            // The server names its imageproxy by its own address, which need not be
+            // the one this device reaches it at.
+            if let proxied = imageProxyURL(from: path, origin: origin) {
+                return proxied
+            }
             guard remotelyAccessible || isSameOrigin(URL(string: path), as: origin) else {
                 return nil
             }
@@ -91,5 +96,16 @@ public enum ImageURLBuilder {
             return url
         }
         return nil
+    }
+
+    /// The server's imageproxy URL in `absolute`, moved to `origin`; nil for any other URL.
+    private static func imageProxyURL(from absolute: String, origin: URL) -> URL? {
+        guard let source = URLComponents(string: absolute),
+            source.path.hasPrefix("/imageproxy/"),
+            var moved = URLComponents(url: origin, resolvingAgainstBaseURL: false)
+        else { return nil }
+        moved.percentEncodedPath = source.percentEncodedPath
+        moved.percentEncodedQuery = source.percentEncodedQuery
+        return moved.url
     }
 }
