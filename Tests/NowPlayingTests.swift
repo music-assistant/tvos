@@ -609,6 +609,22 @@ struct ImageURLBuilderTests {
         #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/ff00?size=512")
     }
 
+    @Test("an imageproxy URL on the server's own address is fetched from the origin")
+    func imageProxyOnAnotherAddress() {
+        let remote = URL(string: "https://music.example.com")!
+        let url = ImageURLBuilder.url(
+            forRawPath: "http://172.18.0.5:8095/imageproxy/4f0da820?size=0&fmt=jpg", origin: remote
+        )
+        #expect(
+            url?.absoluteString == "https://music.example.com/imageproxy/4f0da820?size=0&fmt=jpg"
+        )
+        let media = PlayerMedia(imageURL: "http://172.18.0.5:8095/imageproxy/dd11?size=512")
+        #expect(
+            ImageURLBuilder.artworkURL(item: nil, playerMedia: media, origin: origin)?.absoluteString
+                == "http://192.168.1.10:8095/imageproxy/dd11?size=512"
+        )
+    }
+
     @Test("non-remote absolute paths without a proxy id are not fetched")
     func nonRemoteRejected() {
         let image = MediaItemImage(
