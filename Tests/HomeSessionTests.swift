@@ -524,6 +524,39 @@ struct HomeSessionTests {
         appState.signOut()
     }
 
+    @Test("a stopped player keeps its item, lets the screen sleep and plays again on Play")
+    func stoppedPlayerPlaysAgain() async throws {
+        let server = MockServer()
+        let idleTimer = IdleTimerRecorder()
+        let (appState, _, _) = await connectedHome(server, idleTimer: idleTimer)
+        appState.openPlayer("kitchen")
+        await waitUntil("the player shows") { appState.nowPlaying?.hasSnapshot == true }
+        let queueSource = WireFixtures.playerSourceJSON(
+            id: "kitchen", name: "Music Assistant Queue"
+        )
+        server.push(
+            event: "player_updated", objectId: "kitchen",
+            data: WireFixtures.playerJSON(
+                playerId: "kitchen", state: "idle", name: "Kitchen",
+                sourceList: "[\(queueSource)]"
+            )
+        )
+        server.push(
+            event: "queue_updated", objectId: "kitchen",
+            data: WireFixtures.playerQueueJSON(queueId: "kitchen", state: "idle")
+        )
+        await waitUntil("the screen may sleep") { !idleTimer.isDisabled }
+        let model = try #require(appState.nowPlaying)
+        #expect(model.presentation.kind == .playing)
+        #expect(model.presentation.playbackState == .idle)
+        #expect(model.controls.centerControl(playbackState: .idle)?.action == .playPause)
+
+        appState.sendTransport(.playPause)
+        #expect(model.presentation.playbackState == .playing)
+        await waitUntil("play_pause is sent") { server.count(of: "players/cmd/play_pause") == 1 }
+        appState.signOut()
+    }
+
     @Test("a player opened while home is down keeps the screen awake once the reconnect fills it")
     func openWhileDownAwakeAfterSnapshot() async {
         let server = MockServer()

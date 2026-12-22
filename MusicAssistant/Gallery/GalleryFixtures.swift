@@ -163,6 +163,15 @@ enum GalleryFixtures {
         return player
     }
 
+    /// The entry the server lists for a player's own queue in its `source_list`,
+    /// for a queue that has items and has not played to its end.
+    static func queueSource(id: String) -> [String: Any] {
+        [
+            "id": id, "name": "Music Assistant Queue", "passive": false,
+            "can_play_pause": true, "can_seek": true, "can_next_previous": true,
+        ]
+    }
+
     /// A player that plays `media` from an AirPlay stream of a phone rather than
     /// from its own queue, `elapsed` seconds in at `now`.
     static func externalSourcePlayer(

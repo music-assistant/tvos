@@ -4,9 +4,9 @@ import MusicAssistantKit
 /// What the Now Playing screen should render.
 public struct NowPlayingPresentation: Sendable, Equatable {
     public enum Kind: Sendable, Equatable {
-        /// Active media with metadata.
+        /// The current item with its metadata, whether it plays, is paused or stopped.
         case playing
-        /// Connected but nothing is playing on the target player.
+        /// The target player has no item to show.
         case nothingPlaying
     }
 
@@ -18,6 +18,9 @@ public struct NowPlayingPresentation: Sendable, Equatable {
     public var duration: Double?
     public var upNext: UpNextInfo?
     public var playerName: String?
+    /// Whether the timeline shows "Live" instead of a position: a radio stream that
+    /// does not play resumes live.
+    public var hidesPosition = false
 
     /// Whether a progress bar applies; a stream without a known length shows
     /// only how long it has played.
@@ -384,7 +387,7 @@ public final class NowPlayingModel {
         let album = streamMeta?.album ?? item?.mediaItem?.album?.name ?? media?.album
 
         let hasMedia = item != nil || media?.title != nil
-        guard hasMedia, state != .idle, let title, !title.isEmpty else {
+        guard hasMedia, let title, !title.isEmpty else {
             return NowPlayingPresentation(
                 kind: .nothingPlaying,
                 title: "Nothing playing",
@@ -401,15 +404,17 @@ public final class NowPlayingModel {
             guard let name, !name.isEmpty else { return nil }
             return UpNextInfo(title: name, artistLine: next.mediaItem?.artistNames)
         }
+        let hidesPosition = media?.mediaType == .radio && state != .playing
         return NowPlayingPresentation(
             kind: .playing,
             title: title,
             artistLine: artist,
             albumLine: album,
             playbackState: state,
-            duration: timelineDuration,
+            duration: hidesPosition ? nil : timelineDuration,
             upNext: upNext,
-            playerName: player?.name
+            playerName: player?.name,
+            hidesPosition: hidesPosition
         )
     }
 

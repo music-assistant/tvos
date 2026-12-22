@@ -231,7 +231,7 @@ struct NowPlayingModelTests {
     func idlePresentsNothingPlaying() {
         let model = NowPlayingModel(playerId: "ap1234567890ab")
         model.applySnapshot(
-            players: [decodePlayer(WireFixtures.playerJSON(state: "idle"))],
+            players: [decodePlayer(WireFixtures.playerJSON(state: "idle", hasCurrentMedia: false))],
             queues: [
                 decodeQueue(WireFixtures.playerQueueJSON(state: "idle", currentItem: nil))
             ],
@@ -612,5 +612,107 @@ struct MarqueeTimingTests {
         #expect(MarqueeTiming.offset(elapsed: 16.5, overflow: 45, longestOverflow: 450) == -22.5)
         #expect(MarqueeTiming.offset(elapsed: 17.5, overflow: 45, longestOverflow: 450) == 0)
         #expect(MarqueeTiming.offset(elapsed: 20, overflow: 45, longestOverflow: 450) == -45)
+    }
+}
+
+@MainActor
+@Suite("Stopped player")
+struct StoppedPlayerTests {
+    let now = Date(timeIntervalSince1970: 1_753_221_000)
+
+    /// The entry a server lists for the player's own queue, for a queue that has items.
+    static let queueSourceList =
+        "[\(WireFixtures.playerSourceJSON(id: "ap1234567890ab", name: "Music Assistant Queue"))]"
+
+    private func makeModel(
+        state: String = "idle", mediaType: String = "track", queueItem: String? = nil
+    ) -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        let player = WireFixtures.playerJSON(
+            state: state, sourceList: Self.queueSourceList, currentMediaType: mediaType
+        )
+        let queue = WireFixtures.playerQueueJSON(
+            state: state, elapsed: 120, elapsedTimeLastUpdated: now.timeIntervalSince1970,
+            currentItem: queueItem ?? WireFixtures.queueItemJSON
+        )
+        model.applySnapshot(
+            players: [try! JSONDecoder().decode(Player.self, from: Data(player.utf8))],
+            queues: [try! JSONDecoder().decode(PlayerQueue.self, from: Data(queue.utf8))],
+            now: now
+        )
+        return model
+    }
+
+    @Test("a stopped queue keeps showing its item at the position it stopped")
+    func stoppedTrackKeepsItem() {
+        let model = makeModel()
+        let presentation = model.presentation
+        #expect(presentation.kind == .playing)
+        #expect(presentation.playbackState == .idle)
+        #expect(presentation.title == "Live Title")
+        #expect(presentation.duration == 300)
+        #expect(!presentation.hidesPosition)
+        #expect(model.anchor?.elapsed(at: now.addingTimeInterval(60)) == 120)
+    }
+
+    @Test("a player without a queue item or media title shows nothing playing")
+    func emptyPlayerShowsNothing() {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        let source = WireFixtures.playerSourceJSON(
+            id: "ap1234567890ab", canPlayPause: false, canSeek: false, canNextPrevious: false
+        )
+        let player = WireFixtures.playerJSON(
+            state: "idle", sourceList: "[\(source)]", hasCurrentMedia: false
+        )
+        let queue = WireFixtures.playerQueueJSON(state: "idle", currentItem: nil, items: 0)
+        model.applySnapshot(
+            players: [try! JSONDecoder().decode(Player.self, from: Data(player.utf8))],
+            queues: [try! JSONDecoder().decode(PlayerQueue.self, from: Data(queue.utf8))],
+            now: now
+        )
+        #expect(model.presentation.kind == .nothingPlaying)
+    }
+
+    @Test("a stopped track offers Play")
+    func stoppedTrackOffersPlay() {
+        let center = makeModel().controls.centerControl(playbackState: .idle)
+        #expect(center == .init(action: .playPause, isStop: false))
+    }
+
+    @Test("a stopped radio station offers Play and shows Live instead of a position")
+    func stoppedRadioOffersPlay() {
+        let model = makeModel(
+            mediaType: "radio", queueItem: TransportCapabilityTests.radioItemJSON
+        )
+        let center = model.controls.centerControl(playbackState: .idle)
+        #expect(center == .init(action: .playPause, isStop: false))
+        let presentation = model.presentation
+        #expect(presentation.kind == .playing)
+        #expect(presentation.playbackState == .idle)
+        #expect(presentation.hidesPosition)
+        #expect(!presentation.hasProgressBar)
+    }
+
+    @Test("stopping keeps the item and offers Play, which shows playing at once")
+    func stopThenPlay() {
+        let model = makeModel(
+            state: "playing", mediaType: "radio",
+            queueItem: TransportCapabilityTests.radioItemJSON
+        )
+        let playing = model.presentation
+        #expect(!playing.hidesPosition)
+        #expect(model.controls.centerControl(playbackState: .playing)?.action == .stop)
+
+        model.applyOptimistic(.stop, now: Date())
+        let stopped = model.presentation
+        #expect(stopped.kind == .playing)
+        #expect(stopped.title == playing.title)
+        #expect(stopped.playbackState == .idle)
+        let center = model.controls.centerControl(playbackState: stopped.playbackState)
+        #expect(center == .init(action: .playPause, isStop: false))
+
+        model.applyOptimistic(.playPause, now: Date())
+        #expect(model.presentation.playbackState == .playing)
+        #expect(model.presentation.kind == .playing)
     }
 }
