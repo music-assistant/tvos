@@ -21,6 +21,12 @@ public struct NowPlayingPresentation: Sendable, Equatable {
     /// Whether the timeline shows "Live" instead of a position: a radio stream
     /// resumes live, so it has a position only while it plays.
     public var hidesPosition = false
+    /// The artwork colour the background gradient is built from; nil shows the
+    /// blurred artwork instead.
+    public var backdropColor: RGBColor?
+    /// Whether the server may still send `backdropColor`: the media has artwork
+    /// whose palette it has not resolved yet.
+    public var awaitsBackdropColor = false
 
     /// Whether a progress bar applies; a stream without a known length shows
     /// only how long it has played, or "Live".
@@ -423,7 +429,9 @@ public final class NowPlayingModel {
             duration: hidesPosition ? nil : timelineDuration,
             upNext: upNext,
             playerName: player?.name,
-            hidesPosition: hidesPosition
+            hidesPosition: hidesPosition,
+            backdropColor: media?.palette?.onLight,
+            awaitsBackdropColor: media?.imageURL != nil && media?.palette == nil
         )
     }
 

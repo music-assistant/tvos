@@ -71,10 +71,15 @@ struct GallerySceneTests {
             #expect(model.artworkURL(origin: GalleryFixtures.origin) != nil)
             #expect(model.anchor?.elapsed(at: now) ?? 0 > 0)
             #expect(model.presentation.hasProgressBar)
+            #expect(model.presentation.backdropColor != nil)
             #expect(state.playerPicker?.entries(selectedPlayerId: model.playerId).count == 5)
             #expect(state.canControlPlayers == (scene != .nowPlayingGuest))
         case .nowPlayingPaused:
             #expect(state.nowPlaying?.presentation.playbackState == .paused)
+            #expect(
+                state.nowPlaying?.presentation.backdropColor
+                    == RGBColor(red: 63, green: 127, blue: 114)
+            )
         case .nowPlayingStopped:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.kind == .playing)
@@ -99,6 +104,7 @@ struct GallerySceneTests {
         case .nowPlayingRadio:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.title == "Low Tide")
+            #expect(model.presentation.backdropColor == RGBColor(red: 64, green: 127, blue: 115))
             #expect(model.presentation.artistLine == "Selma Rhodes")
             #expect(model.presentation.albumLine == GalleryFixtures.harborFM.title)
             #expect(model.presentation.duration == nil)
@@ -114,6 +120,8 @@ struct GallerySceneTests {
         case .nowPlayingExternal:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.title == GalleryFixtures.velvetStatic.title)
+            // The one Now Playing scene that keeps the blurred artwork background.
+            #expect(model.presentation.backdropColor == nil)
             #expect(model.presentation.upNext == nil)
             #expect(model.anchor?.elapsed(at: now) == 64)
             #expect(model.artworkURL(origin: GalleryFixtures.origin) != nil)

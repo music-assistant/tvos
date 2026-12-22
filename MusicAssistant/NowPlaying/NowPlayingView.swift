@@ -30,6 +30,8 @@ struct NowPlayingView: View {
     @State private var artworkURL: URL?
     @State private var upNextArtwork: UIImage?
     @State private var upNextArtworkURL: URL?
+    /// Base colour of the background gradient, held while the next palette is on its way.
+    @State private var backdropColor: RGBColor?
     #if DEBUG
     @State private var overlay = GalleryScene.launched?.nowPlayingOverlay ?? .none
     #else
@@ -39,6 +41,9 @@ struct NowPlayingView: View {
 
     /// How long the transport bar lingers without interaction before hiding.
     private static let controlsAutoHideSeconds: TimeInterval = 5
+    /// How long the colours of the previous media stay while the palette of the
+    /// current one has not arrived.
+    private static let paletteGraceSeconds: TimeInterval = 3
 
     var body: some View {
         let presentation = model.presentation
@@ -49,6 +54,7 @@ struct NowPlayingView: View {
                 interactionLayer(presentation: presentation, controls: controls)
             }
         }
+        .dashboardBackground { paletteBackground }
         .dashboardBackground { background }
         .onPlayPauseCommand {
             apply(
@@ -73,6 +79,16 @@ struct NowPlayingView: View {
         .task(id: model.upNextArtworkURL(origin: serverOrigin, size: 160)) {
             await loadUpNextArtwork()
         }
+        .task(
+            id: BackdropKey(
+                color: presentation.backdropColor, awaitsColor: presentation.awaitsBackdropColor,
+                artwork: model.artworkURL(origin: serverOrigin)
+            )
+        ) {
+            await updateBackdrop(
+                to: presentation.backdropColor, awaitsColor: presentation.awaitsBackdropColor
+            )
+        }
     }
 
     // MARK: - Background
@@ -95,6 +111,21 @@ struct NowPlayingView: View {
             )
         }
         .animation(.easeInOut(duration: 1.2), value: artwork)
+    }
+
+    /// The gradient of the artwork palette, drawn over the blurred artwork. A
+    /// layer of its own: the blurred artwork outgrows the screen, and the
+    /// gradient has to span exactly the screen.
+    private var paletteBackground: some View {
+        ZStack {
+            if let backdropColor {
+                PaletteGradientView(PaletteGradient(base: backdropColor))
+                    // Dimmed: the faint labels need a dark background, and a palette can be mid-tone.
+                    .overlay(Color.black.opacity(0.3))
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 1.2), value: backdropColor)
     }
 
     // MARK: - Content
@@ -469,6 +500,18 @@ struct NowPlayingView: View {
         hideOverlay()
     }
 
+    // MARK: - Background colour
+
+    private func updateBackdrop(to color: RGBColor?, awaitsColor: Bool) async {
+        if color == nil, awaitsColor, backdropColor != nil {
+            // The server sends a palette shortly after its media; keep the
+            // current colours rather than flash to the artwork look and back.
+            try? await Task.sleep(for: .seconds(Self.paletteGraceSeconds))
+            guard !Task.isCancelled else { return }
+        }
+        backdropColor = color
+    }
+
     // MARK: - Artwork loading
 
     private func loadArtwork() async {
@@ -506,4 +549,11 @@ struct NowPlayingView: View {
 private struct AutoHideKey: Equatable {
     let showingTransport: Bool
     let stamp: Date
+}
+
+/// Restarts the background colour update whenever the artwork or its palette changes.
+private struct BackdropKey: Equatable {
+    let color: RGBColor?
+    let awaitsColor: Bool
+    let artwork: URL?
 }

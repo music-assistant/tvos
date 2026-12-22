@@ -118,6 +118,13 @@ public enum WireFixtures {
             """
     }
 
+    /// A MediaItemPalette as the server resolves it for an artwork image.
+    public static let mediaItemPaletteJSON = """
+        {"background_dark":[60,43,94],"background_light":[206,202,215],\
+        "primary":[60,43,94],"accent":[220,132,115],"on_dark":[248,197,141],\
+        "on_light":[60,43,94]}
+        """
+
     /// `activeSource` of a fixture player that plays its own queue.
     public static let ownQueueSource = "<own queue>"
 
@@ -131,6 +138,8 @@ public enum WireFixtures {
     /// :param currentMediaType: `media_type` for `current_media` — set to
     ///   `"radio"` to exercise the live-stream Stop behavior.
     /// :param hasCurrentMedia: False for a player that reports no `current_media`.
+    /// :param palette: Raw JSON for the `palette` of `current_media`: a resolved
+    ///   palette by default, `"null"` for one the server has not resolved.
     public static func playerJSON(
         playerId: String = "ap1234567890ab",
         state: String = "playing",
@@ -142,14 +151,15 @@ public enum WireFixtures {
         supportedFeatures: [String] = ["pause", "volume_set", "some_future_feature"],
         sourceList: String = "[]",
         currentMediaType: String = "track",
-        hasCurrentMedia: Bool = true
+        hasCurrentMedia: Bool = true,
+        palette: String = mediaItemPaletteJSON
     ) -> String {
         let source =
             activeSource.map { "\"\($0 == ownQueueSource ? playerId : $0)\"" } ?? "null"
         let currentMedia = """
             {"uri":"library://track/123","media_type":"\(currentMediaType)",\
             "title":"Song Title","artist":"Artist One","album":"Album Name",\
-            "image_url":"/imageproxy/cc33dd44?size=512","duration":300,\
+            "image_url":"/imageproxy/cc33dd44?size=512","palette":\(palette),"duration":300,\
             "queue_item_id":"qi1","elapsed_time":12.5,\
             "elapsed_time_last_updated":1753221000.0}
             """

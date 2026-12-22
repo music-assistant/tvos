@@ -24,6 +24,9 @@ enum GalleryFixtures {
         /// Nil for a live stream without a known length.
         let duration: Double?
         var mediaType = "track"
+        /// The palette the server derives from the cover (`MediaItemPalette`
+        /// fields as `[r, g, b]`); nil for one it has not resolved.
+        var palette: [String: [Int]]?
 
         var artistLine: String { artists.joined(separator: ", ") }
         var imageProxyId: String { "gallery-\(id)" }
@@ -31,7 +34,12 @@ enum GalleryFixtures {
 
     static let glassHorizon = Track(
         id: "glass-horizon", title: "Glass Horizon", artists: ["Aurora Vale"],
-        album: "Night Transit", duration: 225
+        album: "Night Transit", duration: 225,
+        palette: [
+            "background_dark": [60, 43, 94], "background_light": [206, 202, 215],
+            "primary": [60, 43, 94], "accent": [220, 132, 115], "on_dark": [248, 197, 141],
+            "on_light": [60, 43, 94],
+        ]
     )
     static let paperSatellites = Track(
         id: "paper-satellites", title: "Paper Satellites", artists: ["The Quiet Hours"],
@@ -39,7 +47,12 @@ enum GalleryFixtures {
     )
     static let copperCoast = Track(
         id: "copper-coast", title: "Copper Coast", artists: ["Mira Okafor"],
-        album: "Saltwater Letters", duration: 251
+        album: "Saltwater Letters", duration: 251,
+        palette: [
+            "background_dark": [43, 87, 78], "background_light": [255, 255, 255],
+            "primary": [66, 134, 120], "accent": [231, 134, 93], "on_dark": [248, 240, 224],
+            "on_light": [63, 127, 114],
+        ]
     )
     static let longDrive = Track(
         id: "long-drive",
@@ -47,11 +60,21 @@ enum GalleryFixtures {
             + "(Extended Instrumental Reprise)",
         artists: ["Northern Line Collective", "Ana Sofía Bergström", "The Midnight Strings Ensemble"],
         album: "Songs for Empty Highways (Deluxe Anniversary Edition, Remastered)",
-        duration: 734
+        duration: 734,
+        palette: [
+            "background_dark": [10, 77, 96], "background_light": [183, 214, 223],
+            "primary": [15, 119, 148], "accent": [133, 107, 224], "on_dark": [244, 225, 116],
+            "on_light": [92, 35, 85],
+        ]
     )
     static let harborFM = Track(
         id: "harbor-fm", title: "Harbor FM", artists: [], album: nil, duration: nil,
-        mediaType: "radio"
+        mediaType: "radio",
+        palette: [
+            "background_dark": [96, 64, 31], "background_light": [255, 255, 255],
+            "primary": [240, 160, 78], "accent": [64, 127, 115], "on_dark": [242, 235, 219],
+            "on_light": [64, 127, 115],
+        ]
     )
     static let sunsetParade = Track(
         id: "sunset-parade", title: "Sunset Parade", artists: ["Juno & The Lanterns"],
@@ -157,7 +180,7 @@ enum GalleryFixtures {
                 "uri": "library://\(media.mediaType)/\(media.id)", "media_type": media.mediaType,
                 "title": media.title, "artist": media.artistLine, "album": media.album as Any,
                 "image_url": "/imageproxy/\(media.imageProxyId)?size=512",
-                "duration": media.duration as Any,
+                "palette": media.palette as Any, "duration": media.duration as Any,
             ]
         }
         return player
