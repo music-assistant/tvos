@@ -24,6 +24,19 @@ struct TransportControlBar: View {
     @FocusState private var focused: Control?
 
     var body: some View {
+        if isActive {
+            bar
+                .defaultFocus($focused, defaultControl)
+                .onChange(of: focused) {
+                    onInteraction()
+                }
+        } else {
+            // No focus handling at rest, where it would take focus from the picker.
+            bar
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 40) {
             if capabilities.canPrevious {
                 controlButton(.previous, systemImage: "backward.fill") {
@@ -59,10 +72,6 @@ struct TransportControlBar: View {
         .padding(.vertical, 34)
         .background(.ultraThinMaterial, in: Capsule())
         .opacity(isActive ? 1 : 0.55)
-        .defaultFocus($focused, defaultControl)
-        .onChange(of: focused) {
-            onInteraction()
-        }
     }
 
     /// Where focus should land when the bar appears.

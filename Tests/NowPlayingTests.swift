@@ -252,6 +252,85 @@ struct NowPlayingModelTests {
         #expect(model.targetQueueId == "leader-1")
         #expect(model.anchor?.elapsed == 7)
     }
+
+    /// The player on an external source, its own queue inactive and holding an older item.
+    private func makeExternalSourceModel() -> NowPlayingModel {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON(activeSource: "spotify_connect"))],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON(state: "idle", active: false))],
+            now: now
+        )
+        return model
+    }
+
+    @Test("an external source shows what the player reports, not its inactive queue")
+    func externalSourcePresentation() {
+        let presentation = makeExternalSourceModel().presentation
+        #expect(presentation.kind == .playing)
+        #expect(presentation.title == "Song Title")
+        #expect(presentation.artistLine == "Artist One")
+        #expect(presentation.albumLine == "Album Name")
+        #expect(presentation.playbackState == .playing)
+        #expect(presentation.duration == 300)
+        #expect(presentation.upNext == nil)
+    }
+
+    @Test("an external source's progress runs from the position the player reports")
+    func externalSourceProgress() {
+        let model = makeExternalSourceModel()
+        // current_media reports 12.5 s at the server time `now`.
+        #expect(model.anchor?.elapsed(at: now.addingTimeInterval(10)) == 22.5)
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(99)
+            ),
+            now: now
+        )
+        #expect(model.anchor?.elapsed(at: now.addingTimeInterval(10)) == 22.5)
+        let paused = WireFixtures.playerJSON(state: "paused", activeSource: "spotify_connect")
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(paused.utf8))
+            ),
+            now: now
+        )
+        #expect(model.anchor?.isPlaying == false)
+        #expect(model.presentation.playbackState == .paused)
+    }
+
+    @Test("a player that moves back to its queue takes the queue's position")
+    func backToQueueReanchors() {
+        let model = makeExternalSourceModel()
+        func event(_ kind: MAEventType, _ json: String) -> EventMessage {
+            EventMessage(
+                event: kind, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+            )
+        }
+        // The queue reports first, while the player still names the other source.
+        model.apply(event: event(.queueUpdated, WireFixtures.playerQueueJSON(elapsed: 7)), now: now)
+        model.apply(event: event(.playerUpdated, WireFixtures.playerJSON()), now: now)
+        #expect(model.presentation.title == "Live Title")
+        #expect(model.anchor?.elapsed(at: now) == 7)
+    }
+
+    @Test("a player that moves to an external source shows what it reports right away")
+    func externalSourceAfterPlayerUpdate() {
+        let model = makeModel()
+        #expect(model.presentation.title == "Live Title")
+        let moved = WireFixtures.playerJSON(activeSource: "spotify_connect")
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(moved.utf8))
+            ),
+            now: now
+        )
+        #expect(model.presentation.title == "Song Title")
+        #expect(model.anchor?.elapsed(at: now) == 12.5)
+    }
 }
 
 @Suite("Artwork URL resolution")
@@ -337,5 +416,30 @@ struct ImageURLBuilderTests {
         let media = PlayerMedia(imageURL: "/imageproxy/dd11?size=512")
         let url = ImageURLBuilder.artworkURL(item: nil, playerMedia: media, origin: origin)
         #expect(url?.absoluteString == "http://192.168.1.10:8095/imageproxy/dd11?size=512")
+    }
+}
+
+@Suite("Marquee timing")
+struct MarqueeTimingTests {
+    @Test("a line that fits never moves")
+    func fittingLineStays() {
+        #expect(MarqueeTiming.offset(elapsed: 5, overflow: 0, longestOverflow: 300) == 0)
+    }
+
+    @Test("a line waits, then scrolls at constant speed up to its own end")
+    func scrollsAfterDelay() {
+        #expect(MarqueeTiming.offset(elapsed: 1, overflow: 450, longestOverflow: 450) == 0)
+        #expect(MarqueeTiming.offset(elapsed: 3, overflow: 450, longestOverflow: 450) == -45)
+        #expect(MarqueeTiming.offset(elapsed: 14, overflow: 450, longestOverflow: 450) == -450)
+    }
+
+    @Test("a shorter line holds at its end until the widest line of its group returns")
+    func groupReturnsTogether() {
+        // The widest line scrolls for 10 s; the cycle is 2 + 10 + 4 + 1 seconds.
+        #expect(MarqueeTiming.offset(elapsed: 7, overflow: 45, longestOverflow: 450) == -45)
+        #expect(MarqueeTiming.offset(elapsed: 15.9, overflow: 45, longestOverflow: 450) == -45)
+        #expect(MarqueeTiming.offset(elapsed: 16.5, overflow: 45, longestOverflow: 450) == -22.5)
+        #expect(MarqueeTiming.offset(elapsed: 17.5, overflow: 45, longestOverflow: 450) == 0)
+        #expect(MarqueeTiming.offset(elapsed: 20, overflow: 45, longestOverflow: 450) == -45)
     }
 }

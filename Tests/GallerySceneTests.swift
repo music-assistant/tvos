@@ -69,6 +69,7 @@ struct GallerySceneTests {
             #expect(model.presentation.upNext != nil)
             #expect(model.artworkURL(origin: GalleryFixtures.origin) != nil)
             #expect(model.anchor?.elapsed(at: now) ?? 0 > 0)
+            #expect(model.presentation.hasProgressBar)
             #expect(state.playerPicker?.entries(selectedPlayerId: model.playerId).count == 5)
             #expect(state.canControlPlayers == (scene != .nowPlayingGuest))
         case .nowPlayingPaused:
@@ -78,8 +79,18 @@ struct GallerySceneTests {
         case .nowPlayingRadio:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.title == "Low Tide")
+            #expect(model.presentation.artistLine == "Selma Rhodes")
+            #expect(model.presentation.albumLine == GalleryFixtures.harborFM.title)
             #expect(model.presentation.duration == nil)
+            #expect(!model.presentation.hasProgressBar)
             #expect(model.controls.showStop)
+        case .nowPlayingExternal:
+            let model = try #require(state.nowPlaying)
+            #expect(model.presentation.title == GalleryFixtures.velvetStatic.title)
+            #expect(model.presentation.upNext == nil)
+            #expect(model.anchor?.elapsed(at: now) == 64)
+            #expect(model.artworkURL(origin: GalleryFixtures.origin) != nil)
+            #expect(model.controls.canNext && !model.controls.canSeek)
         case .party, .partySwapped:
             let party = try #require(state.partyDashboard)
             #expect(party.qrContent != nil)

@@ -145,7 +145,8 @@ public enum WireFixtures {
             {"uri":"library://track/123","media_type":"\(currentMediaType)",\
             "title":"Song Title","artist":"Artist One","album":"Album Name",\
             "image_url":"/imageproxy/cc33dd44?size=512","duration":300,\
-            "queue_item_id":"qi1"}
+            "queue_item_id":"qi1","elapsed_time":12.5,\
+            "elapsed_time_last_updated":1753221000.0}
             """
         let features = supportedFeatures.map { "\"\($0)\"" }.joined(separator: ",")
         return """

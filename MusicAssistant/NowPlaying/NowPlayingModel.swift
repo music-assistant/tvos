@@ -18,6 +18,10 @@ public struct NowPlayingPresentation: Sendable, Equatable {
     public var duration: Double?
     public var upNext: UpNextInfo?
     public var playerName: String?
+
+    /// Whether a progress bar applies; a stream without a known length shows
+    /// only how long it has played.
+    public var hasProgressBar: Bool { (duration ?? 0) > 0 }
 }
 
 /// The queued next track shown as the unobtrusive "Up Next" element.
@@ -146,7 +150,7 @@ public final class NowPlayingModel {
         }
         self.queue = chosenQueue
         self.targetQueueId = chosenQueue?.queueId ?? playerId
-        self.anchor = chosenQueue.map { Self.anchor(fromQueue: $0, now: now) }
+        reanchor(now: now)
         self.hasSnapshot = true
         self.needsResync = false
         clearOptimisticState()
@@ -161,11 +165,18 @@ public final class NowPlayingModel {
             guard event.objectId == playerId else { return }
             guard let updated: Player = event.decodeData() else { return }
             let previousSource = player?.activeSource
+            let wasOnQueue = activeQueue != nil
             player = updated
             if updated.activeSource != previousSource, updated.activeSource != targetQueueId,
                 updated.activeSource != nil || targetQueueId != playerId
             {
                 needsResync = true
+            }
+            // The player's media drives the timeline while no queue plays; a move
+            // back to the queue takes the queue's position.
+            if activeQueue == nil || !wasOnQueue {
+                reanchor(now: now)
+                clearOptimisticState()
             }
         case .playerRemoved:
             guard event.objectId == playerId else { return }
@@ -176,10 +187,10 @@ public final class NowPlayingModel {
             guard event.objectId == targetQueueId else { return }
             guard let updated: PlayerQueue = event.decodeData() else { return }
             queue = updated
-            anchor = Self.anchor(fromQueue: updated, now: now)
+            reanchor(now: now)
             clearOptimisticState()
         case .queueTimeUpdated:
-            guard event.objectId == targetQueueId else { return }
+            guard event.objectId == targetQueueId, activeQueue != nil else { return }
             guard let elapsed = event.data?.numberValue else { return }
             let playing = effectivePlaybackState(now: now) == .playing
             anchor = ProgressAnchor(
@@ -237,12 +248,12 @@ public final class NowPlayingModel {
             canPrevious = sourceCaps.canNextPrevious
             canNext = sourceCaps.canNextPrevious
             canSeek = sourceCaps.canSeek
-        } else if queue?.active == true {
-            let index = queue?.currentIndex ?? 0
-            let itemCount = queue?.items ?? 0
+        } else if let queue = activeQueue {
+            let index = queue.currentIndex ?? 0
+            let itemCount = queue.items ?? 0
             canPlayPause = player.supports(.pause)
-            canPrevious = index > 0 || queue?.repeatMode == .all
-            canNext = index < itemCount - 1 || queue?.nextItem != nil || queue?.repeatMode == .all
+            canPrevious = index > 0 || queue.repeatMode == .all
+            canNext = index < itemCount - 1 || queue.nextItem != nil || queue.repeatMode == .all
             canSeek = (currentItemDuration ?? 0) > 0
         } else {
             let hasMedia = player.currentMedia != nil
@@ -330,21 +341,21 @@ public final class NowPlayingModel {
         if let optimisticState, let optimisticExpiresAt, now < optimisticExpiresAt {
             return optimisticState
         }
-        return queue?.state ?? player?.playbackState ?? .idle
+        return activeQueue?.state ?? player?.playbackState ?? .idle
     }
 
     /// Absolute seek position for a relative jump, clamped into the current
     /// item; nil when the current item has no usable duration.
     public func seekTarget(delta: Double, now: Date) -> Double? {
-        guard let duration = currentItemDuration, duration > 0, let anchor else { return nil }
+        guard let duration = timelineDuration, duration > 0, let anchor else { return nil }
         let current = anchor.displayElapsed(at: now, duration: duration)
         return min(max(0, current + delta), duration)
     }
 
     // MARK: - Derived state
 
-    public var currentItem: QueueItem? { queue?.currentItem }
-    public var nextItem: QueueItem? { queue?.nextItem }
+    public var currentItem: QueueItem? { activeQueue?.currentItem }
+    public var nextItem: QueueItem? { activeQueue?.nextItem }
 
     public var presentation: NowPlayingPresentation {
         let state = effectivePlaybackState(now: Date())
@@ -384,7 +395,7 @@ public final class NowPlayingModel {
             artistLine: artist,
             albumLine: album,
             playbackState: state,
-            duration: currentItemDuration ?? media?.duration,
+            duration: timelineDuration,
             upNext: upNext,
             playerName: player?.name
         )
@@ -404,9 +415,33 @@ public final class NowPlayingModel {
 
     // MARK: - Private
 
+    /// The queue the player plays; nil while another source (a TV input, Spotify
+    /// Connect, AirPlay from a phone) plays instead.
+    private var activeQueue: PlayerQueue? {
+        guard let queue else { return nil }
+        return player?.playingQueue(in: [queue.queueId: queue])
+    }
+
     /// Duration of the current queue item, if known.
     private var currentItemDuration: Double? {
         currentItem?.duration ?? currentItem?.mediaItem?.duration
+    }
+
+    /// Length of what plays, from the same source as the progress anchor.
+    private var timelineDuration: Double? {
+        activeQueue != nil ? currentItemDuration : player?.currentMedia?.duration
+    }
+
+    /// Take the progress anchor from the active queue, else from the position
+    /// the player reports with its current media.
+    private func reanchor(now: Date) {
+        if let activeQueue {
+            anchor = Self.anchor(fromQueue: activeQueue, now: now)
+        } else if let player, let media = player.currentMedia {
+            anchor = Self.anchor(fromMedia: media, isPlaying: player.playbackState == .playing)
+        } else {
+            anchor = nil
+        }
     }
 
     /// Mirror the frontend PlayBtn `showStop`: while a live stream is playing,
@@ -441,6 +476,19 @@ public final class NowPlayingModel {
             capturedAt: now,
             speed: queue.playbackSpeed,
             isPlaying: queue.state == .playing
+        )
+    }
+
+    private static func anchor(fromMedia media: PlayerMedia, isPlaying: Bool) -> ProgressAnchor? {
+        guard let elapsed = media.elapsedTime, let updated = media.elapsedTimeLastUpdated else {
+            return nil
+        }
+        // Anchored at the server's timestamp: this position only changes on play,
+        // pause or seek, so the time it arrives here says nothing about it.
+        return ProgressAnchor(
+            elapsed: elapsed,
+            capturedAt: Date(timeIntervalSince1970: updated),
+            isPlaying: isPlaying
         )
     }
 }

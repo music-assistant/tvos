@@ -44,6 +44,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case nowPlayingPaused = "now-playing-paused"
     case nowPlayingNothing = "now-playing-nothing"
     case nowPlayingRadio = "now-playing-radio"
+    case nowPlayingExternal = "now-playing-external"
     case nowPlayingLongTitle = "now-playing-long-title"
     case nowPlayingTransport = "now-playing-transport"
     case nowPlayingPicker = "now-playing-picker"
@@ -255,16 +256,32 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return try nowPlayingState(now: now, players: [player], queues: [queue])
         case .nowPlayingRadio:
             let radio = F.harborFM
+            // The server reports the stream's song, with the station as its album.
+            let onAir = F.Track(
+                id: radio.id, title: "Low Tide", artists: ["Selma Rhodes"], album: radio.title,
+                duration: nil, mediaType: radio.mediaType
+            )
             let item = F.queueItem(
-                radio, queueId: "living-room", index: 0, streamTitle: "Low Tide",
-                streamArtist: "Selma Rhodes"
+                radio, queueId: "living-room", index: 0, streamTitle: onAir.title,
+                streamArtist: onAir.artistLine
             )
             let player = F.player(
-                id: "living-room", name: "Living Room", state: "playing", media: radio
+                id: "living-room", name: "Living Room", state: "playing", media: onAir
             )
             let queue = try F.queue(
                 id: "living-room", state: "playing", current: item, elapsed: 1_312, items: 1,
                 currentIndex: 0
+            )
+            return try nowPlayingState(now: now, players: [player], queues: [queue])
+        case .nowPlayingExternal:
+            let player = F.externalSourcePlayer(
+                id: "living-room", name: "Living Room", media: F.velvetStatic, elapsed: 64,
+                now: now
+            )
+            let queue = try F.queue(
+                id: "living-room", state: "idle",
+                current: F.queueItem(F.glassHorizon, queueId: "living-room", index: 3),
+                active: false
             )
             return try nowPlayingState(now: now, players: [player], queues: [queue])
         case .nowPlayingLongTitle:

@@ -16,6 +16,9 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
 
     public var id: String { playerId }
 
+    /// Whether the player is on something: playing or paused, with a title.
+    public var isActive: Bool { playbackState != .idle && title != nil }
+
     /// "Artist — Title" of what the player is on, if anything.
     public var nowPlayingLine: String? {
         guard let title else { return nil }

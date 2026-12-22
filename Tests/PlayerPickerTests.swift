@@ -89,6 +89,20 @@ struct PlayerPickerModelTests {
         #expect(bedroom?.artworkURL(origin: origin, size: 512) == nil)
     }
 
+    @Test("a player is on something while it plays or pauses a title")
+    func entryActive() {
+        func entry(_ state: PlaybackState, title: String?) -> PlayerListEntry {
+            PlayerListEntry(
+                playerId: "p", name: "P", playbackState: state, title: title, artist: nil,
+                currentItem: nil, currentMedia: nil
+            )
+        }
+        #expect(entry(.playing, title: "Song").isActive)
+        #expect(entry(.paused, title: "Song").isActive)
+        #expect(!entry(.idle, title: "Song").isActive)
+        #expect(!entry(.playing, title: nil).isActive)
+    }
+
     @Test("a player on an external source shows what the player reports, not its idle queue")
     func entryFromPlayerMedia() {
         let model = PlayerPickerModel()
