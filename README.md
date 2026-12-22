@@ -43,7 +43,7 @@ The app is in active development. A TestFlight beta and an App Store release are
 
 ## Privacy
 
-The app talks only to your Music Assistant server on your local network. Guest access is temporary and limited to the screen being shown.
+The app connects to your own Music Assistant server on your local network and collects nothing about you. Guest access is temporary and limited to the screen being shown. The full text is in the [privacy policy](docs/PRIVACY-POLICY.md).
 
 ## Development
 
@@ -79,7 +79,7 @@ Debug builds can start straight into any screen with canned data and generated a
 xcrun simctl launch --terminate-running-process booted io.music-assistant.tvos --gallery now-playing
 
 # a PNG per scene (default: all); device defaults to a booted or the first tvOS simulator
-scripts/gallery-screenshots.sh [--device <udid-or-name>] [--out <dir>] [scene ...]
+scripts/gallery-screenshots.sh [--device <udid-or-name>] [--out <dir>] [--wait <seconds>] [scene ...]
 ```
 
 Progress bars and countdowns are anchored to the launch moment, so screenshots of a scene look the same on every run, give or take a second on a clock.

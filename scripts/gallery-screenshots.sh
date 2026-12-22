@@ -103,8 +103,9 @@ failed=()
 pid=""
 for scene in "${scenes[@]}"; do
     stop_app
+    # US English, whatever the language and region of the simulator.
     if ! launched="$(xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" \
-        --gallery "$scene" 2>&1)"; then
+        --gallery "$scene" -AppleLanguages "(en)" -AppleLocale en_US 2>&1)"; then
         echo "error: $scene failed to launch: $launched" >&2
         failed+=("$scene")
         continue
