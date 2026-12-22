@@ -216,5 +216,7 @@ struct PartyJoinPanel: View {
         }
         .frame(maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+        // The address, for who cannot scan the code.
+        .accessibilityValue(Text(verbatim: content))
     }
 }

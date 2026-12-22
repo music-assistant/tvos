@@ -54,6 +54,8 @@ struct MusicQuizHeader: View {
                         .frame(width: 90, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
+                // The address, for who cannot scan the code.
+                .accessibilityValue(Text(verbatim: joinURL))
             }
         }
         .frame(height: 112)

@@ -27,14 +27,14 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
 
     /// What VoiceOver says after the player's name: its state and what it is on.
     var accessibilityStatus: String {
-        guard isActive, let title else { return String(localized: "Not playing") }
         let state: String? =
             switch playbackState {
             case .playing: String(localized: "Playing")
             case .paused: String(localized: "Paused")
             case .idle, .unknown: nil
             }
-        return [state, title, artist].compactMap { $0 }.joined(separator: ", ")
+        let parts = playbackState == .idle ? [] : [state, title, artist].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Not playing") : parts.joined(separator: ", ")
     }
 
     /// Artwork of what the player is on, resolved against the server origin.

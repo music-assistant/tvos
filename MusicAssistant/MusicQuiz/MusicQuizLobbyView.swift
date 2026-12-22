@@ -41,6 +41,8 @@ struct MusicQuizLobbyView: View {
             }
         }
         .accessibilityElement(children: .combine)
+        // The address, for who cannot scan the code.
+        .accessibilityValue(Text(verbatim: url))
     }
 
     private func step(_ number: Int, _ label: Text) -> some View {
