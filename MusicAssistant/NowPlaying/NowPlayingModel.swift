@@ -250,8 +250,9 @@ public final class NowPlayingModel {
     /// single live/radio stream at index 0 hides previous, and seeking needs a
     /// known item duration (live radio has none); for a non-queue source they
     /// fall back to the native `next_previous` / `seek` features while the player
-    /// is actually playing something (`current_media`), and play/pause needs the
-    /// player's `pause` feature.
+    /// is actually playing something (`current_media`). Play/pause needs something
+    /// to play there: items in the queue, or media on the player. The server stops
+    /// a player that cannot pause.
     public var controls: TransportCapabilities {
         guard let player, player.available else { return .none }
 
@@ -269,13 +270,13 @@ public final class NowPlayingModel {
         } else if let queue = activeQueue {
             let index = queue.currentIndex ?? 0
             let itemCount = queue.items ?? 0
-            canPlayPause = player.supports(.pause)
+            canPlayPause = itemCount > 0
             canPrevious = index > 0 || queue.repeatMode == .all
             canNext = index < itemCount - 1 || queue.nextItem != nil || queue.repeatMode == .all
             canSeek = (currentItemDuration ?? 0) > 0
         } else {
             let hasMedia = player.currentMedia != nil
-            canPlayPause = player.supports(.pause)
+            canPlayPause = hasMedia
             canPrevious = hasMedia && player.supports(.nextPrevious)
             canNext = hasMedia && player.supports(.nextPrevious)
             canSeek = hasMedia && player.supports(.seek)
