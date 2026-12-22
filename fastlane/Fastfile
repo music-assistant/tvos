@@ -36,7 +36,7 @@ platform :tvos do
     api_key = api_key_from_env
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
 
-    changelog = ENV["RELEASE_CHANGELOG"].to_s.strip
+    changelog = store_text(ENV["RELEASE_CHANGELOG"])
     groups = ENV["TESTFLIGHT_EXTERNAL_GROUPS"].to_s.split(",").map(&:strip).reject(&:empty?)
     testflight = {
       api_key: api_key,
@@ -71,7 +71,7 @@ platform :tvos do
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
 
     submit = ENV["APPSTORE_SUBMIT_FOR_REVIEW"] == "true"
-    changelog = ENV["RELEASE_CHANGELOG"].to_s.strip
+    changelog = store_text(ENV["RELEASE_CHANGELOG"])
     upload_to_app_store(
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
@@ -83,9 +83,9 @@ platform :tvos do
       # when metadata is not skipped.
       skip_metadata: !submit,
       skip_screenshots: true,
-      release_notes: submit && !changelog.empty? ? { "en-US" => changelog } : nil,
-      # Only submit for review when explicitly requested. The first release has
-      # to be submitted by hand once metadata and screenshots exist.
+      # "default" applies the text to every language the store page has.
+      release_notes: submit && !changelog.empty? ? { "default" => changelog } : nil,
+      # Submitting needs a complete store page in App Store Connect.
       submit_for_review: submit,
       automatic_release: submit,
       run_precheck_before_submit: false,
@@ -219,6 +219,25 @@ platform :tvos do
       in_house: false
     )
   end
+end
+
+# Pure-Ruby helper: plain text for TestFlight and the App Store from a GitHub
+# release body. Drops the markup, PR authors and links of GitHub's generated
+# notes and cuts the text at the 4000 characters both stores allow.
+def store_text(markdown)
+  text = markdown.to_s.gsub(/<!--.*?-->/m, "")
+  text = text.gsub(/^#+ *New Contributors\b.*?(?=^#|\z)/m, "")
+  lines = text.lines.map(&:rstrip).reject { |line| line.start_with?("**Full Changelog**") }
+  lines.map! do |line|
+    line
+      .sub(/\s+by @\S+ in https?:\S+\z/, "")
+      .sub(/\A#+\s*/, "")
+      .sub(/\A(\s*)[*-]\s+/, "\\1• ")
+      .gsub(/\*\*(.+?)\*\*/, "\\1")
+      .gsub(/`([^`]*)`/, "\\1")
+      .gsub(/\[([^\]]+)\]\(https?:[^)]*\)/, "\\1")
+  end
+  lines.join("\n").gsub(/\n{3,}/, "\n\n").strip[0, 4000]
 end
 
 # Pure-Ruby helper: fetch a required environment variable or fail clearly.

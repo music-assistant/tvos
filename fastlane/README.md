@@ -40,7 +40,7 @@ bundle exec fastlane release
 
 By default it only uploads the binary and does **not** submit for review. Set
 `APPSTORE_SUBMIT_FOR_REVIEW=true` to submit once metadata and screenshots already
-exist in App Store Connect: it then sets "What's New" (en-US) from
+exist in App Store Connect: it then sets "What's New" from
 `RELEASE_CHANGELOG`, submits the build and releases it automatically once
 approved. Other store metadata and screenshots are left untouched.
 

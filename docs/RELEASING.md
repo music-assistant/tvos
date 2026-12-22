@@ -30,9 +30,10 @@ is supplied through **GitHub Secrets**.
   increases automatically on every run. App Store Connect requires each upload for
   a given version to have a higher build number than the last.
 - **Release notes:** the body of the GitHub release becomes the TestFlight
-  "What to Test" text, or the App Store "What's New" text (en-US) of the version.
-  Write it as plain text (App Store limit: 4000 characters). Pushing a tag on its
-  own starts nothing.
+  "What to Test" text, or the App Store "What's New" text of the version. It is
+  turned into plain text: headings and bullets lose their markdown, and the PR
+  authors and links of GitHub's generated notes are dropped. Anything past 4000
+  characters is cut. Pushing a tag on its own starts nothing.
 - A run waits until Apple has processed the build (often 10–30 minutes) before it
   hands the build to testers or submits it.
 
@@ -197,10 +198,11 @@ is only uploaded and can be submitted by hand in App Store Connect.
 
 ### The first App Store version
 
-Apple's first review of the app is done by hand: run the workflow manually from
-the `v1.0.0` tag with target `appstore` and **submit_for_review** off, then pick
-the build and submit version 1.0.0 in App Store Connect. Don't publish a GitHub
-release for that tag, as it would start a second run that submits a new build.
+The first version goes the same way as every later one, once the store page is
+complete (see [One-time setup in App Store Connect](#one-time-setup-in-app-store-connect)).
+Apple has no "What's New" text for a first version, so the release body is not
+used for it. If the page is incomplete, the build is still uploaded but the
+submit step fails: finish the page and submit the build in App Store Connect.
 
 ---
 
@@ -268,8 +270,6 @@ currently requires, so move the pin when that requirement changes.
    - Description, keywords and the other store text.
    - Apple TV screenshots (1920×1080 or 3840×2160).
    - App Review notes and sign-in details.
-5. Submit the first version by hand (see above). Every later release is submitted
-   by the workflow.
 
 ### Optional: manage metadata with fastlane
 
