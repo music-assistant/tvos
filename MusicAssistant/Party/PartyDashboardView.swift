@@ -65,6 +65,8 @@ struct PartyDashboardView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -82,6 +84,7 @@ struct PartyDashboardView: View {
                     case .songs:
                         songs
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .accessibilityElement(children: .contain)
                     }
                 }
             }
@@ -198,10 +201,12 @@ struct PartyJoinPanel: View {
                             .fill(.white)
                             .shadow(color: .black.opacity(0.45), radius: 40, y: 16)
                     }
+                    .accessibilityLabel(Text("QR code to join the party"))
             }
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Image(systemName: "qrcode.viewfinder")
                     .foregroundStyle(.white.opacity(0.6))
+                    .accessibilityHidden(true)
                 Text(hint)
                     .foregroundStyle(.white.opacity(0.85))
                     .lineLimit(2)
@@ -210,5 +215,6 @@ struct PartyJoinPanel: View {
             .frame(maxWidth: qrSide * 1.12)
         }
         .frame(maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }

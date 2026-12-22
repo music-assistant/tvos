@@ -28,6 +28,7 @@ struct MusicQuizFinaleView: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
             if !model.awards.isEmpty || !others.isEmpty {
                 VStack(spacing: 26) {
                     if !model.awards.isEmpty {
@@ -41,12 +42,13 @@ struct MusicQuizFinaleView: View {
                     }
                 }
                 .frame(width: hasWinner ? 680 : 900)
+                .accessibilityElement(children: .contain)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if celebrating {
-                QuizConfetti().allowsHitTesting(false).ignoresSafeArea()
+                QuizConfetti().allowsHitTesting(false).ignoresSafeArea().accessibilityHidden(true)
             }
         }
         .task {
@@ -79,6 +81,7 @@ struct MusicQuizFinaleView: View {
         .multilineTextAlignment(.center)
         .lineLimit(2)
         .minimumScaleFactor(0.6)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func podiumView(_ podium: [QuizStanding]) -> some View {
@@ -90,8 +93,11 @@ struct MusicQuizFinaleView: View {
                 podiumSpot(row)
                     .opacity(row.rank >= revealedFromRank ? 1 : 0)
                     .offset(y: row.rank >= revealedFromRank || reduceMotion ? 0 : 60)
+                    // VoiceOver reads the winner first.
+                    .accessibilitySortPriority(Double(-row.rank))
             }
         }
+        .accessibilityElement(children: .contain)
     }
 
     private func podiumSpot(_ row: QuizStanding) -> some View {
@@ -102,6 +108,7 @@ struct MusicQuizFinaleView: View {
                     .font(.system(size: 54))
                     .foregroundStyle(QuizPalette.gold)
                     .shadow(color: QuizPalette.gold.opacity(0.6), radius: 18)
+                    .accessibilityHidden(true)
             }
             QuizAvatar(name: row.name, size: style.avatar)
                 .overlay(Circle().strokeBorder(style.color, lineWidth: row.rank == 1 ? 6 : 0))
@@ -130,6 +137,12 @@ struct MusicQuizFinaleView: View {
                 )
         }
         .frame(width: 250)
+        // Rank first, as in the leaderboard rows.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            Text("Rank \(row.rank)") + Text(verbatim: ", \(row.name), ")
+                + Text("\(row.score) points")
+        )
     }
 
     /// Reveal the podium one rank at a time, worst first; tied players step up together.
@@ -163,6 +176,7 @@ struct QuizAwardsCard: View {
                             .font(.system(size: 26, weight: .semibold))
                             .foregroundStyle(Self.tone(award.kind))
                             .frame(width: 34)
+                            .accessibilityHidden(true)
                         Self.label(award.kind)
                             .quizCaption(size: 18)
                             .fixedSize()
@@ -178,6 +192,7 @@ struct QuizAwardsCard: View {
                         .foregroundStyle(QuizPalette.accent)
                         .fixedSize()
                         .gridColumnAlignment(.trailing)
+                        .accessibilityLabel(Self.spokenValue(award))
                 }
             }
         }
@@ -223,6 +238,16 @@ struct QuizAwardsCard: View {
         case .mostCorrect: return Text("\(count) correct")
         case .streak: return Text("\(count) in a row")
         case .closestCall, .unknown: return Text("\(seconds)s to spare")
+        }
+    }
+
+    /// The award's value as VoiceOver says it, with the unit in full.
+    private static func spokenValue(_ award: QuizAward) -> Text {
+        let seconds = award.value.formatted(.number.precision(.fractionLength(1)))
+        switch award.kind {
+        case .fastest: return Text("\(seconds) seconds")
+        case .closestCall, .unknown: return Text("\(seconds) seconds to spare")
+        case .mostCorrect, .streak: return value(award)
         }
     }
 }

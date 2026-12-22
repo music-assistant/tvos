@@ -90,6 +90,7 @@ struct PartyStatusMessage: View {
                 .font(.system(size: size == .regular ? 110 : 64, weight: .light))
                 .foregroundStyle(.white.opacity(0.4))
                 .padding(.bottom, 8)
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: size == .regular ? 46 : 34, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.9))
@@ -102,5 +103,6 @@ struct PartyStatusMessage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
