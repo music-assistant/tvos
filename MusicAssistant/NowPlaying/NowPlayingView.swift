@@ -119,6 +119,8 @@ struct NowPlayingView: View {
         ZStack {
             if let backdropColor {
                 PaletteGradientView(PaletteGradient(base: backdropColor))
+                    // Dimmed: the faint labels need a dark background, and a palette can be mid-tone.
+                    .overlay(Color.black.opacity(0.3))
                     .transition(.opacity)
             }
         }
