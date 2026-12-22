@@ -93,7 +93,7 @@ public struct TransportCapabilities: Sendable, Equatable {
 
     /// Resolve the center control for the given playback state, or nil when no
     /// center control applies. A live stream surfaces Stop while playing — kept
-    /// available even without the pause feature — otherwise the button is a
+    /// available even when play/pause is not — otherwise the button is a
     /// normal play/pause gated on `canPlayPause`. Mirrors the frontend PlayBtn.
     public func centerControl(playbackState: PlaybackState) -> CenterControl? {
         if showStop, playbackState == .playing {
@@ -129,6 +129,7 @@ public final class NowPlayingModel {
     /// Reconciled by a snapshot or by the next queue event that reports no play
     /// action in progress; expires on its own when the command silently failed.
     public private(set) var optimisticState: PlaybackState?
+    /// When the override ends; a play action the server reports keeps it until that action ends.
     private var optimisticExpiresAt: Date?
     /// How long an optimistic override may bridge the command round-trip.
     static let optimisticLifetime: TimeInterval = 4
@@ -156,10 +157,10 @@ public final class NowPlayingModel {
         }
         self.queue = chosenQueue
         self.targetQueueId = chosenQueue?.queueId ?? playerId
+        clearOptimisticState()
         reanchor(now: now, serverOffset: serverOffset)
         self.hasSnapshot = true
         self.needsResync = false
-        clearOptimisticState()
     }
 
     /// Reduce a server event into local state. Events arriving before the
@@ -183,8 +184,8 @@ public final class NowPlayingModel {
             // The player's media drives the timeline while no queue plays; a move
             // back to the queue takes the queue's position.
             if activeQueue == nil || !wasOnQueue {
-                reanchor(now: now, serverOffset: serverOffset)
                 clearOptimisticState()
+                reanchor(now: now, serverOffset: serverOffset)
             } else if hadRadioSong || radioSong != nil {
                 // A radio stream's songs come and go with the player's media.
                 reanchor(now: now, serverOffset: serverOffset)
@@ -198,11 +199,13 @@ public final class NowPlayingModel {
             guard event.objectId == targetQueueId else { return }
             guard let updated: PlayerQueue = event.decodeData() else { return }
             queue = updated
-            reanchor(now: now, serverOffset: serverOffset)
             // While the server works on a play action its state is not the outcome yet.
-            if !updated.playActionInProgress {
+            if updated.playActionInProgress, let optimisticExpiresAt, now < optimisticExpiresAt {
+                self.optimisticExpiresAt = .distantFuture
+            } else {
                 clearOptimisticState()
             }
+            reanchor(now: now, serverOffset: serverOffset)
         case .queueTimeUpdated:
             // While a radio stream reports its song, this is only how long the station has played.
             guard event.objectId == targetQueueId, activeQueue != nil, radioSong == nil else {
@@ -355,12 +358,9 @@ public final class NowPlayingModel {
         }
     }
 
-    /// Playback state with the optimistic override applied, for as long as that
-    /// has not expired or the server still works on a play action.
+    /// Playback state with a non-expired optimistic override applied.
     public func effectivePlaybackState(now: Date) -> PlaybackState {
-        if let optimisticState, let optimisticExpiresAt,
-            now < optimisticExpiresAt || activeQueue?.playActionInProgress == true
-        {
+        if let optimisticState, let optimisticExpiresAt, now < optimisticExpiresAt {
             return optimisticState
         }
         return reportedPlaybackState
@@ -496,7 +496,17 @@ public final class NowPlayingModel {
                 isPlaying: reportedPlaybackState == .playing
             )
         } else if let activeQueue {
-            anchor = Self.anchor(fromQueue: activeQueue, now: now, serverOffset: serverOffset)
+            var queueAnchor = Self.anchor(
+                fromQueue: activeQueue, now: now, serverOffset: serverOffset
+            )
+            if queueAnchor.isPlaying, effectivePlaybackState(now: now) != .playing {
+                // A pressed Stop or Pause holds the position while the server works on it.
+                queueAnchor = ProgressAnchor(
+                    elapsed: queueAnchor.elapsed(at: now), capturedAt: now,
+                    speed: queueAnchor.speed, isPlaying: false
+                )
+            }
+            anchor = queueAnchor
         } else if let player, let media = player.currentMedia {
             anchor = Self.anchor(
                 fromMedia: media, isPlaying: player.playbackState == .playing, now: now,

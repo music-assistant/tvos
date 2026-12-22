@@ -623,6 +623,14 @@ struct StoppedPlayerTests {
         state: String = "idle", mediaType: String = "track", queueItem: String? = nil
     ) -> NowPlayingModel {
         let model = NowPlayingModel(playerId: "ap1234567890ab")
+        applySnapshot(to: model, state: state, mediaType: mediaType, queueItem: queueItem)
+        return model
+    }
+
+    private func applySnapshot(
+        to model: NowPlayingModel, state: String, mediaType: String = "track",
+        queueItem: String? = nil
+    ) {
         let player = WireFixtures.playerJSON(
             state: state, sourceList: Self.queueSourceList, currentMediaType: mediaType
         )
@@ -635,7 +643,6 @@ struct StoppedPlayerTests {
             queues: [try! JSONDecoder().decode(PlayerQueue.self, from: Data(queue.utf8))],
             now: now
         )
-        return model
     }
 
     @Test("a stopped queue keeps showing its item at the position it stopped")
@@ -769,6 +776,39 @@ struct StoppedPlayerTests {
         )
         #expect(model.optimisticState == nil)
         #expect(model.effectivePlaybackState(now: now) == .idle)
+    }
+
+    @Test("a pressed Pause holds the position while the server still reports playing")
+    func pauseHoldsPosition() {
+        let model = makeModel(state: "playing")
+        let pressed = now.addingTimeInterval(2)
+        model.applyOptimistic(.playPause, now: pressed)
+        model.apply(
+            event: queueUpdated(state: "playing", playActionInProgress: true), now: pressed
+        )
+        #expect(model.effectivePlaybackState(now: pressed) == .paused)
+        #expect(model.anchor?.elapsed(at: pressed.addingTimeInterval(30)) == 122)
+    }
+
+    @Test("a press the server never answered does not come back with a later play action")
+    func expiredPressStaysGone() {
+        let model = makeModel(state: "playing")
+        model.applyOptimistic(.playPause, now: now)
+        #expect(model.effectivePlaybackState(now: now) == .paused)
+
+        let later = now.addingTimeInterval(NowPlayingModel.optimisticLifetime + 1)
+        model.apply(event: queueUpdated(state: "playing", playActionInProgress: true), now: later)
+        #expect(model.optimisticState == nil)
+        #expect(model.effectivePlaybackState(now: later) == .playing)
+    }
+
+    @Test("a snapshot drops the pressed state and takes the server's running position")
+    func snapshotDropsPressedState() {
+        let model = makeModel(state: "playing")
+        model.applyOptimistic(.playPause, now: now)
+        applySnapshot(to: model, state: "playing")
+        #expect(model.optimisticState == nil)
+        #expect(model.anchor?.elapsed(at: now.addingTimeInterval(30)) == 150)
     }
 
     @Test("a radio station shows Live until it really plays")
