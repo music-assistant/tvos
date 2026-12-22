@@ -81,7 +81,8 @@ struct NowPlayingView: View {
         }
         .task(
             id: BackdropKey(
-                color: presentation.backdropColor, awaitsColor: presentation.awaitsBackdropColor
+                color: presentation.backdropColor, awaitsColor: presentation.awaitsBackdropColor,
+                artwork: model.artworkURL(origin: serverOrigin)
             )
         ) {
             await updateBackdrop(
@@ -550,8 +551,9 @@ private struct AutoHideKey: Equatable {
     let stamp: Date
 }
 
-/// Restarts the background colour update whenever the palette of the media changes.
+/// Restarts the background colour update whenever the artwork or its palette changes.
 private struct BackdropKey: Equatable {
     let color: RGBColor?
     let awaitsColor: Bool
+    let artwork: URL?
 }
