@@ -198,11 +198,13 @@ enum GalleryScene: String, CaseIterable, Sendable {
             for (index, name) in names.enumerated() {
                 let id = "player-\(index)"
                 let state = ["playing", "paused", "idle"][index % 3]
+                // One player plays without saying what, like a soundbar on its TV input.
+                let hasMedia = state != "idle" && name != "Bedroom"
                 let track = tracks[index % tracks.count]
                 players.append(
-                    F.player(id: id, name: name, state: state, media: state == "idle" ? nil : track)
+                    F.player(id: id, name: name, state: state, media: hasMedia ? track : nil)
                 )
-                if state != "idle" {
+                if hasMedia {
                     queues.append(
                         try F.queue(
                             id: id, state: state,

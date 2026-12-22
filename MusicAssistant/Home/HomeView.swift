@@ -430,7 +430,7 @@ struct PlayerCard: View {
                 Text(entry.name)
                     .font(.system(size: 27, weight: .semibold))
                     .lineLimit(1)
-                (isActive ? Text(verbatim: entry.title ?? "") : Text("Not playing"))
+                titleLine
                     .font(.system(size: 22))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -446,6 +446,15 @@ struct PlayerCard: View {
         .frame(width: Self.width)
         .task(id: artworkURL) {
             await loadArtwork()
+        }
+    }
+
+    /// The title of what plays. A player that plays without one leaves it to the state badge.
+    private var titleLine: Text {
+        if isActive { return Text(verbatim: entry.title ?? "") }
+        switch entry.playbackState {
+        case .playing, .paused: return Text(verbatim: " ")
+        case .idle, .unknown: return Text("Not playing")
         }
     }
 

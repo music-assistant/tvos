@@ -41,6 +41,7 @@ struct GallerySceneTests {
             let entries = try #require(state.home?.playerEntries)
             #expect(entries.count == 15)
             #expect(Set(entries.map(\.playbackState)) == [.playing, .paused, .idle])
+            #expect(entries.contains { $0.playbackState == .playing && $0.title == nil })
         case .homeNoPlayers:
             #expect(state.home?.players.hasSnapshot == true)
             #expect(state.home?.playerEntries.isEmpty == true)
