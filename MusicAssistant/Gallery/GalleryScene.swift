@@ -42,9 +42,11 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case unsupportedSavedServer = "unsupported-saved-server"
     case nowPlaying = "now-playing"
     case nowPlayingPaused = "now-playing-paused"
+    case nowPlayingStopped = "now-playing-stopped"
     case nowPlayingNothing = "now-playing-nothing"
     case nowPlayingRadio = "now-playing-radio"
     case nowPlayingRadioSong = "now-playing-radio-song"
+    case nowPlayingRadioStopped = "now-playing-radio-stopped"
     case nowPlayingExternal = "now-playing-external"
     case nowPlayingLongTitle = "now-playing-long-title"
     case nowPlayingTransport = "now-playing-transport"
@@ -250,15 +252,28 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return try nowPlayingState(
                 now: now, track: F.copperCoast, next: F.neonTides, state: "paused", elapsed: 167
             )
+        case .nowPlayingStopped:
+            var player = F.player(
+                id: "living-room", name: "Living Room", state: "idle", media: F.glassHorizon
+            )
+            player["source_list"] = [F.queueSource(id: "living-room")]
+            let queue = try F.queue(
+                id: "living-room", state: "idle",
+                current: F.queueItem(F.glassHorizon, queueId: "living-room", index: 3),
+                next: F.queueItem(F.paperSatellites, queueId: "living-room", index: 4),
+                elapsed: 83
+            )
+            return try nowPlayingState(now: now, players: [player], queues: [queue])
         case .nowPlayingNothing:
             let player = F.player(id: "living-room", name: "Living Room", state: "idle")
             let queue = try F.queue(
                 id: "living-room", state: "idle", current: nil, items: 0, currentIndex: 0
             )
             return try nowPlayingState(now: now, players: [player], queues: [queue])
-        case .nowPlayingRadio, .nowPlayingRadioSong:
+        case .nowPlayingRadio, .nowPlayingRadioSong, .nowPlayingRadioStopped:
             let radio = F.harborFM
             let reportsSong = self == .nowPlayingRadioSong
+            let state = self == .nowPlayingRadioStopped ? "idle" : "playing"
             // The server reports the stream's song, with the station as its album.
             let onAir = F.Track(
                 id: radio.id, title: "Low Tide", artists: ["Selma Rhodes"], album: radio.title,
@@ -269,15 +284,18 @@ enum GalleryScene: String, CaseIterable, Sendable {
                 streamArtist: onAir.artistLine
             )
             var player = F.player(
-                id: "living-room", name: "Living Room", state: "playing", media: onAir
+                id: "living-room", name: "Living Room", state: state, media: onAir
             )
+            if self == .nowPlayingRadioStopped {
+                player["source_list"] = [F.queueSource(id: "living-room")]
+            }
             if reportsSong, var current = player["current_media"] as? [String: Any] {
                 current["elapsed_time"] = 96
                 current["elapsed_time_last_updated"] = now.timeIntervalSince1970
                 player["current_media"] = current
             }
             let queue = try F.queue(
-                id: "living-room", state: "playing", current: item, elapsed: 1_312, items: 1,
+                id: "living-room", state: state, current: item, elapsed: 1_312, items: 1,
                 currentIndex: 0
             )
             return try nowPlayingState(now: now, players: [player], queues: [queue])

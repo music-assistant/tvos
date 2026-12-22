@@ -270,7 +270,11 @@ struct NowPlayingView: View {
                     )
                 }
                 HStack {
-                    Text(Self.timestamp(elapsed ?? 0))
+                    if presentation.hidesPosition {
+                        Text("Live")
+                    } else {
+                        Text(Self.timestamp(elapsed ?? 0))
+                    }
                     Spacer()
                     if let duration = presentation.duration, duration > 0 {
                         Text("-" + Self.timestamp(max(0, duration - (elapsed ?? 0))))
@@ -281,7 +285,11 @@ struct NowPlayingView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Playback position"))
-            .accessibilityValue(Text(spokenPosition(elapsed ?? 0, of: presentation.duration)))
+            .accessibilityValue(
+                presentation.hidesPosition
+                    ? Text("Live")
+                    : Text(spokenPosition(elapsed ?? 0, of: presentation.duration))
+            )
         }
     }
 

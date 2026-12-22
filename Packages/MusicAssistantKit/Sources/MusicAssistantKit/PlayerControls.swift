@@ -30,7 +30,7 @@ public struct PlayerControls: Sendable {
     /// Stop playback on the player (`players/cmd/stop`).
     ///
     /// Used for live/radio streams and other sources that terminate rather than
-    /// pause; the server tears the stream down and resets the queue.
+    /// pause; the server tears the stream down and the queue keeps its item.
     ///
     /// :param playerId: The player (or displayed queue) to control.
     public func stop(playerId: String) async throws {

@@ -75,8 +75,27 @@ struct GallerySceneTests {
             #expect(state.canControlPlayers == (scene != .nowPlayingGuest))
         case .nowPlayingPaused:
             #expect(state.nowPlaying?.presentation.playbackState == .paused)
+        case .nowPlayingStopped:
+            let model = try #require(state.nowPlaying)
+            #expect(model.presentation.kind == .playing)
+            #expect(model.presentation.playbackState == .idle)
+            #expect(model.presentation.title == GalleryFixtures.glassHorizon.title)
+            #expect(model.presentation.hasProgressBar)
+            #expect(model.anchor?.elapsed(at: now.addingTimeInterval(60)) == 83)
+            #expect(model.controls.centerControl(playbackState: .idle)?.action == .playPause)
         case .nowPlayingNothing:
             #expect(state.nowPlaying?.presentation.kind == .nothingPlaying)
+        case .nowPlayingRadioStopped:
+            let model = try #require(state.nowPlaying)
+            #expect(model.presentation.kind == .playing)
+            #expect(model.presentation.playbackState == .idle)
+            #expect(model.presentation.title == "Low Tide")
+            #expect(model.presentation.hidesPosition)
+            #expect(!model.presentation.hasProgressBar)
+            #expect(
+                model.controls.centerControl(playbackState: .idle)
+                    == .init(action: .playPause, isStop: false)
+            )
         case .nowPlayingRadio:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.title == "Low Tide")

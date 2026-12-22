@@ -78,13 +78,18 @@ struct TransportCapabilityTests {
         #expect(model.controls.canNext)
     }
 
-    @Test("play/pause is hidden when the player lacks the pause feature")
-    func pauseFeatureGate() {
+    @Test("play/pause needs items in the queue, not the player's pause feature")
+    func playPauseNeedsItems() {
         let model = makeModel(
             playerJSON: WireFixtures.playerJSON(supportedFeatures: ["volume_set"])
         )
-        #expect(!model.controls.canPlayPause)
+        #expect(model.controls.canPlayPause)
         #expect(model.controls.canPrevious)
+
+        let empty = makeModel(
+            queueJSON: WireFixtures.playerQueueJSON(currentItem: nil, items: 0, currentIndex: 0)
+        )
+        #expect(!empty.controls.canPlayPause)
     }
 
     @Test("live radio without a duration cannot seek")
@@ -96,7 +101,7 @@ struct TransportCapabilityTests {
         #expect(model.seekTarget(delta: 15, now: now) == nil)
     }
 
-    @Test("without an active queue the player's native features gate the controls")
+    @Test("without an active queue the player's media and native features gate the controls")
     func externalSourceFallback() {
         let capable = makeModel(
             playerJSON: WireFixtures.playerJSON(
@@ -120,6 +125,14 @@ struct TransportCapabilityTests {
         #expect(!limited.controls.canPrevious)
         #expect(!limited.controls.canNext)
         #expect(!limited.controls.canSeek)
+
+        let silent = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                activeSource: "aux-input", supportedFeatures: ["pause"], hasCurrentMedia: false
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(active: false)
+        )
+        #expect(!silent.controls.canPlayPause)
     }
 
     @Test("an unavailable or missing player offers no controls")
@@ -263,7 +276,7 @@ struct TransportCapabilityTests {
 
     // MARK: - Live-stream Stop control (frontend PlayBtn showStop)
 
-    @Test("a live radio surfaces Stop and stays available without the pause feature")
+    @Test("a live radio surfaces Stop while it plays and Play once it stopped")
     func radioSurfacesStop() {
         let model = makeModel(
             playerJSON: WireFixtures.playerJSON(
@@ -273,13 +286,10 @@ struct TransportCapabilityTests {
         )
         let c = model.controls
         #expect(c.showStop)
-        #expect(!c.canPlayPause)
-        // The center control stays available even without pause: it stops.
-        #expect(c.hasPlayPauseControl)
         #expect(
             c.centerControl(playbackState: .playing) == .init(action: .stop, isStop: true))
-        // Stop is only offered while playing; paused offers no center control.
-        #expect(c.centerControl(playbackState: .paused) == nil)
+        #expect(
+            c.centerControl(playbackState: .idle) == .init(action: .playPause, isStop: false))
     }
 
     @Test("an audio source that can't pause surfaces Stop while playing")
