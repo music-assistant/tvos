@@ -4,8 +4,8 @@ This app ships to the Apple **App Store**, with pre-releases going to **TestFlig
 Building, signing and uploading are automated by
 [`.github/workflows/release.yml`](../.github/workflows/release.yml), driven by
 [fastlane](../fastlane/Fastfile). CI (`ci.yml`) still runs the tests on `main`
-and on every PR — the release workflow is separate and only runs on tags, releases, or a
-manual trigger.
+and on every PR — the release workflow is separate and only runs when a GitHub
+release is published or when it is started by hand.
 
 No certificates, keys, or passwords live in the repository. Everything Apple-side
 is supplied through **GitHub Secrets**.
@@ -14,25 +14,30 @@ is supplied through **GitHub Secrets**.
 
 ## How a build is routed
 
-| Trigger | Goes to |
-| --- | --- |
-| Push a tag `vX.Y.Z-beta.N` (or `-rc`, `-alpha`) | TestFlight (`beta` lane) |
-| Push a tag `vX.Y.Z` | App Store (`release` lane) |
-| Publish a GitHub Release marked **pre-release** | TestFlight |
-| Publish a GitHub Release (not pre-release) | App Store |
-| Run the workflow manually → `testflight` | TestFlight |
-| Run the workflow manually → `appstore` | App Store |
+| Trigger | Lane | Result |
+| --- | --- | --- |
+| Publish a GitHub release marked **pre-release** | `beta` | TestFlight build for the public testers (the group in `TESTFLIGHT_EXTERNAL_GROUPS`) |
+| Publish a GitHub release | `release` | App Store build, submitted for review, released automatically once approved |
+| Run the workflow manually → `testflight` | `beta` | TestFlight build for the internal testers only |
+| Run the workflow manually → `appstore` | `release` | Upload only; submitted only when **submit_for_review** is ticked |
 
-- **Marketing version** (`CFBundleShortVersionString`) is taken from the tag:
-  `v0.1.0-beta.2` → `0.1.0`. It must be dotted-numeric, so the pre-release suffix
-  is stripped; the build number keeps beta uploads distinct.
+- **Tag names:** the tag must start with the version: `v1.2.0`, `1.2.0`,
+  `v1.2.0-beta.1`, `1.2.0b1`, `1.2.0rc2` and `1.2` all work. The marketing version
+  (`CFBundleShortVersionString`) is that leading `X.Y` or `X.Y.Z`, so `1.2.0b1`
+  becomes `1.2.0`. A tag without it fails the run. Whether a build is a beta comes
+  from the release's **pre-release** box, not from the tag text.
 - **Build number** (`CFBundleVersion`) is the GitHub Actions **run number**, so it
   increases automatically on every run. App Store Connect requires each upload for
-  a given version to have a higher build number than the last.
-
-> Pick **one** flow. If you both push a `v*` tag and publish a GitHub Release for
-> the same tag, the workflow runs twice. Using GitHub Releases is recommended
-> because the release body becomes the TestFlight "What to Test" text.
+  a given version to have a higher build number than the last. Re-running a run
+  keeps its number: after a run that failed once the build was uploaded, finish
+  by hand in App Store Connect or publish a new release.
+- **Release notes:** the body of the GitHub release becomes the TestFlight
+  "What to Test" text, or the App Store "What's New" text of the version. It is
+  turned into plain text: headings and bullets lose their markdown, and the PR
+  authors and links of GitHub's generated notes are dropped. Anything past 4000
+  characters is cut. Pushing a tag on its own starts nothing.
+- A run that sends the build to the public testers or submits it for review
+  first waits until Apple has processed the build (often 10–30 minutes).
 
 ---
 
@@ -114,6 +119,14 @@ Create these under **Settings → Secrets and variables → Actions → New repo
 | --- | --- |
 | `ASC_TEAM_ID` | App Store Connect team id — only needed if your Apple account belongs to more than one App Store Connect team. |
 
+### Repository variable
+
+Under **Settings → Secrets and variables → Actions → Variables**:
+
+| Variable | Contents |
+| --- | --- |
+| `TESTFLIGHT_EXTERNAL_GROUPS` | Name of the external TestFlight group that gets beta builds (comma-separated for more than one). While it is empty, beta builds only go to internal testers. |
+
 ### Signing — set the group matching your chosen option
 
 **Option A (match):**
@@ -158,27 +171,47 @@ contents as the secret value. Never commit the raw `.p8`, `.p12`, or profile;
 
 ### TestFlight beta
 
-Any of:
+1. GitHub → **Releases** → **Draft a new release**, create a tag such as
+   `v1.2.0-beta.1` (or `1.2.0b1`), write what to test in the body.
+2. Tick **Set as a pre-release** and publish.
 
-- **Tag:** `git tag v0.1.0-beta.1 && git push origin v0.1.0-beta.1`
-- **GitHub Release:** publish a release for the tag with **"Set as a pre-release"** ticked.
-- **Manually:** Actions → **Release** → **Run workflow** → target **testflight**
-  (optionally set a version).
-
-The build appears in App Store Connect → TestFlight after Apple finishes
-processing (a few minutes).
+The build goes to the external group in `TESTFLIGHT_EXTERNAL_GROUPS`. The first
+build of a new version waits for Apple's Beta App Review (usually within a day);
+later builds of the same version are usually available right away. A new beta
+takes the place of a build of the same version that still waits for that review.
+Testers who joined through the public link get a notification.
 
 ### App Store release
 
-Any of:
+1. Draft a new release with a tag such as `v1.2.0`, write the "What's New" text in
+   the body. Apple requires that text for every version after the first.
+2. Publish it (no pre-release box).
 
-- **Tag:** `git tag v0.1.0 && git push origin v0.1.0`
-- **GitHub Release:** publish a normal (non-pre-release) release.
-- **Manually:** Actions → **Release** → **Run workflow** → target **appstore**.
+The build is uploaded, set as the build of App Store version `1.2.0` (created if
+needed), and submitted for review. Once Apple approves it, it is released
+automatically. The store text, screenshots and review details stay as they are in
+App Store Connect.
 
-By default this **only uploads the binary** — it does not submit for review. To
-submit automatically (only once metadata and screenshots already exist), run the
-workflow manually with **submit_for_review** checked.
+### Manual run
+
+Actions → **Release** → **Run workflow**. Pick the tag (or branch) to build,
+the target (`testflight` or `appstore`), optionally a version (defaults to the
+tag), and for `appstore` whether to submit for review.
+
+- A `testflight` run only reaches the internal testers.
+- An `appstore` run needs a version, from the tag or the field. The version that
+  App Store Connect prepares gets that number. With submit off, the build is
+  uploaded and can be submitted by hand there.
+- A manual run has no release body. Before it submits an update, fill in
+  "What's New" in App Store Connect.
+
+### The first App Store version
+
+The first version goes the same way as every later one, once the store page is
+complete (see [One-time setup in App Store Connect](#one-time-setup-in-app-store-connect)).
+Apple has no "What's New" text for a first version, so the release body is not
+used for it. If the page is incomplete, the build is still uploaded but the
+submit step fails: finish the page and submit the build in App Store Connect.
 
 ---
 
@@ -228,22 +261,25 @@ currently requires, so move the pin when that requirement changes.
 
 ---
 
-## What still has to be done by hand
+## One-time setup in App Store Connect
 
-1. **TestFlight test info** — for **external** testers, fill in the test
-   information and beta app description, and pass Apple's one-time Beta App Review.
-   Internal testers (your team) get builds immediately with no review.
-2. **App Store Connect, before the first submission:**
+1. **External tester group:** TestFlight → **External Testing** → **+**, create a
+   group (for example `Public Beta`) and turn on its **public link**.
+2. **Test Information:** TestFlight → **Test Information**: beta app description,
+   feedback email, and the Beta App Review contact. Music Assistant needs a
+   server, so describe in the review notes how the reviewer can test the app (a
+   demo server address and sign-in details).
+3. Set the repository variable `TESTFLIGHT_EXTERNAL_GROUPS` to the group name
+   (exact spelling; a beta stops before the build when no external group has
+   that name).
+4. **App Store page, before the first submission:**
    - Age rating questionnaire.
    - App Privacy answers: **Data Not Collected**.
    - Privacy policy URL and support URL.
-   - Category.
+   - Category and content rights.
    - Description, keywords and the other store text.
    - Apple TV screenshots (1920×1080 or 3840×2160).
-   - App Review notes.
-3. **Submit for review** — the first App Store submission is best done by hand in
-   App Store Connect once everything above is in place. After that you can use the
-   manual `submit_for_review` option.
+   - App Review notes and sign-in details.
 
 ### Optional: manage metadata with fastlane
 
@@ -256,9 +292,8 @@ bundle exec fastlane deliver init      # pull current metadata into fastlane/met
 bundle exec fastlane deliver --platform appletvos
 ```
 
-If you adopt this, drop `skip_metadata`/`skip_screenshots` from the `release`
-lane. It's intentionally left out of the automated pipeline for now so the first
-release stays under manual control.
+The `release` lane uploads whatever is in `fastlane/metadata` when it submits, so
+only commit that folder once it holds the complete, current store text.
 
 ---
 

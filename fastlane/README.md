@@ -25,6 +25,9 @@ bundle exec fastlane beta
 
 Steps: stamp the version/build into `Info.plist`, prepare code signing (match or
 an imported `.p12`), archive + export with `build_app`, then `upload_to_testflight`.
+When `TESTFLIGHT_EXTERNAL_GROUPS` is set, it waits for Apple to process the build
+and distributes it to those external groups, which submits it for Beta App Review.
+Otherwise the build only reaches internal testers.
 
 ### `fastlane release`
 
@@ -35,9 +38,11 @@ Store release.
 bundle exec fastlane release
 ```
 
-By default it only uploads the binary (`skip_metadata`, `skip_screenshots`) and
-does **not** submit for review. Set `APPSTORE_SUBMIT_FOR_REVIEW=true` to submit
-once metadata and screenshots already exist in App Store Connect.
+By default it only uploads the binary and does **not** submit for review. Set
+`APPSTORE_SUBMIT_FOR_REVIEW=true` to submit once metadata and screenshots already
+exist in App Store Connect: it then sets "What's New" from
+`RELEASE_CHANGELOG`, submits the build and releases it automatically once
+approved. Other store metadata and screenshots are left untouched.
 
 ## Inputs (environment variables)
 
@@ -48,7 +53,8 @@ once metadata and screenshots already exist in App Store Connect.
 | `RELEASE_VERSION`, `BUILD_NUMBER` | Marketing version and build number written into `Info.plist`. Can also be passed as `fastlane beta version:0.1.0 build:42`. |
 | `MATCH_GIT_URL`, `MATCH_PASSWORD`, `MATCH_GIT_BASIC_AUTHORIZATION` | Use fastlane **match** for signing (git-based certs). |
 | `BUILD_CERTIFICATE_P12_BASE64`, `P12_PASSWORD` | Alternative: import a distribution certificate directly (profile is created automatically). |
-| `RELEASE_CHANGELOG` | Optional "What to Test" text for TestFlight. |
+| `RELEASE_CHANGELOG` | Optional "What to Test" text for TestFlight, or "What's New" for an App Store submission. |
+| `TESTFLIGHT_EXTERNAL_GROUPS` | Comma-separated external TestFlight group names (beta lane only). |
 | `APPSTORE_SUBMIT_FOR_REVIEW` | `true` to submit the App Store build for review (release lane only). |
 
 Signing is chosen automatically: if `MATCH_GIT_URL` is set, match is used;

@@ -2,7 +2,11 @@
 #
 # Lanes:
 #   fastlane beta      Build a signed App Store .ipa and upload it to TestFlight.
+#                      With TESTFLIGHT_EXTERNAL_GROUPS set it also goes to those
+#                      external tester groups (after Beta App Review).
 #   fastlane release   Build a signed App Store .ipa and upload it to App Store Connect.
+#                      With APPSTORE_SUBMIT_FOR_REVIEW=true it is submitted for review
+#                      and released automatically once approved.
 #
 # Both lanes authenticate with an App Store Connect API key and read their
 # configuration from environment variables (see docs/RELEASING.md for the exact
@@ -30,35 +34,63 @@ platform :tvos do
   desc "Build a signed App Store .ipa and upload it to TestFlight"
   lane :beta do |options|
     api_key = api_key_from_env
+    groups = ENV["TESTFLIGHT_EXTERNAL_GROUPS"].to_s.split(",").map(&:strip).reject(&:empty?)
+    groups = external_group_ids(groups) unless groups.empty?
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
-    upload_to_testflight(
+
+    changelog = store_text(ENV["RELEASE_CHANGELOG"])
+    testflight = {
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
       app_platform: "appletvos",
-      ipa: File.join(OUTPUT_DIR, IPA_NAME),
-      changelog: ENV["RELEASE_CHANGELOG"].to_s.empty? ? nil : ENV["RELEASE_CHANGELOG"],
-      distribute_external: false,
-      skip_waiting_for_build_processing: true
-    )
+      ipa: File.join(OUTPUT_DIR, IPA_NAME)
+    }
+
+    if groups.empty?
+      upload_to_testflight(
+        **testflight,
+        changelog: changelog.empty? ? nil : changelog,
+        distribute_external: false,
+        skip_waiting_for_build_processing: true
+      )
+    else
+      # External groups need a processed build and a "What to Test" text; pilot
+      # waits for processing and submits the build for Beta App Review, in place
+      # of a build of this version that still waits for that review.
+      upload_to_testflight(
+        **testflight,
+        changelog: changelog.empty? ? "Bug fixes and improvements." : changelog,
+        distribute_external: true,
+        groups: groups,
+        notify_external_testers: true,
+        reject_build_waiting_for_review: true
+      )
+    end
   end
 
   desc "Build a signed App Store .ipa and upload it to App Store Connect"
   lane :release do |options|
     api_key = api_key_from_env
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
+
+    submit = ENV["APPSTORE_SUBMIT_FOR_REVIEW"] == "true"
+    changelog = store_text(ENV["RELEASE_CHANGELOG"])
     upload_to_app_store(
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
       platform: "appletvos",
       ipa: File.join(OUTPUT_DIR, IPA_NAME),
-      # Metadata and screenshots are managed manually in App Store Connect for
-      # now (see docs/RELEASING.md). Only the binary is uploaded here.
-      skip_metadata: true,
+      # Store metadata and screenshots are managed manually in App Store Connect
+      # (see docs/RELEASING.md). Without a fastlane/metadata folder deliver only
+      # writes what is passed here ("What's New" and the release type), and only
+      # when metadata is not skipped.
+      skip_metadata: !submit,
       skip_screenshots: true,
-      # Only submit for review when explicitly requested. The first release has
-      # to be submitted by hand once metadata and screenshots exist.
-      submit_for_review: ENV["APPSTORE_SUBMIT_FOR_REVIEW"] == "true",
-      automatic_release: false,
+      # "default" applies the text to every language the store page has.
+      release_notes: submit && !changelog.empty? ? { "default" => changelog } : nil,
+      # Submitting needs a complete store page in App Store Connect.
+      submit_for_review: submit,
+      automatic_release: submit,
       run_precheck_before_submit: false,
       force: true,
       precheck_include_in_app_purchases: false
@@ -190,6 +222,41 @@ platform :tvos do
       in_house: false
     )
   end
+end
+
+# Pure-Ruby helper: plain text for TestFlight and the App Store from a GitHub
+# release body. Drops the markup, PR authors and links of GitHub's generated
+# notes and cuts the text at the 4000 characters the App Store allows.
+def store_text(markdown)
+  text = markdown.to_s.gsub(/<!--.*?-->/m, "")
+  text = text.gsub(/^#+ *New Contributors\b.*\n?\s*(?:[*-] .*\n?)*/, "")
+  lines = text.lines.map(&:rstrip).reject { |line| line.start_with?("**Full Changelog**") }
+  lines.map! do |line|
+    line
+      .sub(/\s+by @\S+ in https?:\S+\z/, "")
+      .sub(/\A#+\s+/, "")
+      .sub(/\A(\s*)[*-]\s+/, "\\1• ")
+      .gsub(/\*\*(.+?)\*\*/, "\\1")
+      .gsub(/`([^`]*)`/, "\\1")
+      .gsub(/\[([^\]]+)\]\(https?:[^)]*\)/, "\\1")
+  end
+  lines.join("\n").gsub(/\n{3,}/, "\n\n").strip[0, 4000]
+end
+
+# Pure-Ruby helper: the ids of the named external TestFlight groups. Fails
+# before the build when one does not exist, which pilot skips without an error.
+# Ids, because an internal group can have the same name and Apple refuses a
+# build that is sent to an internal group this way.
+def external_group_ids(names)
+  known = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).get_beta_groups.reject(&:is_internal_group)
+  missing = names - known.map(&:name)
+  unless missing.empty?
+    UI.user_error!(
+      "Unknown external TestFlight group: #{missing.join(', ')}. External groups of this app: " \
+      "#{known.map(&:name).join(', ')}. See docs/RELEASING.md."
+    )
+  end
+  known.select { |group| names.include?(group.name) }.map(&:id)
 end
 
 # Pure-Ruby helper: fetch a required environment variable or fail clearly.
