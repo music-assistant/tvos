@@ -783,11 +783,10 @@ struct StoppedPlayerTests {
         let model = makeModel(state: "playing")
         let pressed = now.addingTimeInterval(2)
         model.applyOptimistic(.playPause, now: pressed)
-        model.apply(
-            event: queueUpdated(state: "playing", playActionInProgress: true), now: pressed
-        )
-        #expect(model.effectivePlaybackState(now: pressed) == .paused)
-        #expect(model.anchor?.elapsed(at: pressed.addingTimeInterval(30)) == 122)
+        let later = pressed.addingTimeInterval(1)
+        model.apply(event: queueUpdated(state: "playing", playActionInProgress: true), now: later)
+        #expect(model.effectivePlaybackState(now: later) == .paused)
+        #expect(model.anchor?.elapsed(at: later.addingTimeInterval(30)) == 122)
     }
 
     @Test("a press the server never answered does not come back with a later play action")

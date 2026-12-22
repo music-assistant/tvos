@@ -497,17 +497,12 @@ public final class NowPlayingModel {
                 isPlaying: reportedPlaybackState == .playing
             )
         } else if let activeQueue {
-            var queueAnchor = Self.anchor(
-                fromQueue: activeQueue, now: now, serverOffset: serverOffset
-            )
-            if queueAnchor.isPlaying, effectivePlaybackState(now: now) != .playing {
-                // A pressed Stop or Pause holds the position while the server works on it.
-                queueAnchor = ProgressAnchor(
-                    elapsed: queueAnchor.elapsed(at: now), capturedAt: now,
-                    speed: queueAnchor.speed, isPlaying: false
-                )
+            // A pressed Stop or Pause holds its position while the queue still reports playing.
+            let holdsPress =
+                activeQueue.state == .playing && effectivePlaybackState(now: now) != .playing
+            if !holdsPress || anchor == nil {
+                anchor = Self.anchor(fromQueue: activeQueue, now: now, serverOffset: serverOffset)
             }
-            anchor = queueAnchor
         } else if let player, let media = player.currentMedia {
             anchor = Self.anchor(
                 fromMedia: media, isPlaying: player.playbackState == .playing, now: now,
