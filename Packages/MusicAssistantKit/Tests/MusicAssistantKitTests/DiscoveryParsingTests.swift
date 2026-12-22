@@ -21,25 +21,43 @@ struct DiscoveryParsingTests {
         #expect(candidate?.url?.absoluteString == "http://192.168.1.10:8095")
     }
 
-    @Test("manual entry normalizes host and port")
-    func manualEntry() {
+    @Test("a bare host is tried over https first, then over http on port 8095")
+    func manualEntryBareHost() {
         #expect(
-            DiscoveryParsing.normalizeManualEntry("192.168.1.10")?.absoluteString
-                == "http://192.168.1.10:8095"
+            DiscoveryParsing.manualEntryCandidates("  music.example.com ").map(\.absoluteString)
+                == ["https://music.example.com", "http://music.example.com:8095"]
         )
         #expect(
-            DiscoveryParsing.normalizeManualEntry("myserver.local:1234")?.absoluteString
-                == "http://myserver.local:1234"
+            DiscoveryParsing.manualEntryCandidates("192.168.1.10").map(\.absoluteString)
+                == ["https://192.168.1.10", "http://192.168.1.10:8095"]
+        )
+    }
+
+    @Test("a host with a port is tried over https first, then over http, on that port")
+    func manualEntryHostAndPort() {
+        #expect(
+            DiscoveryParsing.manualEntryCandidates("myserver.local:1234").map(\.absoluteString)
+                == ["https://myserver.local:1234", "http://myserver.local:1234"]
+        )
+    }
+
+    @Test("an address with a scheme is only tried as given, without its path")
+    func manualEntryWithScheme() {
+        #expect(
+            DiscoveryParsing.manualEntryCandidates("https://ma.example.com").map(\.absoluteString)
+                == ["https://ma.example.com"]
         )
         #expect(
-            DiscoveryParsing.normalizeManualEntry("https://ma.example.com")?.absoluteString
-                == "https://ma.example.com"
+            DiscoveryParsing.manualEntryCandidates("HTTP://10.0.0.5:8095/some/path?x=1")
+                .map(\.absoluteString) == ["http://10.0.0.5:8095"]
         )
-        #expect(
-            DiscoveryParsing.normalizeManualEntry("http://10.0.0.5:8095/some/path")?
-                .absoluteString == "http://10.0.0.5:8095"
-        )
-        #expect(DiscoveryParsing.normalizeManualEntry("   ") == nil)
-        #expect(DiscoveryParsing.normalizeManualEntry("") == nil)
+    }
+
+    @Test("input that is not an address has no candidates")
+    func manualEntryInvalid() {
+        #expect(DiscoveryParsing.manualEntryCandidates("").isEmpty)
+        #expect(DiscoveryParsing.manualEntryCandidates("   ").isEmpty)
+        #expect(DiscoveryParsing.manualEntryCandidates("https://").isEmpty)
+        #expect(DiscoveryParsing.manualEntryCandidates("host:port").isEmpty)
     }
 }

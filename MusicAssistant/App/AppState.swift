@@ -63,6 +63,9 @@ final class AppState: DashboardRouterDelegate {
     private let tokenStore: any TokenStore
     private let defaults: UserDefaults
     private let identityProbe: ServerIdentityProbe
+    /// How long a later server address that answers waits for an earlier,
+    /// preferred one to answer too.
+    private let addressProbeGrace: Duration
     private let transport: any MATransportConnecting
     private let setIdleTimerDisabled: @MainActor (Bool) -> Void
     private var session: MASession?
@@ -76,6 +79,7 @@ final class AppState: DashboardRouterDelegate {
         tokenStore: any TokenStore = KeychainTokenStore(),
         defaults: UserDefaults = .standard,
         identityProbe: ServerIdentityProbe = ServerIdentityProbe(),
+        addressProbeGrace: Duration = .milliseconds(1500),
         transport: any MATransportConnecting = URLSessionWebSocketTransport(),
         setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
             UIApplication.shared.isIdleTimerDisabled = $0
@@ -84,6 +88,7 @@ final class AppState: DashboardRouterDelegate {
         self.tokenStore = tokenStore
         self.defaults = defaults
         self.identityProbe = identityProbe
+        self.addressProbeGrace = addressProbeGrace
         self.transport = transport
         self.setIdleTimerDisabled = setIdleTimerDisabled
         self.router.delegate = self
@@ -593,29 +598,31 @@ final class AppState: DashboardRouterDelegate {
         return ConfiguredServer(serverId: serverId, origin: origin, name: name)
     }
 
-    /// Probe a candidate server (from discovery or manual entry) for the login step.
-    public func selectServer(origin: URL) async {
+    /// Probe a server (from discovery or manual entry) for the login step.
+    ///
+    /// `origins` are the addresses to try for the one server, preferred first; the
+    /// login step uses the one that answers, preferring a compatible server.
+    public func selectServer(origins: [URL]) async {
         setupBusy = true
         setupError = nil
         defer { setupBusy = false }
-        do {
-            let info = try await identityProbe.probe(origin: origin)
-            switch ServerCompatibility.check(info) {
-            case .compatible:
-                pendingServer = info
-                pendingOrigin = origin
-            case .serverTooOld:
-                setupError = String(
-                    localized: "This Music Assistant server is too old for this app"
-                )
-            case .appTooOld:
-                setupError = String(
-                    localized: "This app is too old for this Music Assistant server"
-                )
-            }
-        } catch {
+        guard let answer = await firstAnswer(among: origins) else {
             setupError = String(
                 localized: "Could not reach a Music Assistant server at this address"
+            )
+            return
+        }
+        switch ServerCompatibility.check(answer.info) {
+        case .compatible:
+            pendingServer = answer.info
+            pendingOrigin = answer.origin
+        case .serverTooOld:
+            setupError = String(
+                localized: "This Music Assistant server is too old for this app"
+            )
+        case .appTooOld:
+            setupError = String(
+                localized: "This app is too old for this Music Assistant server"
             )
         }
     }
@@ -773,6 +780,54 @@ final class AppState: DashboardRouterDelegate {
         let token = auth.token
         Task { [artworkLoader] in
             await artworkLoader.configure(origin: origin, bearerToken: token)
+        }
+    }
+
+    /// Probe all `origins` at once and pick the one to use with its server info, or
+    /// nil when none answers. A compatible server beats an incompatible one, and an
+    /// earlier origin a later one; a later compatible answer waits at most
+    /// `addressProbeGrace` for the earlier origins to finish.
+    private func firstAnswer(among origins: [URL]) async -> (origin: URL, info: ServerInfo)? {
+        enum Event: Sendable {
+            case probed(index: Int, info: ServerInfo?)
+            case graceElapsed
+        }
+        let probe = identityProbe
+        let grace = addressProbeGrace
+        return await withTaskGroup(of: Event.self) { group in
+            for (index, origin) in origins.enumerated() {
+                group.addTask {
+                    .probed(index: index, info: try? await probe.probe(origin: origin))
+                }
+            }
+            var running = Set(origins.indices)
+            var answers: [Int: ServerInfo] = [:]
+            var graceStarted = false
+            var graceElapsed = false
+            for await event in group {
+                switch event {
+                case .probed(let index, let info):
+                    running.remove(index)
+                    answers[index] = info
+                case .graceElapsed:
+                    graceElapsed = true
+                }
+                let compatible = answers.filter { ServerCompatibility.check($0.value) == .compatible }
+                guard let best = compatible.keys.min() else { continue }
+                if graceElapsed || !running.contains(where: { $0 < best }) {
+                    group.cancelAll()
+                    return (origins[best], answers[best]!)
+                }
+                if !graceStarted {
+                    graceStarted = true
+                    group.addTask {
+                        try? await Task.sleep(for: grace)
+                        return .graceElapsed
+                    }
+                }
+            }
+            // No compatible server answered: report the preferred incompatible one.
+            return answers.keys.min().map { (origins[$0], answers[$0]!) }
         }
     }
 

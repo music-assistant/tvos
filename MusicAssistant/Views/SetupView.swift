@@ -9,6 +9,7 @@ struct SetupView: View {
     @State private var manualAddress = ""
     @State private var username = ""
     @State private var password = ""
+    @FocusState private var signInFocused: Bool
 
     /// True in the unit-test host (XCTest env), the UI-test app process
     /// (`--uitest-reset`) or a gallery scene, where network discovery must stay off.
@@ -91,7 +92,7 @@ struct SetupView: View {
             ForEach(appState.discovery.servers) { server in
                 Button {
                     guard let url = server.url else { return }
-                    Task { await appState.selectServer(origin: url) }
+                    Task { await appState.selectServer(origins: [url]) }
                 } label: {
                     VStack(alignment: .leading) {
                         Text(server.name)
@@ -109,21 +110,14 @@ struct SetupView: View {
             Text("Or enter an address")
                 .font(.headline)
                 .foregroundStyle(.white.opacity(0.6))
-            TextField("host or host:port", text: $manualAddress)
+            TextField("host, host:port or https://…", text: $manualAddress)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
                 .setupFieldOutline()
                 .accessibilityLabel(Text("Server address"))
-            Button("Connect") {
-                guard let url = DiscoveryParsing.normalizeManualEntry(manualAddress) else {
-                    appState.setupError = String(
-                        localized: "Enter a valid address such as 192.168.1.10:8095"
-                    )
-                    return
-                }
-                Task { await appState.selectServer(origin: url) }
-            }
-            .disabled(manualAddress.isEmpty || appState.setupBusy)
+                .onSubmit(connect)
+            Button("Connect", action: connect)
+                .disabled(manualAddress.isEmpty || appState.setupBusy)
 
             if appState.setupBusy {
                 ProgressView()
@@ -152,16 +146,18 @@ struct SetupView: View {
                 .textContentType(.password)
                 .setupFieldOutline()
                 .accessibilityLabel(Text("Password"))
+                .onSubmit(signIn)
 
             HStack(spacing: 30) {
-                Button("Sign In") {
-                    Task { await appState.login(username: username, password: password) }
-                }
-                .disabled(username.isEmpty || appState.setupBusy)
+                Button("Sign In", action: signIn)
+                    .disabled(username.isEmpty || appState.setupBusy)
+                    .focused($signInFocused)
                 Button("Back") {
                     appState.cancelServerSelection()
                 }
             }
+            // Moving down from the wide password field lands on Sign In, not on the nearer Back.
+            .defaultFocus($signInFocused, true, priority: .userInitiated)
 
             if appState.setupBusy {
                 ProgressView()
@@ -172,6 +168,25 @@ struct SetupView: View {
                     .font(.callout)
             }
         }
+    }
+
+    /// Look for a server at the typed address.
+    private func connect() {
+        guard !manualAddress.isEmpty, !appState.setupBusy else { return }
+        let origins = DiscoveryParsing.manualEntryCandidates(manualAddress)
+        guard !origins.isEmpty else {
+            appState.setupError = String(
+                localized: "Enter a valid address such as 192.168.1.10:8095"
+            )
+            return
+        }
+        Task { await appState.selectServer(origins: origins) }
+    }
+
+    /// Sign in to the chosen server with the typed user name and password.
+    private func signIn() {
+        guard !username.isEmpty, !appState.setupBusy else { return }
+        Task { await appState.login(username: username, password: password) }
     }
 }
 
