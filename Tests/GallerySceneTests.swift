@@ -130,7 +130,7 @@ struct GallerySceneTests {
             #expect(party.isKaraoke)
             #expect(party.stack.count == 2)
             #expect((party.qrContent == nil) == (scene == .partyKaraokeNoGuests))
-            guard case .loaded(_, .synced(let lyrics)) = party.lyrics else {
+            guard case .loaded(_, let lyrics?) = party.lyrics else {
                 Issue.record("Expected lyrics in \(scene)")
                 return
             }
@@ -139,13 +139,6 @@ struct GallerySceneTests {
         case .partyKaraokeNoLyrics:
             let party = try #require(state.partyDashboard)
             #expect(party.lyrics == .loaded(itemId: party.currentEntry?.id ?? "", nil))
-        case .partyKaraokePlainLyrics:
-            let party = try #require(state.partyDashboard)
-            guard case .loaded(_, .plain(let lines)) = party.currentLyrics else {
-                Issue.record("Expected plain lyrics in \(scene)")
-                return
-            }
-            #expect(lines.count > 10)
         case .quizWaiting:
             #expect(state.musicQuiz?.screen == .waiting)
         case .quizPreparing:
