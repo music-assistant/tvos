@@ -51,7 +51,7 @@ PARTY
 
 MUSIC QUIZ
 • The shared screen of the Music Assistant music quiz
-• Players join with a QR code or a short code
+• Players join with a QR code
 • Questions with a countdown, the reveal, and the scores after every round
 • Every game type of the quiz, and a podium for the winners
 
@@ -66,7 +66,7 @@ SHOW A SCREEN FROM MUSIC ASSISTANT
 • Your music keeps playing while the screen opens and closes
 
 PRIVACY
-The app talks to your server only. It stores your sign-in on the Apple TV, and it sends nothing to anybody else.
+The app talks to your own server and collects nothing about you. Your sign-in stays on the Apple TV.
 
 REQUIREMENTS
 • Music Assistant server 2.10 or newer

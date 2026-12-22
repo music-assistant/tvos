@@ -28,14 +28,14 @@ This is the official Apple TV app for the [Music Assistant](https://music-assist
 
 ## What the app stores on your Apple TV
 
-The app saves a small amount of data on your Apple TV. **None of it is sent to us, and all of it is removed when you delete the app.**
+The app saves a small amount of data on your Apple TV. **None of it is sent to us.**
 
 | Category | What is stored | Why |
 |---|---|---|
 | **Your server** | The address, name and ID of the Music Assistant server you chose | To reconnect to your server without choosing it again |
 | **Sign-in** | An access token for your server, in the Keychain of the Apple TV | To stay signed in. Your password is never stored |
 | **Artwork cache** | Album, artist and playlist artwork, up to about 128 MB | To show artwork quickly and reduce network use |
-| **Diagnostic logs** | Short technical messages in the system log of the Apple TV. Access tokens, guest codes and full addresses are left out | For troubleshooting on the device. The app never sends them anywhere |
+| **Diagnostic logs** | Short technical messages in the system log of the Apple TV, which can include the address of your server. Access tokens and guest codes are left out | For troubleshooting on the device. The app never sends them anywhere |
 
 Apple TV does not back up app data, and the app does not sync anything to iCloud.
 
@@ -48,7 +48,7 @@ Apple TV does not back up app data, and the app does not sync anything to iCloud
 **This is the only place your activity goes.** Depending on what you do, the app sends your server:
 
 - Your **access token** when it connects (and your **username and password only once**, when you sign in, to obtain that token — the password is never stored);
-- The **name of your Apple TV**, so that you can recognize its sign-in on your server;
+- A **device name** for your Apple TV, so that you can recognize its sign-in on your server;
 - **Playback commands** from the remote (play, pause, stop, next, previous, seek);
 - The **guest code** of a screen that somebody shows on the TV from Music Assistant. It gives the TV temporary access to that one screen, and the app does not keep it.
 
@@ -97,8 +97,9 @@ The app is not directed at children and does not knowingly collect any personal 
 
 ## Data retention & deletion
 
-- The app stores everything described above **locally on your Apple TV**. Deleting the app removes it.
+- The app stores everything described above **locally on your Apple TV**.
 - **Sign Out** in the app's settings removes the stored access token and the saved server.
+- Deleting the app removes the rest. The Keychain of the Apple TV can keep the access token of a deleted app, so sign out first to remove it.
 - Any data about your music and activity lives on **your** Music Assistant server; manage or delete it there.
 
 ---
