@@ -121,7 +121,7 @@ struct PartyDashboardSyncTests {
         #expect(model.pendingWork == .lyrics)
 
         await PartyDashboardSync.run(model, client: client)
-        guard case .loaded("qi5", .synced(let lyrics)) = model.lyrics else {
+        guard case .loaded("qi5", let lyrics?) = model.lyrics else {
             Issue.record("Expected loaded lyrics, got \(model.lyrics)")
             return
         }

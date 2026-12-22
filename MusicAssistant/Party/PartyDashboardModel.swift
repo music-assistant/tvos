@@ -27,29 +27,8 @@ public final class PartyDashboardModel {
     public enum LyricsState: Sendable, Equatable {
         case none
         case loading(itemId: String)
-        /// Nil lyrics: the song has no lyrics.
-        case loaded(itemId: String, Lyrics?)
-    }
-
-    /// A song's lyrics as the screen shows them.
-    public enum Lyrics: Sendable, Equatable {
-        /// Timed lines, lit as the song plays.
-        case synced(KaraokeLyrics)
-        /// Untimed lines.
-        case plain([String])
-
-        /// The lyrics in `text`, timed when it has timed lines; nil when it has none.
-        public init?(_ text: TrackLyrics) {
-            if let synced = KaraokeLyrics(text) {
-                self = .synced(synced)
-                return
-            }
-            let lines = (text.plain ?? "").split(whereSeparator: \.isNewline)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            guard !lines.isEmpty else { return nil }
-            self = .plain(lines)
-        }
+        /// Nil lyrics: the song has no timed lyrics.
+        case loaded(itemId: String, KaraokeLyrics?)
     }
 
     /// How long the screen keeps one side-by-side order before swapping, so a
@@ -258,7 +237,7 @@ public final class PartyDashboardModel {
     /// Apply the lyrics found for a song; ignored when another song is current.
     public func applyLyrics(_ text: TrackLyrics, itemId: String) {
         guard currentEntry?.id == itemId else { return }
-        lyrics = .loaded(itemId: itemId, Lyrics(text))
+        lyrics = .loaded(itemId: itemId, KaraokeLyrics(text))
     }
 
     // MARK: - Events

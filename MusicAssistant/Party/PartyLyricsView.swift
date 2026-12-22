@@ -2,8 +2,8 @@ import MusicAssistantKit
 import SwiftUI
 
 /// The karaoke area: the current song's synced lyrics with the sung line lit
-/// and centred, the song's title before the first line, untimed lyrics moving
-/// along with the song, or a note when the song has no lyrics.
+/// and centred, the song's title before the first line, or a note when the
+/// song has no synced lyrics.
 struct PartyLyricsView: View {
     let model: PartyDashboardModel
     let serverOrigin: URL
@@ -12,15 +12,13 @@ struct PartyLyricsView: View {
     var body: some View {
         Group {
             switch model.currentLyrics {
-            case .loaded(_, .synced(let lyrics)):
+            case .loaded(_, let lyrics?):
                 KaraokeLinesView(
                     lyrics: lyrics,
                     anchor: model.playback?.anchor,
                     highlightAhead: model.config?.highlightAhead ?? true,
                     song: song
                 )
-            case .loaded(_, .plain(let lines)):
-                PlainLyricsView(lines: lines, anchor: model.playback?.anchor, duration: duration)
             case .loading:
                 fetching
             // The lookup is about to start: no "no lyrics" note in between.
@@ -52,11 +50,6 @@ struct PartyLyricsView: View {
             item?.mediaItem?.name ?? item?.name ?? "",
             item?.mediaItem?.artistNames
         )
-    }
-
-    private var duration: Double? {
-        let item = model.currentEntry?.item
-        return item?.duration ?? item?.mediaItem?.duration
     }
 
     private func noLyrics(entry: PartyQueueEntry) -> some View {
@@ -216,66 +209,6 @@ private struct KaraokeLinesView: View {
         case -1, 2: return 0.16
         default: return 0
         }
-    }
-}
-
-/// Untimed lyrics in one style, moving along with the song: the part at the
-/// song's elapsed share sits in the middle, or the start shows when the song's
-/// length is unknown.
-private struct PlainLyricsView: View {
-    let lines: [String]
-    let anchor: ProgressAnchor?
-    let duration: Double?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.explicit(redrawDates(at: changePositions, anchor: anchor))) { context in
-            let focus = focusLine(at: anchor?.elapsed(at: context.date) ?? 0)
-            GeometryReader { geometry in
-                ScrollViewReader { proxy in
-                    ScrollView(.vertical) {
-                        VStack(spacing: 20) {
-                            ForEach(lines.indices, id: \.self) { index in
-                                Text(lines[index])
-                                    .font(.system(size: 44, weight: .semibold))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .multilineTextAlignment(.center)
-                                    .id(index)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        // Keeps the first and last line clear of the faded edges.
-                        .padding(.vertical, geometry.size.height * Self.fade)
-                    }
-                    .scrollDisabled(true)
-                    .scrollIndicators(.hidden)
-                    .edgeFade(top: Self.fade, bottom: Self.fade)
-                    .onAppear { proxy.scrollTo(focus, anchor: .center) }
-                    .onChange(of: focus) {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 1)) {
-                            proxy.scrollTo(focus, anchor: .center)
-                        }
-                    }
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Lyrics"))
-            .accessibilityValue(Text(verbatim: lines.indices.contains(focus) ? lines[focus] : ""))
-        }
-    }
-
-    private static let fade = 0.12
-
-    /// Positions at which the next line moves to the middle.
-    private var changePositions: [Double] {
-        guard let duration, duration > 0, lines.count > 1 else { return [] }
-        return (1..<lines.count).map { Double($0) * duration / Double(lines.count) }
-    }
-
-    private func focusLine(at position: Double) -> Int {
-        guard let duration, duration > 0 else { return 0 }
-        return min(lines.count - 1, Int(position / duration * Double(lines.count)))
     }
 }
 
