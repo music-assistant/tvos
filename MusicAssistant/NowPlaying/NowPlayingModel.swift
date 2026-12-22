@@ -237,7 +237,8 @@ public final class NowPlayingModel {
     ///
     /// Priority (NextBtn / PreviousBtn / PlayBtn.vue): an active AudioSource's
     /// own flags win; otherwise the player's active source (resolved from
-    /// `source_list`) flags win; otherwise it falls back to the queue / native
+    /// `source_list`) flags win, where seeking also needs a known media length
+    /// and is off for radio; otherwise it falls back to the queue / native
     /// player tier. In that fallback, on an active MA queue next/previous come
     /// from the queue position (a following / earlier item, or repeat-all), so a
     /// single live/radio stream at index 0 hides previous, and seeking needs a
@@ -258,7 +259,7 @@ public final class NowPlayingModel {
             canPlayPause = sourceCaps.canPlayPause
             canPrevious = sourceCaps.canNextPrevious
             canNext = sourceCaps.canNextPrevious
-            canSeek = sourceCaps.canSeek
+            canSeek = sourceCaps.canSeek && hasSeekableMedia
         } else if let queue = activeQueue {
             let index = queue.currentIndex ?? 0
             let itemCount = queue.items ?? 0
@@ -436,6 +437,13 @@ public final class NowPlayingModel {
     /// Duration of the current queue item, if known.
     private var currentItemDuration: Double? {
         currentItem?.duration ?? currentItem?.mediaItem?.duration
+    }
+
+    /// Whether what the player reports has a position to seek to: a known
+    /// length that is not a radio stream's song.
+    private var hasSeekableMedia: Bool {
+        guard let media = player?.currentMedia, media.mediaType != .radio else { return false }
+        return (media.duration ?? 0) > 0
     }
 
     /// Position and length of the song a radio stream plays, when the stream reports

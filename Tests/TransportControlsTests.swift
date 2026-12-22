@@ -228,6 +228,24 @@ struct TransportCapabilityTests {
         #expect(!c.canSeek)  // audio source false vs player source true
     }
 
+    @Test("a radio stream that reports its song offers no seeking through the queue's source")
+    func radioSongNeverSeeks() {
+        // A running queue is listed as a source that can seek, whatever it plays.
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                sourceList: sourceListJSON(
+                    id: "ap1234567890ab", canPlayPause: true, canSeek: true,
+                    canNextPrevious: true),
+                currentMediaType: "radio"
+            ),
+            queueJSON: WireFixtures.playerQueueJSON(
+                currentItem: Self.radioItemJSON, items: 1, currentIndex: 0)
+        )
+        #expect(model.presentation.hasProgressBar)
+        #expect(model.controls.canNext)
+        #expect(!model.controls.canSeek)
+    }
+
     // MARK: - Live-stream Stop control (frontend PlayBtn showStop)
 
     @Test("a live radio surfaces Stop and stays available without the pause feature")
