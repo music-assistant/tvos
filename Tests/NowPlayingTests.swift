@@ -411,10 +411,9 @@ struct NowPlayingModelTests {
     }
 
     /// A queue that has played a radio station for 1312 s, measured at server time `now`.
-    private func radioQueueJSON(state: String = "playing", updated: Double? = nil) -> String {
+    private func radioQueueJSON(state: String = "playing") -> String {
         WireFixtures.playerQueueJSON(
-            state: state, elapsed: 1_312,
-            elapsedTimeLastUpdated: updated ?? now.timeIntervalSince1970,
+            state: state, elapsed: 1_312, elapsedTimeLastUpdated: now.timeIntervalSince1970,
             currentItem: TransportCapabilityTests.radioItemJSON, items: 1, currentIndex: 0
         )
     }
@@ -481,26 +480,22 @@ struct NowPlayingModelTests {
         #expect(model.anchor?.elapsed(at: later) == 1_400)
     }
 
-    @Test(
-        "a paused radio stream holds its song where it stopped",
-        arguments: zip([50.0, 400.0], [62.5, 300.0])
-    )
-    func radioSongPaused(stoppedAfter: Double, position: Double) {
+    @Test("a paused radio stream shows no position, also when it reports its song")
+    func radioSongPaused() {
         let model = NowPlayingModel(playerId: "ap1234567890ab")
         model.applySnapshot(
             players: [decodePlayer(radioPlayerJSON(song: (300, 12.5, now.timeIntervalSince1970)))],
             queues: [decodeQueue(radioQueueJSON())],
             now: now
         )
-        // The queue's last update marks when the stream stopped.
-        let stoppedAt = now.timeIntervalSince1970 + stoppedAfter
-        let later = now.addingTimeInterval(stoppedAfter + 60)
+        #expect(model.presentation.hasProgressBar)
         model.apply(
-            event: event(.queueUpdated, radioQueueJSON(state: "paused", updated: stoppedAt)),
-            now: later
+            event: event(.queueUpdated, radioQueueJSON(state: "paused")),
+            now: now.addingTimeInterval(50)
         )
-        #expect(model.anchor?.isPlaying == false)
-        #expect(model.anchor?.elapsed(at: later.addingTimeInterval(30)) == position)
+        #expect(model.presentation.playbackState == .paused)
+        #expect(model.presentation.hidesPosition)
+        #expect(!model.presentation.hasProgressBar)
     }
 }
 

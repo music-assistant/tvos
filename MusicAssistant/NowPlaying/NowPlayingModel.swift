@@ -474,11 +474,13 @@ public final class NowPlayingModel {
     /// current media.
     private func reanchor(now: Date, serverOffset: TimeInterval) {
         if let radioSong {
-            anchor = Self.anchor(
-                fromRadioSong: radioSong,
-                state: activeQueue?.state ?? player?.playbackState ?? .idle,
-                stoppedAt: activeQueue?.elapsedTimeLastUpdated, now: now,
-                serverOffset: serverOffset
+            // Only a playing stream shows a position, so this has to hold while it plays.
+            anchor = ProgressAnchor(
+                elapsed: radioSong.elapsed,
+                capturedAt: Self.measuredAt(
+                    radioSong.updated, now: now, serverOffset: serverOffset
+                ),
+                isPlaying: (activeQueue?.state ?? player?.playbackState ?? .idle) == .playing
             )
         } else if let activeQueue {
             anchor = Self.anchor(fromQueue: activeQueue, now: now, serverOffset: serverOffset)
@@ -540,25 +542,6 @@ public final class NowPlayingModel {
             elapsed: elapsed,
             capturedAt: measuredAt(updated, now: now, serverOffset: serverOffset),
             isPlaying: isPlaying
-        )
-    }
-
-    private static func anchor(
-        fromRadioSong song: RadioSong, state: PlaybackState, stoppedAt: Double?, now: Date,
-        serverOffset: TimeInterval
-    ) -> ProgressAnchor {
-        if state == .playing {
-            return ProgressAnchor(
-                elapsed: song.elapsed,
-                capturedAt: measuredAt(song.updated, now: now, serverOffset: serverOffset),
-                isPlaying: true
-            )
-        }
-        // The stream reports a position only when its song changes; a stream that
-        // stopped ran that song until its last update.
-        let ranFor = max(0, (stoppedAt ?? song.updated) - song.updated)
-        return ProgressAnchor(
-            elapsed: min(song.duration, song.elapsed + ranFor), capturedAt: now, isPlaying: false
         )
     }
 
