@@ -129,7 +129,7 @@ public final class NowPlayingModel {
     /// Reconciled by a snapshot or by the next queue event that reports no play
     /// action in progress; expires on its own when the command silently failed.
     public private(set) var optimisticState: PlaybackState?
-    /// When the override ends; a play action the server reports keeps it until that action ends.
+    /// When the override ends.
     private var optimisticExpiresAt: Date?
     /// How long an optimistic override may bridge the command round-trip.
     static let optimisticLifetime: TimeInterval = 4
@@ -182,8 +182,8 @@ public final class NowPlayingModel {
                 needsResync = true
             }
             // The player's media drives the timeline while no queue plays; a move
-            // back to the queue takes the queue's position.
-            if activeQueue == nil || !wasOnQueue {
+            // back to the queue takes the queue's position. A press ends with its player.
+            if activeQueue == nil || !wasOnQueue || !updated.available {
                 clearOptimisticState()
                 reanchor(now: now, serverOffset: serverOffset)
             } else if hadRadioSong || radioSong != nil {
@@ -195,6 +195,7 @@ public final class NowPlayingModel {
             player = nil
             queue = nil
             anchor = nil
+            clearOptimisticState()
         case .queueUpdated, .queueItemsUpdated, .queueAdded:
             guard event.objectId == targetQueueId else { return }
             guard let updated: PlayerQueue = event.decodeData() else { return }
@@ -324,7 +325,7 @@ public final class NowPlayingModel {
             let target: PlaybackState =
                 effectivePlaybackState(now: now) == .playing ? .paused : .playing
             optimisticState = target
-            optimisticExpiresAt = now.addingTimeInterval(Self.optimisticLifetime)
+            optimisticExpiresAt = optimisticExpiry(from: now)
             if let anchor {
                 self.anchor = ProgressAnchor(
                     elapsed: anchor.elapsed(at: now),
@@ -336,7 +337,7 @@ public final class NowPlayingModel {
         case .stop:
             // Stopping terminates playback: reflect idle and freeze the anchor.
             optimisticState = .idle
-            optimisticExpiresAt = now.addingTimeInterval(Self.optimisticLifetime)
+            optimisticExpiresAt = optimisticExpiry(from: now)
             if let anchor {
                 self.anchor = ProgressAnchor(
                     elapsed: anchor.elapsed(at: now),
@@ -533,6 +534,12 @@ public final class NowPlayingModel {
             return !source.canPlayPause
         }
         return false
+    }
+
+    /// An override lasts for the play action the server works on, else for `optimisticLifetime`.
+    private func optimisticExpiry(from now: Date) -> Date {
+        activeQueue?.playActionInProgress == true
+            ? .distantFuture : now.addingTimeInterval(Self.optimisticLifetime)
     }
 
     private func clearOptimisticState() {

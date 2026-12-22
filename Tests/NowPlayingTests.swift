@@ -802,6 +802,31 @@ struct StoppedPlayerTests {
         #expect(model.effectivePlaybackState(now: later) == .playing)
     }
 
+    @Test("a press during a play action lasts until that action ends")
+    func pressDuringPlayAction() {
+        let model = makeModel()
+        // Another client starts the queue; the server is still working on it.
+        model.apply(event: queueUpdated(state: "idle", playActionInProgress: true), now: now)
+        model.applyOptimistic(.playPause, now: now)
+        let later = now.addingTimeInterval(60)
+        #expect(model.effectivePlaybackState(now: later) == .playing)
+
+        model.apply(event: queueUpdated(state: "idle", playActionInProgress: false), now: later)
+        #expect(model.effectivePlaybackState(now: later) == .idle)
+    }
+
+    @Test("a pressed state ends with its player")
+    func pressEndsWithPlayer() {
+        let model = makeModel()
+        model.applyOptimistic(.playPause, now: now)
+        model.apply(event: queueUpdated(state: "idle", playActionInProgress: true), now: now)
+        model.apply(
+            event: EventMessage(event: .playerRemoved, objectId: "ap1234567890ab"), now: now
+        )
+        #expect(model.optimisticState == nil)
+        #expect(model.effectivePlaybackState(now: now) == .idle)
+    }
+
     @Test("a snapshot drops the pressed state and takes the server's running position")
     func snapshotDropsPressedState() {
         let model = makeModel(state: "playing")
