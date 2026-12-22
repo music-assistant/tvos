@@ -34,10 +34,11 @@ platform :tvos do
   desc "Build a signed App Store .ipa and upload it to TestFlight"
   lane :beta do |options|
     api_key = api_key_from_env
+    groups = ENV["TESTFLIGHT_EXTERNAL_GROUPS"].to_s.split(",").map(&:strip).reject(&:empty?)
+    verify_tester_groups(groups) unless groups.empty?
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
 
     changelog = store_text(ENV["RELEASE_CHANGELOG"])
-    groups = ENV["TESTFLIGHT_EXTERNAL_GROUPS"].to_s.split(",").map(&:strip).reject(&:empty?)
     testflight = {
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
@@ -54,13 +55,15 @@ platform :tvos do
       )
     else
       # External groups need a processed build and a "What to Test" text; pilot
-      # waits for processing and submits the build for Beta App Review.
+      # waits for processing and submits the build for Beta App Review, in place
+      # of a build of this version that still waits for that review.
       upload_to_testflight(
         **testflight,
         changelog: changelog.empty? ? "Bug fixes and improvements." : changelog,
         distribute_external: true,
         groups: groups,
-        notify_external_testers: true
+        notify_external_testers: true,
+        reject_build_waiting_for_review: true
       )
     end
   end
@@ -223,21 +226,34 @@ end
 
 # Pure-Ruby helper: plain text for TestFlight and the App Store from a GitHub
 # release body. Drops the markup, PR authors and links of GitHub's generated
-# notes and cuts the text at the 4000 characters both stores allow.
+# notes and cuts the text at the 4000 characters the App Store allows.
 def store_text(markdown)
   text = markdown.to_s.gsub(/<!--.*?-->/m, "")
-  text = text.gsub(/^#+ *New Contributors\b.*?(?=^#|\z)/m, "")
+  text = text.gsub(/^#+ *New Contributors\b.*\n?(?:\s*[*-] .*\n?)*/, "")
   lines = text.lines.map(&:rstrip).reject { |line| line.start_with?("**Full Changelog**") }
   lines.map! do |line|
     line
       .sub(/\s+by @\S+ in https?:\S+\z/, "")
-      .sub(/\A#+\s*/, "")
+      .sub(/\A#+\s+/, "")
       .sub(/\A(\s*)[*-]\s+/, "\\1• ")
       .gsub(/\*\*(.+?)\*\*/, "\\1")
       .gsub(/`([^`]*)`/, "\\1")
       .gsub(/\[([^\]]+)\]\(https?:[^)]*\)/, "\\1")
   end
   lines.join("\n").gsub(/\n{3,}/, "\n\n").strip[0, 4000]
+end
+
+# Pure-Ruby helper: fail before the build when a TestFlight group does not
+# exist; pilot skips an unknown group without an error.
+def verify_tester_groups(groups)
+  known = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER).get_beta_groups.map(&:name)
+  missing = groups - known
+  return if missing.empty?
+
+  UI.user_error!(
+    "Unknown TestFlight group: #{missing.join(', ')}. Groups of this app: #{known.join(', ')}. " \
+    "See docs/RELEASING.md."
+  )
 end
 
 # Pure-Ruby helper: fetch a required environment variable or fail clearly.

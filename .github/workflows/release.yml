@@ -6,7 +6,7 @@ name: Release
 #   Release             -> App Store    (fastlane release)
 #
 # Channel selection:
-#   * publish a GitHub Release marked "pre-release" -> TestFlight (external testers)
+#   * publish a GitHub Release marked "pre-release" -> TestFlight (public testers)
 #   * publish a GitHub Release                       -> App Store, submitted for review
 #   * run manually (workflow_dispatch) and pick the target
 #
@@ -100,6 +100,12 @@ jobs:
             fi
           fi
 
+          # An App Store upload names the version App Store Connect prepares.
+          if [ "$channel" = "release" ] && [ -z "$version" ]; then
+            echo "::error::An App Store run needs a version: start it from a tag or fill in the version."
+            exit 1
+          fi
+
           echo "Channel: $channel   Version: ${version:-<project default>}   Build: $RUN_NUMBER"
           {
             echo "channel=$channel"
@@ -151,7 +157,8 @@ jobs:
           BUILD_NUMBER: ${{ steps.channel.outputs.build }}
           RELEASE_CHANGELOG: ${{ steps.channel.outputs.changelog }}
           APPSTORE_SUBMIT_FOR_REVIEW: ${{ steps.channel.outputs.submit }}
-          TESTFLIGHT_EXTERNAL_GROUPS: ${{ vars.TESTFLIGHT_EXTERNAL_GROUPS }}
+          # A manual run stays with the internal testers.
+          TESTFLIGHT_EXTERNAL_GROUPS: ${{ github.event_name == 'release' && vars.TESTFLIGHT_EXTERNAL_GROUPS || '' }}
           # Fastlane hygiene on CI
           FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
           FASTLANE_SKIP_UPDATE_CHECK: "1"

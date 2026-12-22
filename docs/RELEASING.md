@@ -16,9 +16,9 @@ is supplied through **GitHub Secrets**.
 
 | Trigger | Lane | Result |
 | --- | --- | --- |
-| Publish a GitHub release marked **pre-release** | `beta` | TestFlight build for the external tester group (public link) |
+| Publish a GitHub release marked **pre-release** | `beta` | TestFlight build for the public testers (the group in `TESTFLIGHT_EXTERNAL_GROUPS`) |
 | Publish a GitHub release | `release` | App Store build, submitted for review, released automatically once approved |
-| Run the workflow manually → `testflight` | `beta` | Same as a pre-release |
+| Run the workflow manually → `testflight` | `beta` | TestFlight build for the internal testers only |
 | Run the workflow manually → `appstore` | `release` | Upload only; submitted only when **submit_for_review** is ticked |
 
 - **Tag names:** the tag must start with the version: `v1.2.0`, `1.2.0`,
@@ -28,14 +28,16 @@ is supplied through **GitHub Secrets**.
   from the release's **pre-release** box, not from the tag text.
 - **Build number** (`CFBundleVersion`) is the GitHub Actions **run number**, so it
   increases automatically on every run. App Store Connect requires each upload for
-  a given version to have a higher build number than the last.
+  a given version to have a higher build number than the last. Re-running a run
+  keeps its number: after a run that failed once the build was uploaded, start a
+  new run or finish by hand in App Store Connect.
 - **Release notes:** the body of the GitHub release becomes the TestFlight
   "What to Test" text, or the App Store "What's New" text of the version. It is
   turned into plain text: headings and bullets lose their markdown, and the PR
   authors and links of GitHub's generated notes are dropped. Anything past 4000
   characters is cut. Pushing a tag on its own starts nothing.
-- A run waits until Apple has processed the build (often 10–30 minutes) before it
-  hands the build to testers or submits it.
+- A run that sends the build to the public testers or submits it for review
+  first waits until Apple has processed the build (often 10–30 minutes).
 
 ---
 
@@ -175,26 +177,33 @@ contents as the secret value. Never commit the raw `.p8`, `.p12`, or profile;
 
 The build goes to the external group in `TESTFLIGHT_EXTERNAL_GROUPS`. The first
 build of a new version waits for Apple's Beta App Review (usually within a day);
-later builds of the same version are usually available right away. Testers who
-joined through the public link get a notification.
+later builds of the same version are usually available right away. A new beta
+takes the place of a build of the same version that still waits for that review.
+Testers who joined through the public link get a notification.
 
 ### App Store release
 
 1. Draft a new release with a tag such as `v1.2.0`, write the "What's New" text in
-   the body.
+   the body. Apple requires that text for every version after the first.
 2. Publish it (no pre-release box).
 
 The build is uploaded, set as the build of App Store version `1.2.0` (created if
 needed), and submitted for review. Once Apple approves it, it is released
-automatically. Everything else on the store page stays as it is in App Store
-Connect.
+automatically. The store text, screenshots and review details stay as they are in
+App Store Connect.
 
 ### Manual run
 
 Actions → **Release** → **Run workflow**. Pick the tag (or branch) to build,
 the target (`testflight` or `appstore`), optionally a version (defaults to the
-tag), and for `appstore` whether to submit for review. With submit off, the build
-is only uploaded and can be submitted by hand in App Store Connect.
+tag), and for `appstore` whether to submit for review.
+
+- A `testflight` run only reaches the internal testers.
+- An `appstore` run needs a version, from the tag or the field. The version that
+  App Store Connect prepares gets that number. With submit off, the build is
+  uploaded and can be submitted by hand there.
+- A manual run has no release body. Before it submits an update, fill in
+  "What's New" in App Store Connect.
 
 ### The first App Store version
 
@@ -261,7 +270,7 @@ currently requires, so move the pin when that requirement changes.
    server, so describe in the review notes how the reviewer can test the app (a
    demo server address and sign-in details).
 3. Set the repository variable `TESTFLIGHT_EXTERNAL_GROUPS` to the group name
-   (exact spelling).
+   (exact spelling; a beta stops before the build when the group is unknown).
 4. **App Store page, before the first submission:**
    - Age rating questionnaire.
    - App Privacy answers: **Data Not Collected**.
