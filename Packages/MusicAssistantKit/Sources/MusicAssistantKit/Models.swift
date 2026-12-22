@@ -394,6 +394,9 @@ public struct PlayerQueue: Codable, Sendable, Equatable {
     public let state: PlaybackState
     public let currentItem: QueueItem?
     public let nextItem: QueueItem?
+    /// Whether the server is busy with a play action on this queue (starting,
+    /// stopping, skipping): `state` is then not yet the outcome of that action.
+    public let playActionInProgress: Bool
 
     enum CodingKeys: String, CodingKey {
         case queueId = "queue_id"
@@ -411,6 +414,10 @@ public struct PlayerQueue: Codable, Sendable, Equatable {
         case nextItem = "next_item"
     }
 
+    private enum ExtraKeys: String, CodingKey {
+        case extraAttributes = "extra_attributes"
+    }
+
     public init(
         queueId: String,
         active: Bool,
@@ -425,7 +432,8 @@ public struct PlayerQueue: Codable, Sendable, Equatable {
         playbackSpeed: Double = 1.0,
         state: PlaybackState = .idle,
         currentItem: QueueItem? = nil,
-        nextItem: QueueItem? = nil
+        nextItem: QueueItem? = nil,
+        playActionInProgress: Bool = false
     ) {
         self.queueId = queueId
         self.active = active
@@ -441,6 +449,7 @@ public struct PlayerQueue: Codable, Sendable, Equatable {
         self.state = state
         self.currentItem = currentItem
         self.nextItem = nextItem
+        self.playActionInProgress = playActionInProgress
     }
 
     public init(from decoder: Decoder) throws {
@@ -461,6 +470,9 @@ public struct PlayerQueue: Codable, Sendable, Equatable {
         state = try container.decodeIfPresent(PlaybackState.self, forKey: .state) ?? .idle
         currentItem = try container.decodeIfPresent(QueueItem.self, forKey: .currentItem)
         nextItem = try container.decodeIfPresent(QueueItem.self, forKey: .nextItem)
+        let extras = try? decoder.container(keyedBy: ExtraKeys.self)
+            .decodeIfPresent([String: JSONValue].self, forKey: .extraAttributes)
+        playActionInProgress = extras?["play_action_in_progress"]?.boolValue == true
     }
 }
 

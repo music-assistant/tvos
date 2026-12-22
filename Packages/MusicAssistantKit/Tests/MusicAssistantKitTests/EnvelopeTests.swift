@@ -185,6 +185,15 @@ struct ModelDecodingTests {
         #expect(queue.currentIndex == 3)
         #expect(queue.currentItem?.queueItemId == "qi1")
         #expect(queue.nextItem == nil)
+        #expect(!queue.playActionInProgress)
+    }
+
+    @Test("PlayerQueue reads a play action in progress from its extra attributes")
+    func playerQueuePlayAction() throws {
+        let json = WireFixtures.playerQueueJSON(state: "idle", playActionInProgress: true)
+        let queue = try JSONDecoder().decode(PlayerQueue.self, from: Data(json.utf8))
+        #expect(queue.playActionInProgress)
+        #expect(queue.state == .idle)
     }
 
     @Test("QueueItem exposes media item, artists, album and images")

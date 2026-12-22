@@ -98,10 +98,12 @@ public enum WireFixtures {
         nextItem: String? = nil,
         active: Bool = true,
         items: Int = 25,
-        currentIndex: Int = 3
+        currentIndex: Int = 3,
+        playActionInProgress: Bool = false
     ) -> String {
         let item = currentItem ?? "null"
         let next = nextItem ?? "null"
+        let extras = playActionInProgress ? #"{"play_action_in_progress":true}"# : "{}"
         return """
             {"queue_id":"\(queueId)","active":\(active),"display_name":"Living Room",\
             "available":true,"items":\(items),"shuffle_enabled":false,"repeat_mode":"off",\
@@ -112,7 +114,7 @@ public enum WireFixtures {
             "playback_speed":1.0,\
             "state":"\(state)","current_item":\(item),"next_item":\(next),\
             "sources":[],"flow_mode":false,"resume_pos":0,"is_dynamic":false,\
-            "extra_attributes":{},"dont_stop_the_music_enabled":true,"radio_source":[]}
+            "extra_attributes":\(extras),"dont_stop_the_music_enabled":true,"radio_source":[]}
             """
     }
 

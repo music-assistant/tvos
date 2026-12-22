@@ -18,12 +18,12 @@ public struct NowPlayingPresentation: Sendable, Equatable {
     public var duration: Double?
     public var upNext: UpNextInfo?
     public var playerName: String?
-    /// Whether the timeline shows "Live" instead of a position: a radio stream that
-    /// does not play resumes live.
+    /// Whether the timeline shows "Live" instead of a position: a radio stream
+    /// resumes live, so it has a position only while it plays.
     public var hidesPosition = false
 
     /// Whether a progress bar applies; a stream without a known length shows
-    /// only how long it has played.
+    /// only how long it has played, or "Live".
     public var hasProgressBar: Bool { (duration ?? 0) > 0 }
 }
 
@@ -126,8 +126,8 @@ public final class NowPlayingModel {
     public private(set) var targetQueueId: String
 
     /// Local playback-state override from a transport action still in flight.
-    /// Reconciled by the next authoritative queue event or snapshot; expires
-    /// on its own when the command silently failed.
+    /// Reconciled by a snapshot or by the next queue event that reports no play
+    /// action in progress; expires on its own when the command silently failed.
     public private(set) var optimisticState: PlaybackState?
     private var optimisticExpiresAt: Date?
     /// How long an optimistic override may bridge the command round-trip.
@@ -199,7 +199,10 @@ public final class NowPlayingModel {
             guard let updated: PlayerQueue = event.decodeData() else { return }
             queue = updated
             reanchor(now: now, serverOffset: serverOffset)
-            clearOptimisticState()
+            // While the server works on a play action its state is not the outcome yet.
+            if !updated.playActionInProgress {
+                clearOptimisticState()
+            }
         case .queueTimeUpdated:
             // While a radio stream reports its song, this is only how long the station has played.
             guard event.objectId == targetQueueId, activeQueue != nil, radioSong == nil else {
@@ -351,12 +354,15 @@ public final class NowPlayingModel {
         }
     }
 
-    /// Playback state with a non-expired optimistic override applied.
+    /// Playback state with the optimistic override applied, for as long as that
+    /// has not expired or the server still works on a play action.
     public func effectivePlaybackState(now: Date) -> PlaybackState {
-        if let optimisticState, let optimisticExpiresAt, now < optimisticExpiresAt {
+        if let optimisticState, let optimisticExpiresAt,
+            now < optimisticExpiresAt || activeQueue?.playActionInProgress == true
+        {
             return optimisticState
         }
-        return activeQueue?.state ?? player?.playbackState ?? .idle
+        return reportedPlaybackState
     }
 
     /// Absolute seek position for a relative jump, clamped into the current
@@ -404,7 +410,8 @@ public final class NowPlayingModel {
             guard let name, !name.isEmpty else { return nil }
             return UpNextInfo(title: name, artistLine: next.mediaItem?.artistNames)
         }
-        let hidesPosition = media?.mediaType == .radio && state != .playing
+        let hidesPosition =
+            media?.mediaType == .radio && !(state == .playing && reportedPlaybackState == .playing)
         return NowPlayingPresentation(
             kind: .playing,
             title: title,
@@ -439,6 +446,11 @@ public final class NowPlayingModel {
         return player?.playingQueue(in: [queue.queueId: queue])
     }
 
+    /// The playback state the server reports, without the optimistic override.
+    private var reportedPlaybackState: PlaybackState {
+        activeQueue?.state ?? player?.playbackState ?? .idle
+    }
+
     /// Duration of the current queue item, if known.
     private var currentItemDuration: Double? {
         currentItem?.duration ?? currentItem?.mediaItem?.duration
@@ -448,7 +460,7 @@ public final class NowPlayingModel {
     /// its songs; `updated` is the server time the position was measured at.
     private typealias RadioSong = (elapsed: Double, updated: Double, duration: Double)
 
-    /// The song the radio stream reports, or nil when no such stream plays.
+    /// The song the radio stream reports, or nil when the player is on no such stream.
     private var radioSong: RadioSong? {
         guard let media = player?.currentMedia, media.mediaType == .radio,
             let duration = media.duration, duration > 0,
@@ -480,7 +492,7 @@ public final class NowPlayingModel {
                 capturedAt: Self.measuredAt(
                     radioSong.updated, now: now, serverOffset: serverOffset
                 ),
-                isPlaying: (activeQueue?.state ?? player?.playbackState ?? .idle) == .playing
+                isPlaying: reportedPlaybackState == .playing
             )
         } else if let activeQueue {
             anchor = Self.anchor(fromQueue: activeQueue, now: now, serverOffset: serverOffset)
