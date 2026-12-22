@@ -19,13 +19,14 @@ extension View {
     ///
     /// The background ignores the safe area so it fills the screen behind the
     /// overscan, while this content keeps whatever safe-area insets it was given.
+    /// VoiceOver skips the backdrop.
     ///
     /// :param background: The backdrop to render edge to edge.
     func dashboardBackground<Background: View>(
         @ViewBuilder _ background: () -> Background
     ) -> some View {
         self.background {
-            background().ignoresSafeArea()
+            background().ignoresSafeArea().accessibilityHidden(true)
         }
     }
 

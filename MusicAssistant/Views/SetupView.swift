@@ -26,8 +26,11 @@ struct SetupView: View {
     var body: some View {
         // Both columns start at the same height; the pair is centered on screen.
         HStack(alignment: .top, spacing: 0) {
+            // VoiceOver reads the branding first, then the form column.
             branding
                 .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .contain)
+                .accessibilitySortPriority(1)
             Group {
                 if appState.pendingServer == nil {
                     serverPicker
@@ -37,6 +40,7 @@ struct SetupView: View {
             }
             .frame(width: 760, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
@@ -56,9 +60,11 @@ struct SetupView: View {
             Image(systemName: "hifispeaker.2.fill")
                 .font(.system(size: 110, weight: .light))
                 .foregroundStyle(.white.opacity(0.5))
+                .accessibilityHidden(true)
             Text("Music Assistant")
                 .font(.largeTitle.bold())
                 .foregroundStyle(.white.opacity(0.9))
+                .accessibilityAddTraits(.isHeader)
             Text("Connect to your Music Assistant server\nto use this Apple TV as a dashboard")
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.45))
@@ -71,10 +77,12 @@ struct SetupView: View {
             Text("Choose a server")
                 .font(.title2.bold())
                 .foregroundStyle(.white.opacity(0.85))
+                .accessibilityAddTraits(.isHeader)
 
             if appState.discovery.servers.isEmpty {
                 HStack(spacing: 14) {
                     ProgressView()
+                        .accessibilityHidden(true)
                     Text("Searching on your network…")
                         .foregroundStyle(.white.opacity(0.5))
                 }
@@ -105,9 +113,12 @@ struct SetupView: View {
                 .textContentType(.URL)
                 .autocorrectionDisabled()
                 .setupFieldOutline()
+                .accessibilityLabel(Text("Server address"))
             Button("Connect") {
                 guard let url = DiscoveryParsing.normalizeManualEntry(manualAddress) else {
-                    appState.setupError = "Enter a valid address such as 192.168.1.10:8095"
+                    appState.setupError = String(
+                        localized: "Enter a valid address such as 192.168.1.10:8095"
+                    )
                     return
                 }
                 Task { await appState.selectServer(origin: url) }
@@ -130,14 +141,17 @@ struct SetupView: View {
             Text("Sign in to \(appState.pendingServer?.name ?? "Music Assistant")")
                 .font(.title2.bold())
                 .foregroundStyle(.white.opacity(0.85))
+                .accessibilityAddTraits(.isHeader)
 
             TextField("Username", text: $username)
                 .textContentType(.username)
                 .autocorrectionDisabled()
                 .setupFieldOutline()
+                .accessibilityLabel(Text("Username"))
             SecureField("Password", text: $password)
                 .textContentType(.password)
                 .setupFieldOutline()
+                .accessibilityLabel(Text("Password"))
 
             HStack(spacing: 30) {
                 Button("Sign In") {

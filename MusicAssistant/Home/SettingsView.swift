@@ -13,13 +13,18 @@ struct SettingsView: View {
                 Image(systemName: "gearshape.fill")
                     .font(.system(size: 150, weight: .light))
                     .foregroundStyle(.white.opacity(0.35))
+                    .accessibilityHidden(true)
                 Text("Settings")
                     .font(.system(size: 52, weight: .bold))
                     .foregroundStyle(.white.opacity(0.9))
+                    .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // VoiceOver reads the title first, then the sections column.
+            .accessibilitySortPriority(1)
             sections
                 .frame(width: 1000)
+                .accessibilityElement(children: .contain)
         }
         .dashboardContentPadding()
         .dashboardBackground { Color.black }
@@ -83,6 +88,7 @@ struct SettingsView: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 24, weight: .semibold))
                             .opacity(0.5)
+                            .accessibilityHidden(true)
                     }
                 }
                 .buttonStyle(SettingsRowButtonStyle())
@@ -92,7 +98,7 @@ struct SettingsView: View {
     }
 
     private func section<Content: View>(
-        _ title: String, @ViewBuilder content: () -> Content
+        _ title: LocalizedStringKey, @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
@@ -101,6 +107,7 @@ struct SettingsView: View {
                 .tracking(2)
                 .foregroundStyle(.white.opacity(0.45))
                 .padding(.horizontal, 28)
+                .accessibilityAddTraits(.isHeader)
             content()
         }
     }
@@ -128,11 +135,14 @@ struct PrivacyPolicyView: View {
                     .frame(width: 420, height: 420)
                     .padding(28)
                     .background(.white, in: RoundedRectangle(cornerRadius: 28))
+                    .accessibilityLabel(Text("QR code that opens the privacy policy"))
+                    .accessibilityValue(Text(verbatim: Self.policyURL))
             }
             VStack(alignment: .leading, spacing: 28) {
                 Text("Privacy Policy")
                     .font(.system(size: 52, weight: .bold))
                     .foregroundStyle(.white.opacity(0.95))
+                    .accessibilityAddTraits(.isHeader)
                 Text("The app talks only to your own Music Assistant server. Scan the code with your phone to read the full privacy policy, or open this address:")
                     .font(.system(size: 30))
                     .foregroundStyle(.white.opacity(0.65))
@@ -152,7 +162,7 @@ struct PrivacyPolicyView: View {
 
 /// A read-only settings line: a title and its value.
 private struct SettingsInfoRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
 
     var body: some View {
@@ -169,6 +179,7 @@ private struct SettingsInfoRow: View {
         .padding(.horizontal, 28)
         .padding(.vertical, 20)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
     }
 }
 
