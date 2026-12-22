@@ -826,6 +826,24 @@ struct StoppedPlayerTests {
         #expect(model.effectivePlaybackState(now: now) == .idle)
     }
 
+    @Test("a pressed state ends when its player is no longer available")
+    func pressEndsWhenUnavailable() {
+        let model = makeModel()
+        model.applyOptimistic(.playPause, now: now)
+        model.apply(event: queueUpdated(state: "idle", playActionInProgress: true), now: now)
+        let player = WireFixtures.playerJSON(
+            state: "idle", available: false, sourceList: Self.queueSourceList
+        )
+        model.apply(
+            event: EventMessage(
+                event: .playerUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(player.utf8))
+            ),
+            now: now
+        )
+        #expect(model.optimisticState == nil)
+    }
+
     @Test("a snapshot drops the pressed state and takes the server's running position")
     func snapshotDropsPressedState() {
         let model = makeModel(state: "playing")
