@@ -6,9 +6,8 @@ name: Release
 #   Release             -> App Store    (fastlane release)
 #
 # Channel selection:
-#   * push a tag `vX.Y.Z-beta.N` (or -rc/-alpha)  -> TestFlight
-#   * push a tag `vX.Y.Z`                          -> App Store
-#   * publish a GitHub Release marked "pre-release" -> TestFlight, otherwise App Store
+#   * publish a GitHub Release marked "pre-release" -> TestFlight (external testers)
+#   * publish a GitHub Release                       -> App Store, submitted for review
 #   * run manually (workflow_dispatch) and pick the target
 #
 # All Apple credentials come from GitHub Secrets (see docs/RELEASING.md). No
@@ -16,9 +15,6 @@ name: Release
 # from ci.yml, which keeps running the unit tests on main and on every PR.
 
 on:
-  push:
-    tags:
-      - "v*"
   release:
     types: [published]
   workflow_dispatch:
@@ -50,7 +46,8 @@ jobs:
   release:
     name: Build & publish (tvOS)
     runs-on: macos-15
-    timeout-minutes: 90
+    # Includes waiting for Apple to process the uploaded build.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
 
@@ -60,10 +57,12 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_LANE: ${{ inputs.lane }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_SUBMIT: ${{ inputs.submit_for_review }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
           RELEASE_BODY: ${{ github.event.release.body }}
-          PUSH_REF_NAME: ${{ github.ref_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
@@ -71,32 +70,34 @@ jobs:
           raw_tag=""
           version=""
           changelog=""
+          submit="false"
 
           case "$EVENT_NAME" in
             workflow_dispatch)
               [ "$INPUT_LANE" = "appstore" ] && channel="release" || channel="beta"
               version="$INPUT_VERSION"
+              [ "$REF_TYPE" = "tag" ] && raw_tag="$REF_NAME"
+              [ "$INPUT_SUBMIT" = "true" ] && submit="true"
               ;;
             release)
               raw_tag="$RELEASE_TAG"
               [ "$RELEASE_PRERELEASE" = "true" ] && channel="beta" || channel="release"
               changelog="$RELEASE_BODY"
-              ;;
-            push)
-              raw_tag="$PUSH_REF_NAME"
-              case "$raw_tag" in
-                *-beta*|*-rc*|*-alpha*) channel="beta" ;;
-                *) channel="release" ;;
-              esac
+              submit="true"
               ;;
           esac
 
           # Derive a numeric marketing version from the tag when not given
-          # explicitly (v0.1.0-beta.2 -> 0.1.0). CFBundleShortVersionString must
-          # be dotted-numeric; the build number disambiguates pre-releases.
+          # explicitly (v0.1.0-beta.2, 0.1.0b2 -> 0.1.0). CFBundleShortVersionString
+          # must be dotted-numeric; the build number disambiguates pre-releases.
           if [ -z "$version" ] && [ -n "$raw_tag" ]; then
-            v="${raw_tag#v}"
-            version="${v%%-*}"
+            version_re='^v?([0-9]+\.[0-9]+(\.[0-9]+)?)'
+            if [[ "$raw_tag" =~ $version_re ]]; then
+              version="${BASH_REMATCH[1]}"
+            else
+              echo "::error::Tag '$raw_tag' does not start with a version such as 1.2 or 1.2.3."
+              exit 1
+            fi
           fi
 
           echo "Channel: $channel   Version: ${version:-<project default>}   Build: $RUN_NUMBER"
@@ -104,6 +105,7 @@ jobs:
             echo "channel=$channel"
             echo "version=$version"
             echo "build=$RUN_NUMBER"
+            echo "submit=$submit"
             echo "changelog<<__MA_EOF__"
             echo "$changelog"
             echo "__MA_EOF__"
@@ -148,7 +150,8 @@ jobs:
           RELEASE_VERSION: ${{ steps.channel.outputs.version }}
           BUILD_NUMBER: ${{ steps.channel.outputs.build }}
           RELEASE_CHANGELOG: ${{ steps.channel.outputs.changelog }}
-          APPSTORE_SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review || 'false' }}
+          APPSTORE_SUBMIT_FOR_REVIEW: ${{ steps.channel.outputs.submit }}
+          TESTFLIGHT_EXTERNAL_GROUPS: ${{ vars.TESTFLIGHT_EXTERNAL_GROUPS }}
           # Fastlane hygiene on CI
           FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
           FASTLANE_SKIP_UPDATE_CHECK: "1"

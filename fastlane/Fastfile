@@ -2,7 +2,11 @@
 #
 # Lanes:
 #   fastlane beta      Build a signed App Store .ipa and upload it to TestFlight.
+#                      With TESTFLIGHT_EXTERNAL_GROUPS set it also goes to those
+#                      external tester groups (after Beta App Review).
 #   fastlane release   Build a signed App Store .ipa and upload it to App Store Connect.
+#                      With APPSTORE_SUBMIT_FOR_REVIEW=true it is submitted for review
+#                      and released automatically once approved.
 #
 # Both lanes authenticate with an App Store Connect API key and read their
 # configuration from environment variables (see docs/RELEASING.md for the exact
@@ -31,34 +35,59 @@ platform :tvos do
   lane :beta do |options|
     api_key = api_key_from_env
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
-    upload_to_testflight(
+
+    changelog = ENV["RELEASE_CHANGELOG"].to_s.strip
+    groups = ENV["TESTFLIGHT_EXTERNAL_GROUPS"].to_s.split(",").map(&:strip).reject(&:empty?)
+    testflight = {
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
       app_platform: "appletvos",
-      ipa: File.join(OUTPUT_DIR, IPA_NAME),
-      changelog: ENV["RELEASE_CHANGELOG"].to_s.empty? ? nil : ENV["RELEASE_CHANGELOG"],
-      distribute_external: false,
-      skip_waiting_for_build_processing: true
-    )
+      ipa: File.join(OUTPUT_DIR, IPA_NAME)
+    }
+
+    if groups.empty?
+      upload_to_testflight(
+        **testflight,
+        changelog: changelog.empty? ? nil : changelog,
+        distribute_external: false,
+        skip_waiting_for_build_processing: true
+      )
+    else
+      # External groups need a processed build and a "What to Test" text; pilot
+      # waits for processing and submits the build for Beta App Review.
+      upload_to_testflight(
+        **testflight,
+        changelog: changelog.empty? ? "Bug fixes and improvements." : changelog,
+        distribute_external: true,
+        groups: groups,
+        notify_external_testers: true
+      )
+    end
   end
 
   desc "Build a signed App Store .ipa and upload it to App Store Connect"
   lane :release do |options|
     api_key = api_key_from_env
     build_signed_ipa(api_key: api_key, version: options[:version], build: options[:build])
+
+    submit = ENV["APPSTORE_SUBMIT_FOR_REVIEW"] == "true"
+    changelog = ENV["RELEASE_CHANGELOG"].to_s.strip
     upload_to_app_store(
       api_key: api_key,
       app_identifier: APP_IDENTIFIER,
       platform: "appletvos",
       ipa: File.join(OUTPUT_DIR, IPA_NAME),
-      # Metadata and screenshots are managed manually in App Store Connect for
-      # now (see docs/RELEASING.md). Only the binary is uploaded here.
-      skip_metadata: true,
+      # Store metadata and screenshots are managed manually in App Store Connect
+      # (see docs/RELEASING.md). Without a fastlane/metadata folder deliver only
+      # writes what is passed here ("What's New" and the release type), and only
+      # when metadata is not skipped.
+      skip_metadata: !submit,
       skip_screenshots: true,
+      release_notes: submit && !changelog.empty? ? { "en-US" => changelog } : nil,
       # Only submit for review when explicitly requested. The first release has
       # to be submitted by hand once metadata and screenshots exist.
-      submit_for_review: ENV["APPSTORE_SUBMIT_FOR_REVIEW"] == "true",
-      automatic_release: false,
+      submit_for_review: submit,
+      automatic_release: submit,
       run_precheck_before_submit: false,
       force: true,
       precheck_include_in_app_purchases: false
