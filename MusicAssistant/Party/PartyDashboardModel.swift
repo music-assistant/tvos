@@ -87,13 +87,13 @@ public final class PartyDashboardModel {
     /// Dashboard title: the configured party name, or a default.
     public var title: String {
         if let name = config?.partyName, !name.isEmpty { return name }
-        return "Party"
+        return String(localized: "Party")
     }
 
     /// Hint shown under the QR code.
     public var joinHint: String {
         if let text = config?.qrText, !text.isEmpty { return text }
-        return "Scan to join the party"
+        return String(localized: "Scan to join the party")
     }
 
     /// Whether to show the per-track progress bar (party configuration).

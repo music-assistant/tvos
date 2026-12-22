@@ -139,7 +139,7 @@ final class AppState: DashboardRouterDelegate {
         guard let session else { return }
         if type == .nowPlaying, playerId == nil {
             routerEnterUnsupported(
-                reason: "The \(type.rawValue) dashboard is not available yet"
+                reason: String(localized: "The \(type.rawValue) dashboard is not available yet")
             )
             return
         }
@@ -238,7 +238,9 @@ final class AppState: DashboardRouterDelegate {
                 tokenStore.token(forServer: server.serverId) == nil
             else { return }
             signOut()
-            setupError = "The sign-in for \(server.name) is no longer valid. Please sign in again."
+            setupError = String(
+                localized: "The sign-in for \(server.name) is no longer valid. Please sign in again."
+            )
         case .connecting, .reconnecting, .stopped(.requested):
             break
         }
@@ -255,7 +257,9 @@ final class AppState: DashboardRouterDelegate {
                 info = try await self.identityProbe.probe(origin: origin)
             } catch {
                 guard self.router.generation == generation else { return }
-                self.enterError(message: "Could not reach the Music Assistant server")
+                self.enterError(
+                    message: String(localized: "Could not reach the Music Assistant server")
+                )
                 return
             }
             guard self.router.generation == generation else { return }
@@ -601,12 +605,18 @@ final class AppState: DashboardRouterDelegate {
                 pendingServer = info
                 pendingOrigin = origin
             case .serverTooOld:
-                setupError = "This Music Assistant server is too old for this app"
+                setupError = String(
+                    localized: "This Music Assistant server is too old for this app"
+                )
             case .appTooOld:
-                setupError = "This app is too old for this Music Assistant server"
+                setupError = String(
+                    localized: "This app is too old for this Music Assistant server"
+                )
             }
         } catch {
-            setupError = "Could not reach a Music Assistant server at this address"
+            setupError = String(
+                localized: "Could not reach a Music Assistant server at this address"
+            )
         }
     }
 
@@ -647,7 +657,7 @@ final class AppState: DashboardRouterDelegate {
             }
         } catch {
             await client.close()
-            setupError = "Could not connect to the server"
+            setupError = String(localized: "Could not connect to the server")
         }
     }
 
@@ -772,9 +782,13 @@ final class AppState: DashboardRouterDelegate {
         case .compatible:
             nil
         case .serverTooOld:
-            "The Music Assistant server is too old for this app; please update it"
+            String(
+                localized: "The Music Assistant server is too old for this app; please update it"
+            )
         case .appTooOld:
-            "This app is too old for the Music Assistant server; please update it"
+            String(
+                localized: "This app is too old for the Music Assistant server; please update it"
+            )
         }
     }
 
