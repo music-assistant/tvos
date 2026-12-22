@@ -394,6 +394,114 @@ struct NowPlayingModelTests {
         #expect(model.presentation.title == "Song Title")
         #expect(model.anchor?.elapsed(at: now) == 12.5)
     }
+
+    /// A player on a radio stream that reports `song` (its length, and its position at a
+    /// server time), or reports no song when nil.
+    private func radioPlayerJSON(song: (duration: Double, elapsed: Double, at: Double)?) -> String {
+        let json = WireFixtures.playerJSON(currentMediaType: "radio")
+        var player = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+        var media = player["current_media"] as! [String: Any]
+        media["duration"] = song?.duration ?? NSNull()
+        if let song {
+            media["elapsed_time"] = song.elapsed
+            media["elapsed_time_last_updated"] = song.at
+        }
+        player["current_media"] = media
+        return String(decoding: try! JSONSerialization.data(withJSONObject: player), as: UTF8.self)
+    }
+
+    /// A queue that has played a radio station for 1312 s, measured at server time `now`.
+    private func radioQueueJSON(state: String = "playing", updated: Double? = nil) -> String {
+        WireFixtures.playerQueueJSON(
+            state: state, elapsed: 1_312,
+            elapsedTimeLastUpdated: updated ?? now.timeIntervalSince1970,
+            currentItem: TransportCapabilityTests.radioItemJSON, items: 1, currentIndex: 0
+        )
+    }
+
+    private func event(_ kind: MAEventType, _ json: String) -> EventMessage {
+        EventMessage(
+            event: kind, objectId: "ap1234567890ab",
+            data: try! JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+        )
+    }
+
+    @Test(
+        "a radio stream that reports its song shows where in that song it is",
+        arguments: [0.0, 90.0]
+    )
+    func radioSongTiming(serverAhead: Double) {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        // The song is 12.5 s in, measured 4 s before `now` on a server clock `serverAhead` ahead.
+        let song = (duration: 300.0, elapsed: 12.5, at: now.timeIntervalSince1970 + serverAhead - 4)
+        model.applySnapshot(
+            players: [decodePlayer(radioPlayerJSON(song: song))],
+            queues: [decodeQueue(radioQueueJSON())],
+            now: now, serverOffset: serverAhead
+        )
+        #expect(model.presentation.duration == 300)
+        #expect(model.presentation.hasProgressBar)
+        #expect(model.anchor?.elapsed(at: now) == 16.5)
+        // The station time does not move the song's position.
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(1_400)
+            ),
+            now: now, serverOffset: serverAhead
+        )
+        #expect(model.anchor?.elapsed(at: now) == 16.5)
+        #expect(!model.controls.canSeek)
+        #expect(model.controls.showStop)
+    }
+
+    @Test("a radio stream's next song re-anchors, and without a song the station time returns")
+    func radioSongChanges() {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(radioPlayerJSON(song: (300, 12.5, now.timeIntervalSince1970)))],
+            queues: [decodeQueue(radioQueueJSON())],
+            now: now
+        )
+        let later = now.addingTimeInterval(30)
+        let nextSong = (duration: 200.0, elapsed: 0.0, at: later.timeIntervalSince1970)
+        model.apply(event: event(.playerUpdated, radioPlayerJSON(song: nextSong)), now: later)
+        #expect(model.presentation.duration == 200)
+        #expect(model.anchor?.elapsed(at: later.addingTimeInterval(10)) == 10)
+
+        model.apply(event: event(.playerUpdated, radioPlayerJSON(song: nil)), now: later)
+        #expect(model.presentation.duration == nil)
+        #expect(!model.presentation.hasProgressBar)
+        #expect(model.anchor?.elapsed(at: later) == 1_342)
+        model.apply(
+            event: EventMessage(
+                event: .queueTimeUpdated, objectId: "ap1234567890ab", data: .double(1_400)
+            ),
+            now: later
+        )
+        #expect(model.anchor?.elapsed(at: later) == 1_400)
+    }
+
+    @Test(
+        "a paused radio stream holds its song where it stopped",
+        arguments: zip([50.0, 400.0], [62.5, 300.0])
+    )
+    func radioSongPaused(stoppedAfter: Double, position: Double) {
+        let model = NowPlayingModel(playerId: "ap1234567890ab")
+        model.applySnapshot(
+            players: [decodePlayer(radioPlayerJSON(song: (300, 12.5, now.timeIntervalSince1970)))],
+            queues: [decodeQueue(radioQueueJSON())],
+            now: now
+        )
+        // The queue's last update marks when the stream stopped.
+        let stoppedAt = now.timeIntervalSince1970 + stoppedAfter
+        let later = now.addingTimeInterval(stoppedAfter + 60)
+        model.apply(
+            event: event(.queueUpdated, radioQueueJSON(state: "paused", updated: stoppedAt)),
+            now: later
+        )
+        #expect(model.anchor?.isPlaying == false)
+        #expect(model.anchor?.elapsed(at: later.addingTimeInterval(30)) == position)
+    }
 }
 
 @Suite("Artwork URL resolution")

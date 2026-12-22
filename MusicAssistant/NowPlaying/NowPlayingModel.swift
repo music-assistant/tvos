@@ -170,6 +170,7 @@ public final class NowPlayingModel {
             guard let updated: Player = event.decodeData() else { return }
             let previousSource = player?.activeSource
             let wasOnQueue = activeQueue != nil
+            let hadRadioSong = radioSong != nil
             player = updated
             if updated.activeSource != previousSource, updated.activeSource != targetQueueId,
                 updated.activeSource != nil || targetQueueId != playerId
@@ -181,6 +182,9 @@ public final class NowPlayingModel {
             if activeQueue == nil || !wasOnQueue {
                 reanchor(now: now, serverOffset: serverOffset)
                 clearOptimisticState()
+            } else if hadRadioSong || radioSong != nil {
+                // A radio stream's songs come and go with the player's media.
+                reanchor(now: now, serverOffset: serverOffset)
             }
         case .playerRemoved:
             guard event.objectId == playerId else { return }
@@ -194,7 +198,10 @@ public final class NowPlayingModel {
             reanchor(now: now, serverOffset: serverOffset)
             clearOptimisticState()
         case .queueTimeUpdated:
-            guard event.objectId == targetQueueId, activeQueue != nil else { return }
+            // While a radio stream reports its song, this is only how long the station has played.
+            guard event.objectId == targetQueueId, activeQueue != nil, radioSong == nil else {
+                return
+            }
             guard let elapsed = event.data?.numberValue else { return }
             let playing = effectivePlaybackState(now: now) == .playing
             anchor = ProgressAnchor(
@@ -431,15 +438,37 @@ public final class NowPlayingModel {
         currentItem?.duration ?? currentItem?.mediaItem?.duration
     }
 
-    /// Length of what plays, from the same source as the progress anchor.
-    private var timelineDuration: Double? {
-        activeQueue != nil ? currentItemDuration : player?.currentMedia?.duration
+    /// Position and length of the song a radio stream plays, when the stream reports
+    /// its songs; `updated` is the server time the position was measured at.
+    private typealias RadioSong = (elapsed: Double, updated: Double, duration: Double)
+
+    /// The song the radio stream reports, or nil when no such stream plays.
+    private var radioSong: RadioSong? {
+        guard let media = player?.currentMedia, media.mediaType == .radio,
+            let duration = media.duration, duration > 0,
+            let elapsed = media.elapsedTime, let updated = media.elapsedTimeLastUpdated
+        else { return nil }
+        return (elapsed, updated, duration)
     }
 
-    /// Take the progress anchor from the active queue, else from the position
-    /// the player reports with its current media.
+    /// Length of what plays, from the same source as the progress anchor.
+    private var timelineDuration: Double? {
+        if let radioSong { return radioSong.duration }
+        return activeQueue != nil ? currentItemDuration : player?.currentMedia?.duration
+    }
+
+    /// Take the progress anchor from the song a radio stream reports, else from
+    /// the active queue, else from the position the player reports with its
+    /// current media.
     private func reanchor(now: Date, serverOffset: TimeInterval) {
-        if let activeQueue {
+        if let radioSong {
+            anchor = Self.anchor(
+                fromRadioSong: radioSong,
+                state: activeQueue?.state ?? player?.playbackState ?? .idle,
+                stoppedAt: activeQueue?.elapsedTimeLastUpdated, now: now,
+                serverOffset: serverOffset
+            )
+        } else if let activeQueue {
             anchor = Self.anchor(fromQueue: activeQueue, now: now, serverOffset: serverOffset)
         } else if let player, let media = player.currentMedia {
             anchor = Self.anchor(
@@ -499,6 +528,25 @@ public final class NowPlayingModel {
             elapsed: elapsed,
             capturedAt: measuredAt(updated, now: now, serverOffset: serverOffset),
             isPlaying: isPlaying
+        )
+    }
+
+    private static func anchor(
+        fromRadioSong song: RadioSong, state: PlaybackState, stoppedAt: Double?, now: Date,
+        serverOffset: TimeInterval
+    ) -> ProgressAnchor {
+        if state == .playing {
+            return ProgressAnchor(
+                elapsed: song.elapsed,
+                capturedAt: measuredAt(song.updated, now: now, serverOffset: serverOffset),
+                isPlaying: true
+            )
+        }
+        // The stream reports a position only when its song changes; a stream that
+        // stopped ran that song until its last update.
+        let ranFor = max(0, (stoppedAt ?? song.updated) - song.updated)
+        return ProgressAnchor(
+            elapsed: min(song.duration, song.elapsed + ranFor), capturedAt: now, isPlaying: false
         )
     }
 

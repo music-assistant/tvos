@@ -84,6 +84,13 @@ struct GallerySceneTests {
             #expect(model.presentation.duration == nil)
             #expect(!model.presentation.hasProgressBar)
             #expect(model.controls.showStop)
+        case .nowPlayingRadioSong:
+            let model = try #require(state.nowPlaying)
+            #expect(model.presentation.title == "Low Tide")
+            #expect(model.presentation.duration == 214)
+            #expect(model.anchor?.elapsed(at: now) == 96)
+            #expect(model.presentation.hasProgressBar)
+            #expect(model.controls.showStop && !model.controls.canSeek)
         case .nowPlayingExternal:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.title == GalleryFixtures.velvetStatic.title)
