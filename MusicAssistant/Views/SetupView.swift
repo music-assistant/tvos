@@ -91,7 +91,7 @@ struct SetupView: View {
             ForEach(appState.discovery.servers) { server in
                 Button {
                     guard let url = server.url else { return }
-                    Task { await appState.selectServer(origin: url) }
+                    Task { await appState.selectServer(origins: [url]) }
                 } label: {
                     VStack(alignment: .leading) {
                         Text(server.name)
@@ -109,19 +109,20 @@ struct SetupView: View {
             Text("Or enter an address")
                 .font(.headline)
                 .foregroundStyle(.white.opacity(0.6))
-            TextField("host or host:port", text: $manualAddress)
+            TextField("host, host:port or https://…", text: $manualAddress)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
                 .setupFieldOutline()
                 .accessibilityLabel(Text("Server address"))
             Button("Connect") {
-                guard let url = DiscoveryParsing.normalizeManualEntry(manualAddress) else {
+                let origins = DiscoveryParsing.manualEntryCandidates(manualAddress)
+                guard !origins.isEmpty else {
                     appState.setupError = String(
                         localized: "Enter a valid address such as 192.168.1.10:8095"
                     )
                     return
                 }
-                Task { await appState.selectServer(origin: url) }
+                Task { await appState.selectServer(origins: origins) }
             }
             .disabled(manualAddress.isEmpty || appState.setupBusy)
 

@@ -637,7 +637,7 @@ struct HomeSessionTests {
         let (appState, tokens) = makeAppState(
             server: server, saved: false, http: ServerInfoHTTPGetter()
         )
-        await appState.selectServer(origin: URL(string: "http://192.0.2.10:8095")!)
+        await appState.selectServer(origins: [URL(string: "http://192.0.2.10:8095")!])
         await appState.login(username: "alex", password: MockServer.password)
         #expect(appState.setupError == nil)
         #expect(appState.configuredServer?.serverId == Self.serverId)
@@ -653,7 +653,7 @@ struct HomeSessionTests {
         let (appState, tokens) = makeAppState(
             server: server, saved: false, http: ServerInfoHTTPGetter()
         )
-        await appState.selectServer(origin: URL(string: "http://192.0.2.10:8095")!)
+        await appState.selectServer(origins: [URL(string: "http://192.0.2.10:8095")!])
         await appState.login(username: "alex", password: "wrong")
         #expect(appState.setupError == "Invalid username or password")
         #expect(appState.phase == .setup)

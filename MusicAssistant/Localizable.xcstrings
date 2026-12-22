@@ -890,7 +890,7 @@
     "guessed" : {
 
     },
-    "host or host:port" : {
+    "host, host:port or https://…" : {
 
     },
     "not yet" : {

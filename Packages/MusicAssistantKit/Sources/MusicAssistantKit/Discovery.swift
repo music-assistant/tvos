@@ -32,21 +32,35 @@ public enum DiscoveryParsing {
         return DiscoveredServer(serverId: serverId, name: name ?? "Music Assistant", url: url)
     }
 
-    /// Normalize manual host input ("host", "host:port", full URL) to an origin URL.
-    public static func normalizeManualEntry(_ raw: String) -> URL? {
+    /// The origins to try for a typed server address, preferred first; empty when
+    /// the input is not an address.
+    ///
+    /// An address with `http://` or `https://` yields only that origin. Without a
+    /// scheme it yields an https origin first, then an http one: `host` becomes
+    /// `https://host` and `http://host:8095` (the default Music Assistant port),
+    /// `host:port` becomes `https://host:port` and `http://host:port`.
+    public static func manualEntryCandidates(_ raw: String) -> [URL] {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let hadScheme =
-            trimmed.lowercased().hasPrefix("http://")
-            || trimmed.lowercased().hasPrefix("https://")
-        let withScheme = hadScheme ? trimmed : "http://" + trimmed
-        guard var components = URLComponents(string: withScheme),
+        let lowered = trimmed.lowercased()
+        if lowered.hasPrefix("http://") || lowered.hasPrefix("https://") {
+            return origin(from: trimmed).map { [$0] } ?? []
+        }
+        guard let https = origin(from: "https://" + trimmed),
+            var http = URLComponents(url: https, resolvingAgainstBaseURL: false)
+        else { return [] }
+        http.scheme = "http"
+        if http.port == nil {
+            http.port = 8095
+        }
+        return [https, http.url].compactMap { $0 }
+    }
+
+    /// The scheme, host and port of a URL string, or nil without a host.
+    private static func origin(from string: String) -> URL? {
+        guard var components = URLComponents(string: string),
             let host = components.host, !host.isEmpty
         else { return nil }
-        if components.port == nil, !hadScheme {
-            // bare host input: assume the default Music Assistant webserver port
-            components.port = 8095
-        }
+        components.scheme = components.scheme?.lowercased()
         components.path = ""
         components.query = nil
         components.fragment = nil
