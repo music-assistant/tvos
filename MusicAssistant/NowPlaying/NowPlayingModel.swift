@@ -439,13 +439,6 @@ public final class NowPlayingModel {
         currentItem?.duration ?? currentItem?.mediaItem?.duration
     }
 
-    /// Whether what the player reports has a position to seek to: a known
-    /// length that is not a radio stream's song.
-    private var hasSeekableMedia: Bool {
-        guard let media = player?.currentMedia, media.mediaType != .radio else { return false }
-        return (media.duration ?? 0) > 0
-    }
-
     /// Position and length of the song a radio stream plays, when the stream reports
     /// its songs; `updated` is the server time the position was measured at.
     private typealias RadioSong = (elapsed: Double, updated: Double, duration: Double)
@@ -463,6 +456,12 @@ public final class NowPlayingModel {
     private var timelineDuration: Double? {
         if let radioSong { return radioSong.duration }
         return activeQueue != nil ? currentItemDuration : player?.currentMedia?.duration
+    }
+
+    /// Whether what plays has a position to seek to: the length the timeline
+    /// shows, unless that is a radio stream's song.
+    private var hasSeekableMedia: Bool {
+        player?.currentMedia?.mediaType != .radio && (timelineDuration ?? 0) > 0
     }
 
     /// Take the progress anchor from the song a radio stream reports, else from

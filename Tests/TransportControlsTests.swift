@@ -246,6 +246,21 @@ struct TransportCapabilityTests {
         #expect(!model.controls.canSeek)
     }
 
+    @Test("the queue's source offers seeking by the length the progress bar shows")
+    func sourceSeekFollowsTimelineLength() {
+        // The player has not reported its media yet; the queue item has a length.
+        let model = makeModel(
+            playerJSON: WireFixtures.playerJSON(
+                sourceList: sourceListJSON(
+                    id: "ap1234567890ab", canPlayPause: true, canSeek: true,
+                    canNextPrevious: true),
+                hasCurrentMedia: false
+            )
+        )
+        #expect(model.presentation.hasProgressBar)
+        #expect(model.controls.canSeek)
+    }
+
     // MARK: - Live-stream Stop control (frontend PlayBtn showStop)
 
     @Test("a live radio surfaces Stop and stays available without the pause feature")
