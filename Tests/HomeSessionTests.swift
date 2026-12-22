@@ -391,14 +391,18 @@ struct HomeSessionTests {
         let server = MockServer()
         server.clockAhead = clockAhead
         // Measured 5 s ago on the server's clock (the device's without `time`).
-        server.queueMeasuredAt = Date().timeIntervalSince1970 + (clockAhead ?? 0) - 5
+        let measured = Date().timeIntervalSince1970 + (clockAhead ?? 0) - 5
+        server.queueMeasuredAt = measured
         let (appState, _, _) = await connectedHome(server)
         // The second probe goes out once the first was answered.
         await waitUntil("the clock has an estimate") { server.count(of: "time") > 1 }
         appState.openPlayer("kitchen")
         await waitUntil("Now Playing has its snapshot") { appState.nowPlaying?.hasSnapshot == true }
-        let position = appState.nowPlaying?.anchor?.elapsed(at: Date()) ?? 0
-        #expect(abs(position - 47.5) < 0.5)
+        let now = Date()
+        let position = appState.nowPlaying?.anchor?.elapsed(at: now) ?? 0
+        // The queue reports 42.5 s at `measured`.
+        let expected = 42.5 + now.timeIntervalSince1970 + (clockAhead ?? 0) - measured
+        #expect(abs(position - expected) < 0.5)
         appState.signOut()
     }
 

@@ -106,8 +106,9 @@ struct PartyDashboardSyncTests {
         await PartyDashboardSync.refresh(
             model, client: PartyDashboardClient(connection: server)
         ) { serverAhead }
-        let position = try #require(model.playback?.anchor?.elapsed(at: Date()))
-        #expect(abs(position - 48.5) < 0.5)
+        let now = Date()
+        let position = try #require(model.playback?.anchor?.elapsed(at: now))
+        #expect(abs(position - (42.5 + now.timeIntervalSince1970 + serverAhead - measured)) < 0.5)
     }
 
     @Test("In karaoke mode a refresh leaves the lyrics as pending work for the next run")
