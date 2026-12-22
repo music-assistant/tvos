@@ -136,7 +136,6 @@ struct PrivacyPolicyView: View {
                     .padding(28)
                     .background(.white, in: RoundedRectangle(cornerRadius: 28))
                     .accessibilityLabel(Text("QR code that opens the privacy policy"))
-                    .accessibilityValue(Text(verbatim: Self.policyURL))
             }
             VStack(alignment: .leading, spacing: 28) {
                 Text("Privacy Policy")

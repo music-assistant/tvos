@@ -38,6 +38,7 @@ struct PlayerPickerOverlay: View {
         .padding(44)
         .frame(width: 860)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 32))
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .defaultFocus($focusedId, selectedPlayerId ?? entries.first?.id)
         .onExitCommand {
