@@ -19,6 +19,8 @@ public final class MusicQuizDashboardModel {
     public private(set) var hasSnapshot = false
     /// Set when the game was removed.
     public private(set) var isRemoved = false
+    /// Server clock minus device clock when `state` arrived, in seconds.
+    private var serverOffset: TimeInterval = 0
 
     public init() {}
 
@@ -26,8 +28,10 @@ public final class MusicQuizDashboardModel {
     ///
     /// Establishes the render baseline so the view never depends on a future
     /// event to render something. A nil `state` means no game currently exists.
-    public func applyInitialState(_ state: QuizState?) {
+    /// `serverOffset` is the server clock minus the device clock, in seconds.
+    public func applyInitialState(_ state: QuizState?, serverOffset: TimeInterval = 0) {
         self.state = state
+        self.serverOffset = serverOffset
         hasSnapshot = true
     }
 
@@ -41,15 +45,17 @@ public final class MusicQuizDashboardModel {
 
     /// Reduce a server event into the game state. Events observed before the
     /// initial fetch are dropped (the snapshot is authoritative).
+    /// `serverOffset` is the server clock minus the device clock, in seconds.
     ///
     /// :returns: True when the game was removed.
     @discardableResult
-    public func apply(event: EventMessage) -> Bool {
+    public func apply(event: EventMessage, serverOffset: TimeInterval = 0) -> Bool {
         guard hasSnapshot else { return false }
         guard let quizEvent = event.musicQuizEvent() else { return false }
         switch quizEvent {
         case .updated(let updatedState):
             state = updatedState
+            self.serverOffset = serverOffset
             isRemoved = false
         case .removed:
             state = nil
@@ -86,11 +92,17 @@ public final class MusicQuizDashboardModel {
 
     public var roundCount: Int { state?.roundCount ?? 0 }
 
-    /// Lobby-countdown deadline (epoch seconds) when a replay is scheduled.
-    public var autoStartAt: Double? { state?.autoStartAt }
+    /// Lobby-countdown deadline (epoch seconds, device clock) when a replay is scheduled.
+    public var autoStartAt: Double? { state?.autoStartAt.map(deviceTime) }
 
     /// The current round, if one is in progress.
     public var currentRound: QuizRound? { state?.currentRound }
+
+    /// When the current round's answers close (epoch seconds, device clock).
+    public var answerDeadline: Double? { currentRound?.deadline.map(deviceTime) }
+
+    /// When the current round moves on by itself (epoch seconds, device clock).
+    public var autoAdvanceAt: Double? { currentRound?.autoAdvanceAt.map(deviceTime) }
 
     /// Address guests open to join, once the server has resolved it.
     public var joinURL: String? {
@@ -180,6 +192,13 @@ public final class MusicQuizDashboardModel {
     /// End-of-game awards this display knows how to present.
     public var awards: [QuizAward] {
         (state?.awards ?? []).filter { $0.kind != .unknown && !$0.names.isEmpty }
+    }
+
+    // MARK: - Private
+
+    /// A server timestamp as epoch seconds on the device clock.
+    private func deviceTime(_ serverTime: Double) -> Double {
+        serverTime - serverOffset
     }
 }
 

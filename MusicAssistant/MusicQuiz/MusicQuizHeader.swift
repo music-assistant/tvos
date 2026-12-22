@@ -72,14 +72,13 @@ struct MusicQuizHeader: View {
     }
 
     private var clock: QuizHeaderClock.Kind? {
-        guard let round = model.currentRound else { return nil }
         switch model.screen {
         case .answering:
-            guard let deadline = round.deadline else { return nil }
+            guard let deadline = model.answerDeadline else { return nil }
             let total = Double(model.state?.answerDuration ?? 0)
             return .answer(deadline: deadline, total: total)
         case .reveal:
-            guard let deadline = round.autoAdvanceAt else { return nil }
+            guard let deadline = model.autoAdvanceAt else { return nil }
             return .nextRound(deadline: deadline, isFinal: model.isFinalRound)
         default:
             return nil

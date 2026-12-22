@@ -46,6 +46,29 @@ struct PartyDashboardModelTests {
         #expect(model.qrContent == nil)
     }
 
+    @Test("the lyrics position counts from when the server measured it, on its clock")
+    func playbackFollowsServerClock() {
+        let serverAhead = -45.0
+        let model = PartyDashboardModel()
+        model.bindPlayback(playerId: "ap1234567890ab").applySnapshot(
+            players: [decodePlayer(WireFixtures.playerJSON())],
+            queues: [decodeQueue(WireFixtures.playerQueueJSON())],
+            now: now
+        )
+        // Measured 2 s before `now` on the server's clock.
+        let queue = WireFixtures.playerQueueJSON(
+            elapsed: 100, elapsedTimeLastUpdated: now.timeIntervalSince1970 + serverAhead - 2
+        )
+        model.apply(
+            event: EventMessage(
+                event: .queueUpdated, objectId: "ap1234567890ab",
+                data: try! JSONDecoder().decode(JSONValue.self, from: Data(queue.utf8))
+            ),
+            now: now, serverOffset: serverAhead
+        )
+        #expect(model.playback?.anchor?.elapsed(at: now) == 102)
+    }
+
     @Test("bound playback renders the party queue and reacts to updates")
     func playbackBinding() {
         let model = PartyDashboardModel()

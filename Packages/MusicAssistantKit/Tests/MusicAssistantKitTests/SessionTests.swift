@@ -92,6 +92,30 @@ struct SessionTests {
         await session.stop()
     }
 
+    @Test("a connection estimates the server clock with the time command")
+    func estimatesServerClock() async throws {
+        let connection = MockConnection(greeting: WireFixtures.serverInfoJSON)
+        connection.onSend { text, connection in
+            guard let command = SentCommand.parse(text), command.command == "time" else { return }
+            let serverTime = Date().timeIntervalSince1970 + 30
+            connection.push(
+                MockReplies.success(messageId: command.messageId, resultJSON: "\(serverTime)")
+            )
+        }
+        let session = MASession(
+            origin: origin,
+            transport: MockTransport(connections: [connection]),
+            authenticator: FakeAuthenticator(),
+            backoffDelay: { _ in 0 }
+        )
+        await session.start()
+        for _ in 0..<200 where abs(session.clock.offset - 30) > 0.5 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(abs(session.clock.offset - 30) < 0.5)
+        await session.stop()
+    }
+
     @Test("a dropped socket reconnects with a fresh connection")
     func reconnectAfterDrop() async throws {
         let first = MockConnection(greeting: WireFixtures.serverInfoJSON)

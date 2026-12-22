@@ -87,11 +87,13 @@ public enum WireFixtures {
         "index":4,"available":true,"extra_attributes":{}}
         """
 
-    /// A PlayerQueue as serialized by the server (including legacy mirror keys).
+    /// A PlayerQueue as serialized by the server (including legacy mirror keys);
+    /// a nil `elapsedTimeLastUpdated` is sent as `null`.
     public static func playerQueueJSON(
         queueId: String = "ap1234567890ab",
         state: String = "playing",
         elapsed: Double = 42.5,
+        elapsedTimeLastUpdated: Double? = 1753221000.25,
         currentItem: String? = queueItemJSON,
         nextItem: String? = nil,
         active: Bool = true,
@@ -106,7 +108,8 @@ public enum WireFixtures {
             "crossfade_enabled":false,"autoplay_enabled":true,\
             "smart_fades_active":false,"smart_shuffle_active":false,\
             "current_index":\(currentIndex),"index_in_buffer":4,"elapsed_time":\(elapsed),\
-            "elapsed_time_last_updated":1753221000.25,"playback_speed":1.0,\
+            "elapsed_time_last_updated":\(elapsedTimeLastUpdated.map { "\($0)" } ?? "null"),\
+            "playback_speed":1.0,\
             "state":"\(state)","current_item":\(item),"next_item":\(next),\
             "sources":[],"flow_mode":false,"resume_pos":0,"is_dynamic":false,\
             "extra_attributes":{},"dont_stop_the_music_enabled":true,"radio_source":[]}

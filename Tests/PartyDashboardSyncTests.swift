@@ -92,6 +92,25 @@ struct PartyDashboardSyncTests {
         #expect(model.lyrics == .none)
     }
 
+    @Test("A refresh anchors the playback at the server's measurement, on its clock")
+    func refreshFollowsServerClock() async throws {
+        let server = server(karaoke: true)
+        let serverAhead = 45.0
+        // Measured 6 s ago on the server's clock.
+        let measured = Date().timeIntervalSince1970 + serverAhead - 6
+        await server.set(
+            "player_queues/all",
+            "[\(WireFixtures.playerQueueJSON(elapsed: 42.5, elapsedTimeLastUpdated: measured))]"
+        )
+        let model = PartyDashboardModel()
+        await PartyDashboardSync.refresh(
+            model, client: PartyDashboardClient(connection: server)
+        ) { serverAhead }
+        let now = Date()
+        let position = try #require(model.playback?.anchor?.elapsed(at: now))
+        #expect(abs(position - (42.5 + now.timeIntervalSince1970 + serverAhead - measured)) < 0.5)
+    }
+
     @Test("In karaoke mode a refresh leaves the lyrics as pending work for the next run")
     func karaokeLyrics() async throws {
         let server = server(karaoke: true)

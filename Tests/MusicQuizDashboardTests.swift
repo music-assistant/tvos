@@ -34,6 +34,35 @@ struct MusicQuizDashboardModelTests {
         )
     }
 
+    @Test(
+        "countdowns run to the server's deadlines whichever clock is ahead",
+        arguments: [0.0, 30.0, -30.0]
+    )
+    func countdownsFollowServerClock(serverAhead: Double) throws {
+        // The server's clock reads 1753221020: its fixture round closes 10 s later and
+        // moves on 25 s later, and a lobby set to start at 1753221030 starts in 10 s.
+        let deviceNow = Date(timeIntervalSince1970: 1_753_221_020 - serverAhead)
+        let lobby = WireFixtures.quizPublicStateJSON(phase: "lobby").replacingOccurrences(
+            of: #""auto_start_at":null"#, with: #""auto_start_at":1753221030.0"#
+        )
+        let fetched = MusicQuizDashboardModel()
+        fetched.applyInitialState(
+            try JSONDecoder().decode(QuizState.self, from: Data(lobby.utf8)),
+            serverOffset: serverAhead
+        )
+        let startsAt = try #require(fetched.autoStartAt)
+        #expect(quizSecondsLeft(until: startsAt, at: deviceNow) == 10)
+
+        let updates = MusicQuizDashboardModel()
+        updates.applyInitialState(nil)
+        updates.apply(event: updated("answering"), serverOffset: serverAhead)
+        let answersClose = try #require(updates.answerDeadline)
+        #expect(quizSecondsLeft(until: answersClose, at: deviceNow) == 10)
+        updates.apply(event: updated("reveal"), serverOffset: serverAhead)
+        let movesOn = try #require(updates.autoAdvanceAt)
+        #expect(quizSecondsLeft(until: movesOn, at: deviceNow) == 25)
+    }
+
     @Test("events before the initial fetch are dropped")
     func eventsBeforeSnapshotDropped() {
         let model = MusicQuizDashboardModel()

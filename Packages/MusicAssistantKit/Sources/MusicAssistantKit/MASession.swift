@@ -58,6 +58,9 @@ public enum MASessionStopReason: Sendable, Equatable {
 /// backoff whenever the socket drops. Events observed while a snapshot is in
 /// progress are dropped; the snapshot itself is authoritative.
 public actor MASession: MACommandSending {
+    /// The server's clock, estimated while connected and kept across reconnects.
+    public nonisolated let clock = ServerClock()
+
     private let origin: URL
     private let transport: any MATransportConnecting
     private let authenticator: any MAAuthenticating
@@ -167,12 +170,15 @@ public actor MASession: MACommandSending {
     // MARK: - Private
 
     private func run() async {
+        defer { clock.stop() }
         var attempt = 0
         while !stopped {
             emit(status: .connecting(attempt: attempt))
             let client = MAWebSocketClient(transport: transport)
             do {
                 let info = try await client.connect(origin: origin)
+                // `time` needs no sign-in, so the first estimate usually lands before the snapshot.
+                clock.start { try await client.request("time", as: Double.self) }
                 let auth = try await authenticator.authenticate(
                     connection: client, serverInfo: info
                 )
@@ -213,6 +219,7 @@ public actor MASession: MACommandSending {
                 await client.close()
                 self.client = nil
             }
+            clock.stop()
             if stopped { return }
             let delay = backoffDelay(attempt)
             emit(status: .reconnecting(attempt: attempt, delay: delay))

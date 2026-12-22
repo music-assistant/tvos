@@ -48,6 +48,7 @@ extension GalleryScene {
             queues: [
                 WireFixtures.playerQueueJSON(
                     queueId: "patio", state: state, elapsed: partyElapsed,
+                    elapsedTimeLastUpdated: nil,
                     currentItem: current, nextItem: next, items: queue.isEmpty ? 0 : 14,
                     currentIndex: queue.isEmpty ? 0 : Self.partyCurrentIndex
                 )

@@ -33,7 +33,7 @@ struct MusicQuizDashboardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dashboardContentPadding()
         .overlay(alignment: .top) {
-            if model.screen == .answering, let deadline = model.currentRound?.deadline {
+            if model.screen == .answering, let deadline = model.answerDeadline {
                 QuizTimerBar(
                     deadline: deadline, total: Double(model.state?.answerDuration ?? 0)
                 )

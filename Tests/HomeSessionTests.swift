@@ -18,6 +18,8 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _partyPlayer: String?
     private var _quizState = "null"
     private var _holdsPlayers = false
+    private var _clockAhead: TimeInterval?
+    private var _queueMeasuredAt: Double?
     private var heldReplies: [(MockConnection, String)] = []
     private var received: [String] = []
 
@@ -55,6 +57,20 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     var quizState: String {
         get { lock.withLock { _quizState } }
         set { lock.withLock { _quizState = newValue } }
+    }
+
+    /// How far the server's clock runs ahead of the device's; nil leaves `time`
+    /// unknown, like a server without the command.
+    var clockAhead: TimeInterval? {
+        get { lock.withLock { _clockAhead } }
+        set { lock.withLock { _clockAhead = newValue } }
+    }
+
+    /// When the queue's position was measured, on the server's clock; nil keeps
+    /// the fixture's timestamp.
+    var queueMeasuredAt: Double? {
+        get { lock.withLock { _queueMeasuredAt } }
+        set { lock.withLock { _queueMeasuredAt = newValue } }
     }
 
     /// Hold the answers to `players/all` back until `releaseHeldReply()`.
@@ -156,9 +172,13 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
                 messageId: id, resultJSON: "[\(players.joined(separator: ","))]"
             )
         case "player_queues/all":
-            return MockReplies.success(
-                messageId: id, resultJSON: "[\(WireFixtures.playerQueueJSON(queueId: "kitchen"))]"
-            )
+            let queue = queueMeasuredAt.map {
+                WireFixtures.playerQueueJSON(queueId: "kitchen", elapsedTimeLastUpdated: $0)
+            } ?? WireFixtures.playerQueueJSON(queueId: "kitchen")
+            return MockReplies.success(messageId: id, resultJSON: "[\(queue)]")
+        case "time" where clockAhead != nil:
+            let serverTime = Date().timeIntervalSince1970 + (clockAhead ?? 0)
+            return MockReplies.success(messageId: id, resultJSON: "\(serverTime)")
         case "party/config":
             return MockReplies.success(messageId: id, resultJSON: WireFixtures.partyConfigJSON())
         case "party/player":
@@ -360,6 +380,29 @@ struct HomeSessionTests {
         #expect(appState.playerPicker === home?.players)
         #expect(home?.lastOpened != nil)
         #expect(server.openCount == 1)
+        appState.signOut()
+    }
+
+    @Test(
+        "Now Playing counts from the server's measurement, on the server's clock when it has one",
+        arguments: [nil, 600.0] as [TimeInterval?]
+    )
+    func nowPlayingFollowsServerClock(clockAhead: TimeInterval?) async {
+        let server = MockServer()
+        server.clockAhead = clockAhead
+        // Measured 5 s ago on the server's clock (the device's without `time`).
+        let measured = Date().timeIntervalSince1970 + (clockAhead ?? 0) - 5
+        server.queueMeasuredAt = measured
+        let (appState, _, _) = await connectedHome(server)
+        // The second probe goes out once the first was answered.
+        await waitUntil("the clock has an estimate") { server.count(of: "time") > 1 }
+        appState.openPlayer("kitchen")
+        await waitUntil("Now Playing has its snapshot") { appState.nowPlaying?.hasSnapshot == true }
+        let now = Date()
+        let position = appState.nowPlaying?.anchor?.elapsed(at: now) ?? 0
+        // The queue reports 42.5 s at `measured`.
+        let expected = 42.5 + now.timeIntervalSince1970 + (clockAhead ?? 0) - measured
+        #expect(abs(position - expected) < 0.5)
         appState.signOut()
     }
 
