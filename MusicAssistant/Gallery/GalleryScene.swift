@@ -44,6 +44,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case nowPlayingPaused = "now-playing-paused"
     case nowPlayingNothing = "now-playing-nothing"
     case nowPlayingRadio = "now-playing-radio"
+    case nowPlayingRadioSong = "now-playing-radio-song"
     case nowPlayingExternal = "now-playing-external"
     case nowPlayingLongTitle = "now-playing-long-title"
     case nowPlayingTransport = "now-playing-transport"
@@ -254,20 +255,26 @@ enum GalleryScene: String, CaseIterable, Sendable {
                 id: "living-room", state: "idle", current: nil, items: 0, currentIndex: 0
             )
             return try nowPlayingState(now: now, players: [player], queues: [queue])
-        case .nowPlayingRadio:
+        case .nowPlayingRadio, .nowPlayingRadioSong:
             let radio = F.harborFM
+            let reportsSong = self == .nowPlayingRadioSong
             // The server reports the stream's song, with the station as its album.
             let onAir = F.Track(
                 id: radio.id, title: "Low Tide", artists: ["Selma Rhodes"], album: radio.title,
-                duration: nil, mediaType: radio.mediaType
+                duration: reportsSong ? 214 : nil, mediaType: radio.mediaType
             )
             let item = F.queueItem(
                 radio, queueId: "living-room", index: 0, streamTitle: onAir.title,
                 streamArtist: onAir.artistLine
             )
-            let player = F.player(
+            var player = F.player(
                 id: "living-room", name: "Living Room", state: "playing", media: onAir
             )
+            if reportsSong, var current = player["current_media"] as? [String: Any] {
+                current["elapsed_time"] = 96
+                current["elapsed_time_last_updated"] = now.timeIntervalSince1970
+                player["current_media"] = current
+            }
             let queue = try F.queue(
                 id: "living-room", state: "playing", current: item, elapsed: 1_312, items: 1,
                 currentIndex: 0
