@@ -18,6 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test Lokalise catalog script
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
+
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:

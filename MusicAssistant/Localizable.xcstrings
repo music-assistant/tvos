@@ -89,7 +89,7 @@
 
     },
     "%lld" : {
-
+      "shouldTranslate" : false
     },
     "%lld / %lld" : {
       "localizations" : {
@@ -99,7 +99,8 @@
             "value" : "%1$lld / %2$lld"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "%lld correct" : {
 
@@ -330,7 +331,7 @@
       "comment" : "A countdown in seconds, e.g. 25s"
     },
     "+%lld" : {
-
+      "shouldTranslate" : false
     },
     "About" : {
 
@@ -931,19 +932,19 @@
       }
     },
     "·" : {
-
+      "shouldTranslate" : false
     },
     "· %lld" : {
-
+      "shouldTranslate" : false
     },
     "–" : {
-
+      "shouldTranslate" : false
     },
     "▲%lld" : {
-
+      "shouldTranslate" : false
     },
     "▼%lld" : {
-
+      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

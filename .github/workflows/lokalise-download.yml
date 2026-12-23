@@ -1,0 +1,67 @@
+name: Download Lokalise translations
+
+on:
+  schedule:
+    - cron: "0 2 * * 2"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Lokalise CLI
+        env:
+          LOKALISE_CLI_VERSION: v3.1.7
+          LOKALISE_CLI_SHA256: 3dc94825c6ff7b8300399d025a7bf8460463ac91d9bf92d08409ebdbc1baaea2
+        run: |
+          archive="${RUNNER_TEMP}/lokalise2.tar.gz"
+          curl -sfLo "${archive}" "https://github.com/lokalise/lokalise-cli-2-go/releases/download/${LOKALISE_CLI_VERSION}/lokalise2_linux_x86_64.tar.gz"
+          echo "${LOKALISE_CLI_SHA256}  ${archive}" | sha256sum --check
+          mkdir -p bin
+          tar -xzf "${archive}" -C bin lokalise2
+
+      - name: Pull
+        env:
+          VAR_LOKALISE_API_TOKEN: ${{ secrets.LOKALISE_RO_API_TOKEN }}
+          VAR_LOKALISE_PROJECT_ID: ${{ secrets.LOKALISE_TVOS_PROJECT_ID }}
+        run: |
+          ./bin/lokalise2 \
+            --token "${VAR_LOKALISE_API_TOKEN}" \
+            --project-id "${VAR_LOKALISE_PROJECT_ID}" \
+            file download \
+            --format xcstrings \
+            --export-empty-as skip \
+            --export-sort first_added \
+            --placeholder-format raw \
+            --replace-breaks=false \
+            --async \
+            --unzip-to "${RUNNER_TEMP}"
+
+      - name: Merge translations
+        run: python3 scripts/lokalise_catalog.py merge "${RUNNER_TEMP}/Localizable.xcstrings" MusicAssistant/Localizable.xcstrings
+
+      - name: Create Pull Request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_NEW_BRANCH_NAME: Lokalise-${{ github.run_id }}${{ github.run_attempt }}
+        run: |
+          git checkout -b "${GITHUB_NEW_BRANCH_NAME}"
+          git config --global user.name "${GITHUB_ACTOR}"
+          git config --global user.email "${GITHUB_ACTOR}@users.noreply.github.com"
+          git add MusicAssistant/Localizable.xcstrings
+          if git diff --cached --quiet; then
+            echo "No translation changes"
+          else
+            git commit -m 'Translations update'
+            git push --set-upstream origin "${GITHUB_NEW_BRANCH_NAME}"
+            gh pr create --base main --head "${GITHUB_NEW_BRANCH_NAME}" --title "Lokalise translations update" --body ""
+            # A pull request opened by a workflow starts no checks, so the build of the new catalog is started here.
+            gh workflow run ci.yml --ref "${GITHUB_NEW_BRANCH_NAME}"
+          fi
