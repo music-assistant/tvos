@@ -149,6 +149,13 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(merged["strings"]["Gone"], {"extractionState": "stale"})
         self.assertIn("nl", merged["strings"]["Back"]["localizations"])
 
+    def test_keeps_a_plural_translation_of_a_text_without_plural(self):
+        polish = plural("%1$@ z %2$@", "%1$@ ze %2$@")
+        merged = lokalise_catalog.merge_translations(
+            repo_catalog(), download(pl={"%@ of %@": polish})
+        )
+        self.assertEqual(merged["strings"]["%@ of %@"]["localizations"]["pl"], polish)
+
     def test_leaves_out_a_half_translated_substitution(self):
         key = "%@ wins with %lld points"
         whole = points("%1$@ wint met %#@points@", "%arg punt", "%arg punten")

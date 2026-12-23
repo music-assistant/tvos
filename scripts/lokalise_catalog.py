@@ -110,11 +110,11 @@ def _source_text(key, entry, language):
 
 
 def _is_complete(text, source):
-    """Return whether a translation has every part of its source text, none of them empty."""
+    """Return whether a translation has a text, the source's substitutions and nothing empty."""
     # Lokalise holds a substitution as a string of its own, so one half can arrive without
     # the other, and a plural form that is still open arrives as an empty text.
     return (
-        ("stringUnit" in text) == ("stringUnit" in source)
+        ("stringUnit" in text or "variations" in text)
         and text.get("substitutions", {}).keys() == source.get("substitutions", {}).keys()
         and all(_texts(text))
     )
