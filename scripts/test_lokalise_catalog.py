@@ -204,6 +204,30 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(list(entry["localizations"]), ["de", "nl"])
 
 
+class StaleTests(unittest.TestCase):
+    def setUp(self):
+        self.source = lokalise_catalog.source_catalog(repo_catalog())
+
+    def test_finds_a_key_that_is_not_in_the_source(self):
+        self.assertEqual(lokalise_catalog.stale_keys(self.source, ["Back", "Old"]), {"Old"})
+
+    def test_keeps_the_substitutions_of_a_string_in_the_source(self):
+        key = "%@ wins with %lld points"
+        names = [key, f"{key}::substitution.points"]
+        self.assertEqual(lokalise_catalog.stale_keys(self.source, names), set())
+
+    def test_finds_the_substitution_of_a_string_that_is_not_in_the_source(self):
+        name = "%@ lost %lld points::substitution.points"
+        self.assertEqual(lokalise_catalog.stale_keys(self.source, [name]), {name})
+
+    def test_compares_a_key_with_a_line_break_as_a_whole(self):
+        catalog = repo_catalog()
+        catalog["strings"]["First\nSecond"] = {}
+        source = lokalise_catalog.source_catalog(catalog)
+        names = ["First\nSecond", "First\nOther"]
+        self.assertEqual(lokalise_catalog.stale_keys(source, names), {"First\nOther"})
+
+
 class CommandTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -246,6 +270,18 @@ class CommandTests(unittest.TestCase):
             json.loads(self.other.read_text(encoding="utf-8")),
             lokalise_catalog.source_catalog(repo_catalog()),
         )
+
+    def test_stale_counts_the_keys_of_all_files_once(self):
+        self.catalog.write_text(
+            json.dumps(lokalise_catalog.source_catalog(repo_catalog())), encoding="utf-8"
+        )
+        pages = []
+        for number, names in enumerate((["Back", "Old"], ["Old", "Older", "%lld correct"])):
+            page = self.catalog.with_name(f"keys-{number}.json")
+            keys = [{"key_name": {"ios": name}} for name in names]
+            page.write_text(json.dumps({"keys": keys}), encoding="utf-8")
+            pages.append(page)
+        self.assertEqual(self.run_command("stale", self.catalog, *pages), "2 4\n")
 
     def run_command(self, *arguments):
         """Run the script with the given arguments and return what it prints."""

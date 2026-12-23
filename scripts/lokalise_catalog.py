@@ -5,6 +5,7 @@ Exchange the app's String Catalog with Lokalise.
 Usage:
     scripts/lokalise_catalog.py source <catalog> <output>
     scripts/lokalise_catalog.py merge <download> <catalog>
+    scripts/lokalise_catalog.py stale <source> <keys>...
 """
 
 import argparse
@@ -23,16 +24,22 @@ def main():
     merge = commands.add_parser("merge", help="merge downloaded translations into the catalog")
     merge.add_argument("download", type=Path)
     merge.add_argument("catalog", type=Path)
+    stale = commands.add_parser("stale", help="count the keys that are only in Lokalise")
+    stale.add_argument("source", type=Path)
+    stale.add_argument("keys", type=Path, nargs="+")
     args = parser.parse_args()
 
     if args.command == "source":
         upload = source_catalog(_read(args.catalog))
         _write(args.output, upload)
         print(f"{len(upload['strings'])} source strings")
-    else:
+    elif args.command == "merge":
         catalog = merge_translations(_read(args.catalog), _read(args.download))
         _write(args.catalog, catalog)
         print(_summary(catalog))
+    else:
+        names = {key["key_name"]["ios"] for path in args.keys for key in _read(path)["keys"]}
+        print(len(stale_keys(_read(args.source), names)), len(names))
 
 
 def source_catalog(catalog):
@@ -82,6 +89,11 @@ def merge_translations(catalog, download):
     return {**catalog, "strings": strings}
 
 
+def stale_keys(source, names):
+    """Return the names of the keys in Lokalise that the uploaded source catalog does not have."""
+    return set(names) - _key_names(source)
+
+
 def serialize(value, indent=""):
     """Return the value as JSON in the exact format in which Xcode writes a String Catalog."""
     if not isinstance(value, dict):
@@ -107,6 +119,17 @@ def _source_text(key, entry, language):
     return entry.get("localizations", {}).get(language) or {
         "stringUnit": {"state": "translated", "value": key}
     }
+
+
+def _key_names(source):
+    """Return the names under which Lokalise holds the strings of a source catalog."""
+    names = set()
+    for key, entry in source["strings"].items():
+        names.add(key)
+        # Lokalise holds a substitution as a string of its own.
+        for name in entry["localizations"][source["sourceLanguage"]].get("substitutions", {}):
+            names.add(f"{key}::substitution.{name}")
+    return names
 
 
 def _is_complete(text, source):
