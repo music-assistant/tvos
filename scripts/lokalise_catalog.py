@@ -47,11 +47,7 @@ def source_catalog(catalog):
     for key, entry in catalog["strings"].items():
         if entry.get("shouldTranslate") is False or entry.get("extractionState") == "stale":
             continue
-        # Xcode stores no source text when it equals the key; Lokalise would read that as empty.
-        text = entry.get("localizations", {}).get(language) or {
-            "stringUnit": {"state": "translated", "value": key}
-        }
-        strings[key] = {**entry, "localizations": {language: text}}
+        strings[key] = {**entry, "localizations": {language: _source_text(key, entry, language)}}
     return {**catalog, "strings": strings}
 
 
@@ -60,14 +56,20 @@ def merge_translations(catalog, download):
     Return a copy of the catalog with its translations replaced by the downloaded ones.
 
     The source language and the set of strings stay as they are in the catalog. A
-    translation that is not in the download is removed.
+    translation that is not in the download, or that is only partly done there, is
+    left out.
     """
     language = catalog["sourceLanguage"]
     strings = {}
     for key, entry in catalog["strings"].items():
         ours = entry.get("localizations", {})
         theirs = download["strings"].get(key, {}).get("localizations", {})
-        merged = {code: _translated(text) for code, text in theirs.items() if code != language}
+        source = _source_text(key, entry, language)
+        merged = {
+            code: _translated(text)
+            for code, text in theirs.items()
+            if code != language and _is_complete(text, source)
+        }
         if language in ours:
             merged[language] = ours[language]
         entry = {name: value for name, value in entry.items() if name != "localizations"}
@@ -92,13 +94,43 @@ def serialize(value, indent=""):
     return "{\n" + ",\n".join(items) + f"\n{indent}}}"
 
 
+def _source_text(key, entry, language):
+    """Return the source localization of a string."""
+    # Xcode stores no source text when it equals the key; Lokalise would read that as empty.
+    return entry.get("localizations", {}).get(language) or {
+        "stringUnit": {"state": "translated", "value": key}
+    }
+
+
+def _is_complete(text, source):
+    """Return whether a translation has every part of its source text, none of them empty."""
+    # Lokalise holds a substitution as a string of its own, so one half can arrive without
+    # the other, and a plural form that is still open arrives as an empty text.
+    return (
+        ("stringUnit" in text) == ("stringUnit" in source)
+        and text.get("substitutions", {}).keys() == source.get("substitutions", {}).keys()
+        and all(_texts(text))
+    )
+
+
+def _texts(node):
+    """Yield every text in the localization."""
+    for name, item in node.items():
+        if isinstance(item, dict):
+            yield from _texts(item)
+        elif name == "value":
+            yield item
+
+
 def _translated(node):
-    """Return the localization with every state in it set to translated."""
-    # Lokalise can return a translation with the state of its source text, such as "new".
+    """Return the localization as Xcode writes it, with every state set to translated."""
+    # Lokalise can return a translation with the state of its source text, such as "new",
+    # and lists plural forms by count, where Xcode sorts every property by name.
     if not isinstance(node, dict):
         return node
     return {
-        name: "translated" if name == "state" else _translated(item) for name, item in node.items()
+        name: "translated" if name == "state" else _translated(item)
+        for name, item in sorted(node.items())
     }
 
 

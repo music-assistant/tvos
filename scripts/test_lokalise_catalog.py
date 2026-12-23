@@ -142,6 +142,42 @@ class MergeTests(unittest.TestCase):
         )
         self.assertEqual(merged["strings"]["Back"]["localizations"], {"nl": text("Terug")})
 
+    def test_leaves_out_a_half_translated_substitution(self):
+        key = "%@ wins with %lld points"
+        whole = points("%1$@ wint met %#@points@", "%arg punt", "%arg punten")
+        halves = {
+            "text": {"stringUnit": whole["stringUnit"]},
+            "substitution": {"substitutions": whole["substitutions"]},
+        }
+        for name, half in halves.items():
+            with self.subTest(name):
+                merged = lokalise_catalog.merge_translations(
+                    repo_catalog(), download(nl={key: half, "Back": text("Terug")})
+                )
+                self.assertNotIn("nl", merged["strings"][key]["localizations"])
+                self.assertIn("nl", merged["strings"]["Back"]["localizations"])
+
+    def test_leaves_out_a_plural_with_an_open_form(self):
+        open_forms = {
+            "%lld players": plural("%lld speler", ""),
+            "%@ wins with %lld points": points("%1$@ wint met %#@points@", "%arg punt", ""),
+        }
+        merged = lokalise_catalog.merge_translations(
+            repo_catalog(), download(nl={**open_forms, "Back": text("Terug")})
+        )
+        for key in open_forms:
+            with self.subTest(key):
+                self.assertNotIn("nl", merged["strings"][key]["localizations"])
+        self.assertIn("nl", merged["strings"]["Back"]["localizations"])
+
+    def test_writes_plural_forms_in_xcode_order(self):
+        forms = {form: text(f"%lld {form}") for form in ("one", "few", "many", "other")}
+        merged = lokalise_catalog.merge_translations(
+            repo_catalog(), download(pl={"%lld players": {"variations": {"plural": forms}}})
+        )
+        polish = merged["strings"]["%lld players"]["localizations"]["pl"]
+        self.assertEqual(list(polish["variations"]["plural"]), ["few", "many", "one", "other"])
+
     def test_writes_languages_and_properties_in_xcode_order(self):
         catalog = repo_catalog()
         catalog["strings"]["Back"] = {"comment": "Button", "shouldTranslate": True}
