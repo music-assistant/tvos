@@ -53,7 +53,7 @@ jobs:
               --dump-header "${RUNNER_TEMP}/headers.txt" \
               --header "X-Api-Token: ${VAR_LOKALISE_API_TOKEN}" \
               --output "${RUNNER_TEMP}/lokalise_keys_${page}.json" \
-              "https://api.lokalise.com/api2/projects/${VAR_LOKALISE_PROJECT_ID}/keys?limit=5000&page=${page}"
+              "https://api.lokalise.com/api2/projects/${VAR_LOKALISE_PROJECT_ID}/keys?limit=500&page=${page}"
             pages=$(grep -i '^x-pagination-page-count:' "${RUNNER_TEMP}/headers.txt" | tr -dc '0-9')
             [ "${page}" -ge "${pages}" ] && break
             page=$((page + 1))
