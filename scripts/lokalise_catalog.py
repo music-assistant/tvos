@@ -45,9 +45,9 @@ def source_catalog(catalog):
     language = catalog["sourceLanguage"]
     strings = {}
     for key, entry in catalog["strings"].items():
-        if entry.get("shouldTranslate") is False or entry.get("extractionState") == "stale":
-            continue
-        strings[key] = {**entry, "localizations": {language: _source_text(key, entry, language)}}
+        if _is_translatable(entry):
+            source = _source_text(key, entry, language)
+            strings[key] = {**entry, "localizations": {language: source}}
     return {**catalog, "strings": strings}
 
 
@@ -57,13 +57,15 @@ def merge_translations(catalog, download):
 
     The source language and the set of strings stay as they are in the catalog. A
     translation that is not in the download, or that is only partly done there, is
-    left out.
+    left out, and so is every translation of a string that is not sent to Lokalise.
     """
     language = catalog["sourceLanguage"]
     strings = {}
     for key, entry in catalog["strings"].items():
         ours = entry.get("localizations", {})
-        theirs = download["strings"].get(key, {}).get("localizations", {})
+        theirs = {}
+        if _is_translatable(entry):
+            theirs = download["strings"].get(key, {}).get("localizations", {})
         source = _source_text(key, entry, language)
         merged = {
             code: _translated(text)
@@ -92,6 +94,11 @@ def serialize(value, indent=""):
         for name, item in value.items()
     )
     return "{\n" + ",\n".join(items) + f"\n{indent}}}"
+
+
+def _is_translatable(entry):
+    """Return whether the string is in the code and open for translation."""
+    return entry.get("shouldTranslate") is not False and entry.get("extractionState") != "stale"
 
 
 def _source_text(key, entry, language):

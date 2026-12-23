@@ -142,6 +142,13 @@ class MergeTests(unittest.TestCase):
         )
         self.assertEqual(merged["strings"]["Back"]["localizations"], {"nl": text("Terug")})
 
+    def test_leaves_out_translations_of_strings_that_are_not_uploaded(self):
+        dutch = {key: text("Nederlands") for key in ("%lld", "Gone", "Back")}
+        merged = lokalise_catalog.merge_translations(repo_catalog(), download(nl=dutch))
+        self.assertEqual(merged["strings"]["%lld"], {"shouldTranslate": False})
+        self.assertEqual(merged["strings"]["Gone"], {"extractionState": "stale"})
+        self.assertIn("nl", merged["strings"]["Back"]["localizations"])
+
     def test_leaves_out_a_half_translated_substitution(self):
         key = "%@ wins with %lld points"
         whole = points("%1$@ wint met %#@points@", "%arg punt", "%arg punten")
