@@ -6,7 +6,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write
   contents: write
   pull-requests: write
 
@@ -61,7 +60,6 @@ jobs:
           else
             git commit -m 'Translations update'
             git push --set-upstream origin "${GITHUB_NEW_BRANCH_NAME}"
-            gh pr create --base main --head "${GITHUB_NEW_BRANCH_NAME}" --title "Lokalise translations update" --body ""
-            # A pull request opened by a workflow starts no checks, so the build of the new catalog is started here.
-            gh workflow run ci.yml --ref "${GITHUB_NEW_BRANCH_NAME}"
+            gh pr create --base main --head "${GITHUB_NEW_BRANCH_NAME}" --title "Lokalise translations update" \
+              --body "CI on this pull request waits for a maintainer to approve it. It builds the app with the new translations, so let it run before merging."
           fi
