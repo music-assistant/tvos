@@ -6,10 +6,16 @@ on:
     paths:
       - MusicAssistant/Localizable.xcstrings
       - scripts/lokalise_catalog.py
+  schedule:
+    - cron: "0 1 * * 2" # weekly safety net, before the Tuesday download run
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# One upload at a time, so an older catalog never removes the keys a newer one added.
+concurrency:
+  group: lokalise-upload
 
 jobs:
   upload:
@@ -32,10 +38,50 @@ jobs:
       - name: Prepare source strings
         run: python3 scripts/lokalise_catalog.py source MusicAssistant/Localizable.xcstrings "${RUNNER_TEMP}/Localizable.xcstrings"
 
+      - name: Check which keys the upload removes
+        id: stale
+        # With pipefail, a failed request stops the job.
+        shell: bash
+        env:
+          VAR_LOKALISE_API_TOKEN: ${{ secrets.LOKALISE_RW_API_TOKEN }}
+          VAR_LOKALISE_PROJECT_ID: ${{ secrets.LOKALISE_TVOS_PROJECT_ID }}
+          MAX_REMOVED_PERCENT: 25
+        run: |
+          page=1
+          while :; do
+            curl --fail --silent --show-error \
+              --dump-header "${RUNNER_TEMP}/headers.txt" \
+              --header "X-Api-Token: ${VAR_LOKALISE_API_TOKEN}" \
+              --output "${RUNNER_TEMP}/lokalise_keys_${page}.json" \
+              "https://api.lokalise.com/api2/projects/${VAR_LOKALISE_PROJECT_ID}/keys?limit=5000&page=${page}"
+            pages=$(grep -i '^x-pagination-page-count:' "${RUNNER_TEMP}/headers.txt" | tr -dc '0-9')
+            [ "${page}" -ge "${pages}" ] && break
+            page=$((page + 1))
+          done
+          counts=$(python3 scripts/lokalise_catalog.py stale "${RUNNER_TEMP}/Localizable.xcstrings" "${RUNNER_TEMP}"/lokalise_keys_*.json)
+          read -r removed total <<< "${counts}"
+          main_tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            # Another branch can lack keys that are on main, so only main removes keys.
+            echo "cleanup=false" >> "${GITHUB_OUTPUT}"
+            echo "::warning::Not removing the ${removed} keys that are not in the catalog: only a run on main removes keys"
+          elif [ "${GITHUB_SHA}" != "${main_tip}" ]; then
+            # The same goes for a re-run of an older run on main.
+            echo "cleanup=false" >> "${GITHUB_OUTPUT}"
+            echo "::warning::Not removing the ${removed} keys that are not in the catalog: this run is not for the latest commit on main"
+          elif [ "${total}" -gt 0 ] && [ $((removed * 100)) -le $((total * MAX_REMOVED_PERCENT)) ]; then
+            echo "cleanup=true" >> "${GITHUB_OUTPUT}"
+            echo "Removing ${removed} of ${total} keys from Lokalise"
+          else
+            echo "cleanup=false" >> "${GITHUB_OUTPUT}"
+            echo "::warning::Not removing the ${removed} of ${total} keys that are not in the catalog: that is more than ${MAX_REMOVED_PERCENT}%, which points at an incomplete catalog"
+          fi
+
       - name: Upload source strings
         env:
           VAR_LOKALISE_API_TOKEN: ${{ secrets.LOKALISE_RW_API_TOKEN }}
           VAR_LOKALISE_PROJECT_ID: ${{ secrets.LOKALISE_TVOS_PROJECT_ID }}
+          CLEANUP_MODE: ${{ steps.stale.outputs.cleanup }}
         run: |
           ./bin/lokalise2 \
             --token "${VAR_LOKALISE_API_TOKEN}" \
@@ -44,9 +90,8 @@ jobs:
             --file "${RUNNER_TEMP}/Localizable.xcstrings" \
             --lang-iso en \
             --replace-modified \
+            --cleanup-mode="${CLEANUP_MODE}" \
             --distinguish-by-file=false \
             --convert-placeholders=false \
             --poll \
             --poll-timeout 120s
-          # NOTE: add --cleanup-mode to prune keys removed from the source.
-          # This is destructive because it also deletes their translations, so leave it off by default.
