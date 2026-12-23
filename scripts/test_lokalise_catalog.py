@@ -50,6 +50,7 @@ def repo_catalog():
                 "localizations": {"en": ENGLISH["%@ wins with %lld points"]}
             },
             "%lld": {"shouldTranslate": False},
+            "%lld correct": {},
             "%lld players": {"localizations": {"en": ENGLISH["%lld players"]}},
             "Back": {},
             "Gone": {"extractionState": "stale"},
@@ -150,11 +151,11 @@ class MergeTests(unittest.TestCase):
         self.assertIn("nl", merged["strings"]["Back"]["localizations"])
 
     def test_keeps_a_plural_translation_of_a_text_without_plural(self):
-        polish = plural("%1$@ z %2$@", "%1$@ ze %2$@")
+        polish = plural("%lld poprawna", "%lld poprawnych")
         merged = lokalise_catalog.merge_translations(
-            repo_catalog(), download(pl={"%@ of %@": polish})
+            repo_catalog(), download(pl={"%lld correct": polish})
         )
-        self.assertEqual(merged["strings"]["%@ of %@"]["localizations"]["pl"], polish)
+        self.assertEqual(merged["strings"]["%lld correct"]["localizations"], {"pl": polish})
 
     def test_leaves_out_a_half_translated_substitution(self):
         key = "%@ wins with %lld points"
