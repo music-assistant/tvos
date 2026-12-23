@@ -40,7 +40,7 @@ jobs:
 
       - name: Check which keys the upload removes
         id: stale
-        # With pipefail, a failed request stops the job.
+        # With pipefail, a response without a page count stops the job instead of looping.
         shell: bash
         env:
           VAR_LOKALISE_API_TOKEN: ${{ secrets.LOKALISE_RW_API_TOKEN }}
