@@ -358,7 +358,14 @@
 
     },
     "Back" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug"
+          }
+        }
+      }
     },
     "Back 15 seconds" : {
 
