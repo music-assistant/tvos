@@ -1,0 +1,52 @@
+name: Upload Lokalise source strings
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - MusicAssistant/Localizable.xcstrings
+      - scripts/lokalise_catalog.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Lokalise CLI
+        env:
+          LOKALISE_CLI_VERSION: v3.1.7
+          LOKALISE_CLI_SHA256: 3dc94825c6ff7b8300399d025a7bf8460463ac91d9bf92d08409ebdbc1baaea2
+        run: |
+          archive="${RUNNER_TEMP}/lokalise2.tar.gz"
+          curl -sfLo "${archive}" "https://github.com/lokalise/lokalise-cli-2-go/releases/download/${LOKALISE_CLI_VERSION}/lokalise2_linux_x86_64.tar.gz"
+          echo "${LOKALISE_CLI_SHA256}  ${archive}" | sha256sum --check
+          mkdir -p bin
+          tar -xzf "${archive}" -C bin lokalise2
+
+      # Lokalise ties keys to the file name, so the copy is named like the catalog.
+      - name: Prepare source strings
+        run: python3 scripts/lokalise_catalog.py source MusicAssistant/Localizable.xcstrings "${RUNNER_TEMP}/Localizable.xcstrings"
+
+      - name: Upload source strings
+        env:
+          VAR_LOKALISE_API_TOKEN: ${{ secrets.LOKALISE_RW_API_TOKEN }}
+          VAR_LOKALISE_PROJECT_ID: ${{ secrets.LOKALISE_TVOS_PROJECT_ID }}
+        run: |
+          ./bin/lokalise2 \
+            --token "${VAR_LOKALISE_API_TOKEN}" \
+            --project-id "${VAR_LOKALISE_PROJECT_ID}" \
+            file upload \
+            --file "${RUNNER_TEMP}/Localizable.xcstrings" \
+            --lang-iso en \
+            --replace-modified \
+            --distinguish-by-file=false \
+            --convert-placeholders=false \
+            --poll \
+            --poll-timeout 120s
+          # NOTE: add --cleanup-mode to prune keys removed from the source.
+          # This is destructive because it also deletes their translations, so leave it off by default.
