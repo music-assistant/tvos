@@ -77,6 +77,8 @@ struct RootView: View {
         .onExitCommand {
             appState.closeDashboard()
         }
+        // Now Playing handles the button itself; Music Quiz has no transport.
+        .onPlayPauseCommand(perform: type == .party ? { appState.sendPartyPlayPause() } : nil)
     }
 
     @ViewBuilder

@@ -550,30 +550,55 @@ final class AppState: DashboardRouterDelegate {
     /// optimistically, the command goes out in the background and the server's
     /// events reconcile the outcome. Never blocks the UI on the round-trip.
     public func sendTransport(_ action: TransportAction) {
-        guard canControlPlayers, let model = nowPlaying else { return }
+        guard let model = nowPlaying else { return }
+        sendTransport(action, to: model)
+    }
+
+    /// The Siri Remote's Play/Pause button on the Party dashboard: toggle the
+    /// party player (or stop its live stream), exactly as Now Playing does for
+    /// its player. A no-op without a party player or the right to control it.
+    public func sendPartyPlayPause() {
+        guard canControlPlayers, let model = partyDashboard?.playback else { return }
+        let presentation = model.presentation
+        guard presentation.kind == .playing,
+            let action = NowPlayingInteraction.onPlayPause(
+                overlay: .none, controls: model.controls,
+                playbackState: presentation.playbackState
+            ).action
+        else { return }
+        sendTransport(action, to: model)
+    }
+
+    private func sendTransport(_ action: TransportAction, to model: NowPlayingModel) {
+        guard canControlPlayers else { return }
         // Optimistic UI is applied up front and independently of the connection;
         // a command that cannot be sent just lets the override expire on its own.
         model.applyOptimistic(action, now: Date())
         guard let session else { return }
         let targetId = model.targetQueueId
-        let controls = PlayerControls(connection: session)
-        Task {
-            do {
-                switch action {
-                case .playPause:
-                    try await controls.playPause(playerId: targetId)
-                case .stop:
-                    try await controls.stop(playerId: targetId)
-                case .next:
-                    try await controls.next(playerId: targetId)
-                case .previous:
-                    try await controls.previous(playerId: targetId)
-                case .seek(let position):
-                    try await controls.seek(playerId: targetId, position: position)
-                }
-            } catch {
-                Log.dashboard.warning("Transport command failed: \(error)")
+        Task { await Self.dispatch(action, targetId: targetId, over: session) }
+    }
+
+    /// Send `action` as a player command for `targetId`; a failure is logged.
+    nonisolated static func dispatch(
+        _ action: TransportAction, targetId: String, over connection: any MACommandSending
+    ) async {
+        let controls = PlayerControls(connection: connection)
+        do {
+            switch action {
+            case .playPause:
+                try await controls.playPause(playerId: targetId)
+            case .stop:
+                try await controls.stop(playerId: targetId)
+            case .next:
+                try await controls.next(playerId: targetId)
+            case .previous:
+                try await controls.previous(playerId: targetId)
+            case .seek(let position):
+                try await controls.seek(playerId: targetId, position: position)
             }
+        } catch {
+            Log.dashboard.warning("Transport command failed: \(error)")
         }
     }
 
