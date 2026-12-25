@@ -21,7 +21,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _clockAhead: TimeInterval?
     private var _queueMeasuredAt: Double?
     private var heldReplies: [(MockConnection, String)] = []
-    private var received: [String] = []
+    private var received: [SentCommand] = []
 
     /// The server info every new connection greets with.
     var greeting: String {
@@ -90,7 +90,14 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
 
     /// How often `command` was received so far.
     func count(of command: String) -> Int {
-        lock.withLock { received.filter { $0 == command }.count }
+        lock.withLock { received.filter { $0.command == command }.count }
+    }
+
+    /// The player of each `command` received so far.
+    func players(of command: String) -> [String?] {
+        lock.withLock {
+            received.filter { $0.command == command }.map { $0.args?["player_id"]?.stringValue }
+        }
     }
 
     /// The most recently opened connection.
@@ -123,7 +130,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private func answer(_ command: SentCommand, on connection: MockConnection) {
         let reply = reply(to: command)
         let held = lock.withLock {
-            received.append(command.command)
+            received.append(command)
             guard _holdsPlayers, command.command == "players/all" else { return false }
             heldReplies.append((connection, reply))
             return true
@@ -592,6 +599,26 @@ struct HomeSessionTests {
         )
         await waitUntil("the queue is loaded again") {
             server.count(of: "player_queues/items") > loads
+        }
+        appState.signOut()
+    }
+
+    @Test("Play/Pause on the Party dashboard pauses the party player")
+    func partyPlayPause() async throws {
+        let server = MockServer()
+        server.partyPlayer = "kitchen"
+        let (appState, _, _) = await connectedHome(server)
+        appState.openParty()
+        await waitUntil("the party player shows") {
+            appState.partyDashboard?.playback?.hasSnapshot == true
+        }
+        let playback = try #require(appState.partyDashboard?.playback)
+        #expect(playback.presentation.playbackState == .playing)
+
+        appState.sendPartyPlayPause()
+        #expect(playback.presentation.playbackState == .paused)
+        await waitUntil("play_pause is sent") {
+            server.players(of: "players/cmd/play_pause") == ["kitchen"]
         }
         appState.signOut()
     }
