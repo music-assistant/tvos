@@ -9,14 +9,36 @@
             "state" : "new",
             "value" : "%1$@ of %2$@"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ van de %2$@"
+          }
         }
       }
     },
     "%@ seconds" : {
-      "comment" : "VoiceOver: the time a quiz answer took. %@ is the number of seconds, e.g. 2.1."
+      "comment" : "VoiceOver: the time a quiz answer took. %@ is the number of seconds, e.g. 2.1.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ seconden"
+          }
+        }
+      }
     },
     "%@ seconds to spare" : {
-      "comment" : "VoiceOver: the time that was left when a quiz answer came in. %@ is the number of seconds, e.g. 0.4."
+      "comment" : "VoiceOver: the time that was left when a quiz answer came in. %@ is the number of seconds, e.g. 0.4.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ seconden over"
+          }
+        }
+      }
     },
     "%@ tie for the win with %lld points" : {
       "comment" : "%1$@ stands for the names of the people who won the quiz together, e.g. \"Alice and Bob\". %#@points@ stands for the number with its noun, e.g. \"30 points\", and must be kept as it is.",
@@ -42,6 +64,34 @@
                     "stringUnit" : {
                       "state" : "translated",
                       "value" : "%arg points"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ delen de overwinning met %#@points@"
+          },
+          "substitutions" : {
+            "points" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg punt"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg punten"
                     }
                   }
                 }
@@ -81,14 +131,58 @@
               }
             }
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wint met %#@points@"
+          },
+          "substitutions" : {
+            "points" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg punt"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg punten"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
     "%@s" : {
-      "comment" : "The time a quiz answer took, e.g. 2.1s. %@ is the number of seconds."
+      "comment" : "The time a quiz answer took, e.g. 2.1s. %@ is the number of seconds.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s"
+          }
+        }
+      }
     },
     "%@s to spare" : {
-      "comment" : "The time that was left when a quiz answer came in, e.g. 0.4s to spare. %@ is the number of seconds."
+      "comment" : "The time that was left when a quiz answer came in, e.g. 0.4s to spare. %@ is the number of seconds.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s over"
+          }
+        }
+      }
     },
     "%lld" : {
       "shouldTranslate" : false
@@ -105,10 +199,26 @@
       "shouldTranslate" : false
     },
     "%lld correct" : {
-      "comment" : "Shown with the quiz award \"Most correct\". %lld is the number of correct answers."
+      "comment" : "Shown with the quiz award \"Most correct\". %lld is the number of correct answers.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld goed"
+          }
+        }
+      }
     },
     "%lld in a row" : {
-      "comment" : "Shown with the quiz award \"Longest streak\". %lld is the number of correct answers in a row."
+      "comment" : "Shown with the quiz award \"Longest streak\". %lld is the number of correct answers in a row.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld op een rij"
+          }
+        }
+      }
     },
     "%lld more players" : {
       "comment" : "VoiceOver: players are the people who play the quiz. %lld is how many more there are than fit on the screen.",
@@ -130,6 +240,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "nog %lld deelnemer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "nog %lld deelnemers"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -141,6 +269,12 @@
             "state" : "new",
             "value" : "%1$lld of %2$lld"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld van de %2$lld"
+          }
         }
       }
     },
@@ -151,6 +285,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld of %2$lld got it right"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld van de %2$lld had het goed"
           }
         }
       }
@@ -185,6 +325,34 @@
               }
             }
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld van de %#@hints@ onthuld"
+          },
+          "substitutions" : {
+            "hints" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hint"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hints"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -196,11 +364,25 @@
             "state" : "new",
             "value" : "%1$lld of %2$lld skip votes"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld van de %2$lld stemmen voor overslaan"
+          }
         }
       }
     },
     "%lld placed" : {
-      "comment" : "%lld is how many people have put the song on the timeline of the quiz but are not done with the round yet."
+      "comment" : "%lld is how many people have put the song on the timeline of the quiz but are not done with the round yet.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld geplaatst"
+          }
+        }
+      }
     },
     "%lld players" : {
       "comment" : "VoiceOver: heading of the list of people who joined the quiz. %lld is how many people there are.",
@@ -218,6 +400,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld players"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld deelnemer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld deelnemers"
                 }
               }
             }
@@ -245,6 +445,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld punt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld punten"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -264,6 +482,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld points this round"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld punt deze ronde"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld punten deze ronde"
                 }
               }
             }
@@ -291,6 +527,24 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ronde"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rondes"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -310,6 +564,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld rounds played"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ronde gespeeld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rondes gespeeld"
                 }
               }
             }
@@ -337,329 +609,1169 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconde om te antwoorden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconden om te antwoorden"
+                }
+              }
+            }
+          }
         }
       }
     },
     "%llds" : {
-      "comment" : "A countdown in seconds, e.g. 25s"
+      "comment" : "A countdown in seconds, e.g. 25s",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        }
+      }
     },
     "+%lld" : {
       "shouldTranslate" : false
     },
     "About" : {
-      "comment" : "Heading in the settings, above information about this app."
+      "comment" : "Heading in the settings, above information about this app.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over"
+          }
+        }
+      }
     },
     "Account" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        }
+      }
     },
     "Address" : {
-      "comment" : "In the settings, before the network address of the server."
+      "comment" : "In the settings, before the network address of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres"
+          }
+        }
+      }
     },
     "Answer on your phone" : {
-      "comment" : "Instruction in the quiz: give your answer on your phone."
+      "comment" : "Instruction in the quiz: give your answer on your phone.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beantwoord op je telefoon"
+          }
+        }
+      }
     },
     "Answer revealed!" : {
-      "comment" : "Shown in the quiz when the correct answer is on the screen."
+      "comment" : "Shown in the quiz when the correct answer is on the screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het antwoord is onthuld!"
+          }
+        }
+      }
     },
     "Answer trivia questions about music. Pick the answer you think is right before time runs out." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beantwoord triviavragen over muziek. Kies het antwoord dat volgens jou juist is voordat de tijd om is."
+          }
+        }
+      }
     },
     "Answers are open!" : {
-      "comment" : "Shown in the quiz from the moment people can answer."
+      "comment" : "Shown in the quiz from the moment people can answer.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je kunt nu antwoorden!"
+          }
+        }
+      }
     },
     "Ask the host to check which players this display may use." : {
-      "comment" : "The host is the person who runs the party. Players are speakers or other audio devices; this display is the TV."
+      "comment" : "The host is the person who runs the party. Players are speakers or other audio devices; this display is the TV.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraag de organisator om na te gaan welke spelers dit scherm mag gebruiken."
+          }
+        }
+      }
     },
     "Back" : {
-      "comment" : "Button that returns to the list of servers."
+      "comment" : "Button that returns to the list of servers.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug"
+          }
+        }
+      }
     },
     "Back 15 seconds" : {
-      "comment" : "VoiceOver: button that jumps back 15 seconds in the song."
+      "comment" : "VoiceOver: button that jumps back 15 seconds in the song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoel 15 seconden terug"
+          }
+        }
+      }
     },
     "Boost" : {
-      "comment" : "Label on a song that a party guest boosted, so that it plays sooner. A noun."
+      "comment" : "Label on a song that a party guest boosted, so that it plays sooner. A noun.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boost"
+          }
+        }
+      }
     },
     "Can't see the party player" : {
-      "comment" : "The party player is the speaker or other audio device that plays the music of the party. \"Can't see\" means that this TV has no access to it."
+      "comment" : "The party player is the speaker or other audio device that plays the music of the party. \"Can't see\" means that this TV has no access to it.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan de party-speler niet zien"
+          }
+        }
+      }
     },
     "Cancel" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuleren"
+          }
+        }
+      }
     },
     "Can’t reach %@" : {
-      "comment" : "%@ is the name of the server."
+      "comment" : "%@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan %@ niet bereiken"
+          }
+        }
+      }
     },
     "Can’t sign in to %@" : {
-      "comment" : "%@ is the name of the server."
+      "comment" : "%@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan niet inloggen op %@"
+          }
+        }
+      }
     },
     "Check that the server is running. The Apple TV keeps trying." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer of de server actief is. De Apple TV blijft het proberen."
+          }
+        }
+      }
     },
     "Choose a server" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een server"
+          }
+        }
+      }
     },
     "Closest call" : {
-      "comment" : "Quiz award: the correct answer that came in just before time ran out."
+      "comment" : "Quiz award: the correct answer that came in just before time ran out.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het dichtstbij"
+          }
+        }
+      }
     },
     "Coming up" : {
-      "comment" : "VoiceOver: read after a song in the party queue that is still to be played."
+      "comment" : "VoiceOver: read after a song in the party queue that is still to be played.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komt nog"
+          }
+        }
+      }
     },
     "Connect" : {
-      "comment" : "Button that connects to the server at the typed address."
+      "comment" : "Button that connects to the server at the typed address.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden"
+          }
+        }
+      }
     },
     "Connect to your Music Assistant server\nto use this Apple TV as a dashboard" : {
-      "comment" : "A dashboard is a full-screen display, e.g. of the song that is playing. Keep the line break."
+      "comment" : "A dashboard is a full-screen display, e.g. of the song that is playing. Keep the line break.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak verbinding met je Music Assistant-server\nom deze Apple TV als dashboard te gebruiken"
+          }
+        }
+      }
     },
     "Connecting" : {
-      "comment" : "Shown while the app connects to the server."
+      "comment" : "Shown while the app connects to the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden"
+          }
+        }
+      }
     },
     "Connecting to %@…" : {
-      "comment" : "%@ is the name of the server."
+      "comment" : "%@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinding maken met %@…"
+          }
+        }
+      }
     },
     "Correct answer" : {
-      "comment" : "VoiceOver: read after the answer option of the quiz that is correct."
+      "comment" : "VoiceOver: read after the answer option of the quiz that is correct.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juiste antwoord"
+          }
+        }
+      }
     },
     "Could not connect to the server" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er kon geen verbinding worden gemaakt met de server"
+          }
+        }
+      }
     },
     "Could not reach a Music Assistant server at this address" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er kon geen verbinding worden gemaakt met een Music Assistant-server op dit adres"
+          }
+        }
+      }
     },
     "Could not reach the Music Assistant server" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Music Assistant-server kon niet worden bereikt"
+          }
+        }
+      }
     },
     "Dismiss" : {
-      "comment" : "Button that closes an error message."
+      "comment" : "Button that closes an error message.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluiten"
+          }
+        }
+      }
     },
     "Enjoy the track!" : {
-      "comment" : "Shown in the quiz when the correct answer is on the screen. The track is the song of this round."
+      "comment" : "Shown in the quiz when the correct answer is on the screen. The track is the song of this round.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geniet van het nummer!"
+          }
+        }
+      }
     },
     "Enter a valid address such as 192.168.1.10:8095" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer een geldig adres in, bijvoorbeeld 192.168.1.10:8095"
+          }
+        }
+      }
     },
     "Everyone got it right!" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iedereen had het goed!"
+          }
+        }
+      }
     },
     "Exact spelling required" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De exacte spelling is vereist"
+          }
+        }
+      }
     },
     "Fastest answer" : {
-      "comment" : "Quiz award: the fastest correct answer."
+      "comment" : "Quiz award: the fastest correct answer.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snelste antwoord"
+          }
+        }
+      }
     },
     "Fastest: %@" : {
-      "comment" : "The person who was the first to answer this quiz round correctly. %@ is the name of the person."
+      "comment" : "The person who was the first to answer this quiz round correctly. %@ is the name of the person.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snelste: %@"
+          }
+        }
+      }
     },
     "Fetching lyrics…" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Songteksten ophalen..."
+          }
+        }
+      }
     },
     "Final results" : {
-      "comment" : "Under the countdown in the quiz: the time left until the final results."
+      "comment" : "Under the countdown in the quiz: the time left until the final results.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eindresultaten"
+          }
+        }
+      }
     },
     "Forward 15 seconds" : {
-      "comment" : "VoiceOver: button that jumps ahead 15 seconds in the song."
+      "comment" : "VoiceOver: button that jumps ahead 15 seconds in the song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spring 15 seconden vooruit"
+          }
+        }
+      }
     },
     "Game starts in %@" : {
-      "comment" : "The game is the Music Quiz. %@ is the time left, e.g. 25s or 1:05. VoiceOver reads it in full, e.g. \"25 seconds\"."
+      "comment" : "The game is the Music Quiz. %@ is the time left, e.g. 25s or 1:05. VoiceOver reads it in full, e.g. \"25 seconds\".",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het spel begint over %@"
+          }
+        }
+      }
     },
     "Getting the next game ready" : {
-      "comment" : "Shown at the top of the screen while a new quiz is made ready. A game is one complete quiz, from the first round to the final results."
+      "comment" : "Shown at the top of the screen while a new quiz is made ready. A game is one complete quiz, from the first round to the final results.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het volgende spel voorbereiden"
+          }
+        }
+      }
     },
     "Guess the Song" : {
-      "comment" : "Name of a game type of the Music Quiz: pick the title of the song that is playing."
+      "comment" : "Name of a game type of the Music Quiz: pick the title of the song that is playing.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raad het nummer"
+          }
+        }
+      }
     },
     "Guest boost" : {
-      "comment" : "VoiceOver: a song that a party guest boosted, so that it plays sooner. A noun."
+      "comment" : "VoiceOver: a song that a party guest boosted, so that it plays sooner. A noun.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boost van een gast"
+          }
+        }
+      }
     },
     "Guest request" : {
-      "comment" : "VoiceOver: a song that a party guest added to the queue. A noun."
+      "comment" : "VoiceOver: a song that a party guest added to the queue. A noun.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verzoek van een gast"
+          }
+        }
+      }
     },
     "Guests add songs from their phones" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gasten voegen nummers toe vanaf hun telefoon"
+          }
+        }
+      }
     },
     "Instrumental" : {
-      "comment" : "VoiceOver: read during a part of the song without singing."
+      "comment" : "VoiceOver: read during a part of the song without singing.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrumentaal"
+          }
+        }
+      }
     },
     "Join anytime" : {
-      "comment" : "Next to the QR code while the quiz is running: people can still join."
+      "comment" : "Next to the QR code while the quiz is running: people can still join.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je kunt op elk moment deelnemen"
+          }
+        }
+      }
     },
     "Leaderboard" : {
-      "comment" : "Heading of the list of people in the quiz, ordered by score."
+      "comment" : "Heading of the list of people in the quiz, ordered by score.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klassement"
+          }
+        }
+      }
     },
     "Listen closely" : {
-      "comment" : "Shown while a song plays in the quiz: an instruction to the people who play."
+      "comment" : "Shown while a song plays in the quiz: an instruction to the people who play.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luister goed"
+          }
+        }
+      }
     },
     "Listen to the song that's playing and pick the correct title from the options before time runs out." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luister naar het nummer dat wordt afgespeeld en kies de juiste titel uit de opties voordat de tijd om is."
+          }
+        }
+      }
     },
     "Listen to the song that's playing and type its title. More letters are revealed over time and small typos are fine, but the faster you guess, the more points you get." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luister naar het nummer dat wordt afgespeeld en typ de titel ervan in. Na verloop van tijd worden er meer letters onthuld en kleine typefoutjes zijn geen probleem, maar hoe sneller je het raadt, hoe meer punten je krijgt."
+          }
+        }
+      }
     },
     "Live" : {
-      "comment" : "Shown in place of the elapsed time for a live stream, such as a radio station."
+      "comment" : "Shown in place of the elapsed time for a live stream, such as a radio station.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
     },
     "Loading your selected music and creating the rounds. This may take a moment." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De door jou geselecteerde muziek wordt geladen en de rondes worden aangemaakt. Dit kan even duren."
+          }
+        }
+      }
     },
     "Longest streak" : {
-      "comment" : "Quiz award: the most correct answers in a row."
+      "comment" : "Quiz award: the most correct answers in a row.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langste reeks"
+          }
+        }
+      }
     },
     "Lyrics" : {
-      "comment" : "VoiceOver: name of the area that shows the lyrics of the current song."
+      "comment" : "VoiceOver: name of the area that shows the lyrics of the current song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Songtekst"
+          }
+        }
+      }
     },
     "Lyrics appear when the singing starts…" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De songtekst verschijnt zodra de zang begint…"
+          }
+        }
+      }
     },
     "Most correct" : {
-      "comment" : "Quiz award: the most correct answers."
+      "comment" : "Quiz award: the most correct answers.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meest correct"
+          }
+        }
+      }
     },
     "Music Assistant" : {
-      "comment" : "The name of the product; keep it as it is."
+      "comment" : "The name of the product; keep it as it is.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Music Assistant"
+          }
+        }
+      }
     },
     "Music Quiz" : {
-      "comment" : "Name of the quiz about music that people play together with their phones."
+      "comment" : "Name of the quiz about music that people play together with their phones.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muziekquiz"
+          }
+        }
+      }
     },
     "Music Timeline" : {
-      "comment" : "Name of a game type of the Music Quiz: put songs in the order of their release years."
+      "comment" : "Name of a game type of the Music Quiz: put songs in the order of their release years.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muziektijdlijn"
+          }
+        }
+      }
     },
     "Music Trivia" : {
-      "comment" : "Name of a game type of the Music Quiz: answer questions about music."
+      "comment" : "Name of a game type of the Music Quiz: answer questions about music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muziek Trivia"
+          }
+        }
+      }
     },
     "Name" : {
-      "comment" : "In the settings, before the name of the server."
+      "comment" : "In the settings, before the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naam"
+          }
+        }
+      }
     },
     "Name that track" : {
-      "comment" : "Shown while a song plays in the quiz: guess which song it is."
+      "comment" : "Shown while a song plays in the quiz: guess which song it is.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raad de titel van het nummer"
+          }
+        }
+      }
     },
     "Newer" : {
-      "comment" : "Above the timeline in the quiz, after an arrow to the right: newer songs."
+      "comment" : "Above the timeline in the quiz, after an arrow to the right: newer songs.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwer"
+          }
+        }
+      }
     },
     "Next" : {
-      "comment" : "VoiceOver: button that skips to the next song."
+      "comment" : "VoiceOver: button that skips to the next song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgende"
+          }
+        }
+      }
     },
     "Next round" : {
-      "comment" : "Under the countdown in the quiz: the time left until the next round."
+      "comment" : "Under the countdown in the quiz: the time left until the next round.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgende ronde"
+          }
+        }
+      }
     },
     "No lyrics for this song" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is geen songtekst voor dit nummer"
+          }
+        }
+      }
     },
     "No players yet" : {
-      "comment" : "Shown when the server has no players. A player is a speaker or other audio device."
+      "comment" : "Shown when the server has no players. A player is a speaker or other audio device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen spelers"
+          }
+        }
+      }
     },
     "No winner this time" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze keer geen winnaar"
+          }
+        }
+      }
     },
     "Nobody got it right this time" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze keer had niemand het goed"
+          }
+        }
+      }
     },
     "Not playing" : {
-      "comment" : "State of a speaker or other audio device: it is not playing any music."
+      "comment" : "State of a speaker or other audio device: it is not playing any music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt niet"
+          }
+        }
+      }
     },
     "Not supported" : {
-      "comment" : "Heading of a message: the app cannot show this screen or cannot work with this server."
+      "comment" : "Heading of a message: the app cannot show this screen or cannot work with this server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet ondersteund"
+          }
+        }
+      }
     },
     "Nothing playing" : {
-      "comment" : "Shown when the chosen speaker is not playing any music."
+      "comment" : "Shown when the chosen speaker is not playing any music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt niets af"
+          }
+        }
+      }
     },
     "Nothing playing right now" : {
-      "comment" : "Shown on the party screen when there are no songs."
+      "comment" : "Shown on the party screen when there are no songs.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er wordt nu niets afgespeeld"
+          }
+        }
+      }
     },
     "Now Playing" : {
-      "comment" : "VoiceOver: name of the screen that shows what a speaker is playing."
+      "comment" : "VoiceOver: name of the screen that shows what a speaker is playing.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt nu"
+          }
+        }
+      }
     },
     "Now playing" : {
-      "comment" : "Above the title of the current song on the party screen."
+      "comment" : "Above the title of the current song on the party screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt nu"
+          }
+        }
+      }
     },
     "OK" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oké"
+          }
+        }
+      }
     },
     "Older" : {
-      "comment" : "Above the timeline in the quiz, before an arrow to the right: older songs."
+      "comment" : "Above the timeline in the quiz, before an arrow to the right: older songs.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouder"
+          }
+        }
+      }
     },
     "Or enter an address" : {
-      "comment" : "Below the list of servers that were found. The address is the network address of a server."
+      "comment" : "Below the list of servers that were found. The address is the network address of a server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of voer een adres in"
+          }
+        }
+      }
     },
     "Other players" : {
-      "comment" : "Heading in the final results of the quiz: the people below the top three. Here a player is a person."
+      "comment" : "Heading in the final results of the quiz: the people below the top three. Here a player is a person.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere deelnemers"
+          }
+        }
+      }
     },
     "PARTY" : {
-      "comment" : "Small caption above the name of the party, in capitals."
+      "comment" : "Small caption above the name of the party, in capitals.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PARTY"
+          }
+        }
+      }
     },
     "Party" : {
-      "comment" : "Name of the party feature, in which guests add songs with their phones. Also the title of a party that has no name of its own."
+      "comment" : "Name of the party feature, in which guests add songs with their phones. Also the title of a party that has no name of its own.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Party"
+          }
+        }
+      }
     },
     "Password" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachtwoord"
+          }
+        }
+      }
     },
     "Pause" : {
-      "comment" : "VoiceOver: button that pauses the music."
+      "comment" : "VoiceOver: button that pauses the music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeren"
+          }
+        }
+      }
     },
     "Paused" : {
-      "comment" : "State of the music on a speaker or other audio device: it is paused."
+      "comment" : "State of the music on a speaker or other audio device: it is paused.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gepauzeerd"
+          }
+        }
+      }
     },
     "Pick a name" : {
-      "comment" : "Step 2 of joining the quiz: choose the name to play under."
+      "comment" : "Step 2 of joining the quiz: choose the name to play under.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een naam"
+          }
+        }
+      }
     },
     "Picked by %@" : {
-      "comment" : "VoiceOver: the people who chose this answer in the quiz. %@ stands for their names, e.g. \"Alice and Bob\"."
+      "comment" : "VoiceOver: the people who chose this answer in the quiz. %@ stands for their names, e.g. \"Alice and Bob\".",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gekozen door %@"
+          }
+        }
+      }
     },
     "Place the playing song on the timeline. Its details stay hidden until the reveal." : {
-      "comment" : "Rules of the quiz. The timeline shows songs in the order of their release years; the reveal is the moment the answer is shown."
+      "comment" : "Rules of the quiz. The timeline shows songs in the order of their release years; the reveal is the moment the answer is shown.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plaats het nummer dat wordt afgespeeld op de tijdlijn. De details ervan blijven verborgen totdat het wordt onthuld."
+          }
+        }
+      }
     },
     "Play" : {
-      "comment" : "VoiceOver: button that starts the music."
+      "comment" : "VoiceOver: button that starts the music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspelen"
+          }
+        }
+      }
     },
     "Play on your phone" : {
-      "comment" : "Step 3 of joining the quiz: play the quiz on a phone. This is not about playing music."
+      "comment" : "Step 3 of joining the quiz: play the quiz on a phone. This is not about playing music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speel op je telefoon"
+          }
+        }
+      }
     },
     "Play some music to get the party started" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet wat muziek op om het feest op gang te brengen"
+          }
+        }
+      }
     },
     "Playback position" : {
-      "comment" : "VoiceOver: name of the progress bar of the song."
+      "comment" : "VoiceOver: name of the progress bar of the song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspeelpositie"
+          }
+        }
+      }
     },
     "Played" : {
-      "comment" : "VoiceOver: read after a song in the party queue that has already been played."
+      "comment" : "VoiceOver: read after a song in the party queue that has already been played.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afgespeeld"
+          }
+        }
+      }
     },
     "Players" : {
-      "comment" : "Heading of the list of speakers. In Music Assistant a player is a speaker or other audio device."
+      "comment" : "Heading of the list of speakers. In Music Assistant a player is a speaker or other audio device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelers"
+          }
+        }
+      }
     },
     "Players you add in Music Assistant show up here." : {
-      "comment" : "A player is a speaker or other audio device."
+      "comment" : "A player is a speaker or other audio device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De spelers die je in Music Assistant toevoegt, worden hier weergegeven."
+          }
+        }
+      }
     },
     "Playing" : {
-      "comment" : "State of a speaker or other audio device: it is playing music."
+      "comment" : "State of a speaker or other audio device: it is playing music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt"
+          }
+        }
+      }
     },
     "Powered by Music Assistant" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mogelijk gemaakt door Music Assistant"
+          }
+        }
+      }
     },
     "Preparing your game" : {
-      "comment" : "Shown while a new quiz is made ready. A game is one complete quiz, from the first round to the final results."
+      "comment" : "Shown while a new quiz is made ready. A game is one complete quiz, from the first round to the final results.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je spel voorbereiden"
+          }
+        }
+      }
     },
     "Previous" : {
-      "comment" : "VoiceOver: button that goes back to the previous song."
+      "comment" : "VoiceOver: button that goes back to the previous song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorige"
+          }
+        }
+      }
     },
     "Privacy Policy" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacybeleid"
+          }
+        }
+      }
     },
     "QR code that opens the privacy policy" : {
-      "comment" : "VoiceOver: describes the QR code on the screen."
+      "comment" : "VoiceOver: describes the QR code on the screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-code waarmee je het privacybeleid kunt openen"
+          }
+        }
+      }
     },
     "QR code to join the party" : {
-      "comment" : "VoiceOver: describes the QR code on the screen."
+      "comment" : "VoiceOver: describes the QR code on the screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-code om mee te doen aan de party"
+          }
+        }
+      }
     },
     "QR code to join the quiz" : {
-      "comment" : "VoiceOver: describes the QR code on the screen."
+      "comment" : "VoiceOver: describes the QR code on the screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-code om mee te doen aan de quiz"
+          }
+        }
+      }
     },
     "Quiz finished" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiz afgelopen"
+          }
+        }
+      }
     },
     "Rank %lld" : {
-      "comment" : "VoiceOver: the place of a person in the quiz standings. %lld is the place; 1 is the best."
+      "comment" : "VoiceOver: the place of a person in the quiz standings. %lld is the place; 1 is the best.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positie %lld"
+          }
+        }
+      }
     },
     "Reconnecting" : {
-      "comment" : "Shown while the app restores a lost connection to the server."
+      "comment" : "Shown while the app restores a lost connection to the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opnieuw verbinden"
+          }
+        }
+      }
     },
     "Request" : {
-      "comment" : "Label on a song that a party guest added to the queue. A noun."
+      "comment" : "Label on a song that a party guest added to the queue. A noun.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verzoek"
+          }
+        }
+      }
     },
     "Round %lld / %lld" : {
       "comment" : "Progress of the quiz. %1$lld is the current round, %2$lld is the number of rounds.",
@@ -668,6 +1780,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Round %1$lld / %2$lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ronde %1$lld / %2$lld"
           }
         }
       }
@@ -680,53 +1798,176 @@
             "state" : "new",
             "value" : "Round %1$lld of %2$lld"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ronde %1$lld van de %2$lld"
+          }
         }
       }
     },
     "Scan" : {
-      "comment" : "Step 1 of joining the quiz: scan the QR code with a phone."
+      "comment" : "Step 1 of joining the quiz: scan the QR code with a phone.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        }
+      }
     },
     "Scan the code to add the first song" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan de code om het eerste nummer toe te voegen"
+          }
+        }
+      }
     },
     "Scan to join" : {
-      "comment" : "Under the QR code: scan it to join the quiz."
+      "comment" : "Under the QR code: scan it to join the quiz.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan om mee te doen"
+          }
+        }
+      }
     },
     "Scan to join the party" : {
-      "comment" : "Under the QR code on the party screen."
+      "comment" : "Under the QR code on the party screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan om mee te doen aan de party"
+          }
+        }
+      }
     },
     "Searching on your network…" : {
-      "comment" : "Shown while the app looks for Music Assistant servers."
+      "comment" : "Shown while the app looks for Music Assistant servers.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken op je netwerk…"
+          }
+        }
+      }
     },
     "Server" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server"
+          }
+        }
+      }
     },
     "Server address" : {
-      "comment" : "VoiceOver: name of the text field for the network address of the server."
+      "comment" : "VoiceOver: name of the text field for the network address of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveradres"
+          }
+        }
+      }
     },
     "Server: %@" : {
-      "comment" : "VoiceOver: %@ is the name of the server."
+      "comment" : "VoiceOver: %@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server: %@"
+          }
+        }
+      }
     },
     "Settings" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellingen"
+          }
+        }
+      }
     },
     "Show the quiz on the big screen" : {
-      "comment" : "What the Music Quiz button on the home screen does. The big screen is the TV."
+      "comment" : "What the Music Quiz button on the home screen does. The big screen is the TV.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon de quiz op het grote scherm"
+          }
+        }
+      }
     },
     "Sign In" : {
-      "comment" : "Button that signs in to the server."
+      "comment" : "Button that signs in to the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen"
+          }
+        }
+      }
     },
     "Sign Out" : {
-      "comment" : "Button that signs out of the server."
+      "comment" : "Button that signs out of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitloggen"
+          }
+        }
+      }
     },
     "Sign in to %@" : {
-      "comment" : "Heading of the sign-in form. %@ is the name of the server."
+      "comment" : "Heading of the sign-in form. %@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen bij %@"
+          }
+        }
+      }
     },
     "Sign out of %@?" : {
-      "comment" : "%@ is the name of the server."
+      "comment" : "%@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitloggen bij %@?"
+          }
+        }
+      }
     },
     "Signed in as" : {
-      "comment" : "In the settings, before the name of the user."
+      "comment" : "In the settings, before the name of the user.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingelogd als"
+          }
+        }
+      }
     },
     "Skip %lld/%lld" : {
       "comment" : "Label on the current song while party guests vote to skip it. %1$lld is the number of votes so far, %2$lld is the number of votes needed.",
@@ -736,83 +1977,282 @@
             "state" : "new",
             "value" : "Skip %1$lld/%2$lld"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overslaan %1$lld/%2$lld"
+          }
         }
       }
     },
     "Something went wrong" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is iets misgegaan."
+          }
+        }
+      }
     },
     "Stop" : {
-      "comment" : "VoiceOver: button that stops the music."
+      "comment" : "VoiceOver: button that stops the music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        }
+      }
     },
     "Stopped" : {
-      "comment" : "State of the music on a speaker or other audio device: it has stopped."
+      "comment" : "State of the music on a speaker or other audio device: it has stopped.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestopt"
+          }
+        }
+      }
     },
     "Swipe down to choose another player." : {
-      "comment" : "VoiceOver: how to use the remote. A player is a speaker or other audio device."
+      "comment" : "VoiceOver: how to use the remote. A player is a speaker or other audio device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veeg naar beneden om een andere speler te kiezen."
+          }
+        }
+      }
     },
     "Swipe up or click for the playback controls." : {
-      "comment" : "VoiceOver: how to use the remote. The playback controls are buttons such as Pause and Next."
+      "comment" : "VoiceOver: how to use the remote. The playback controls are buttons such as Pause and Next.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veeg omhoog of klik om de afspeelbediening te openen."
+          }
+        }
+      }
     },
     "Swipe up or click for the playback controls. Swipe down to choose another player." : {
-      "comment" : "VoiceOver: how to use the remote. A player is a speaker or other audio device."
+      "comment" : "VoiceOver: how to use the remote. A player is a speaker or other audio device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veeg omhoog of klik om de afspeelbediening te openen. Veeg omlaag om een andere speler te kiezen."
+          }
+        }
+      }
     },
     "The %@ dashboard is not available yet" : {
-      "comment" : "A dashboard is a full-screen display on the TV. %@ is its technical name, such as now_playing."
+      "comment" : "A dashboard is a full-screen display on the TV. %@ is its technical name, such as now_playing.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het %@-dashboard is nog niet beschikbaar"
+          }
+        }
+      }
     },
     "The Music Assistant server is too old for this app; please update it" : {
-      "comment" : "\"it\" is the server."
+      "comment" : "\"it\" is the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Music Assistant-server is te oud voor deze app; gelieve de server te updaten"
+          }
+        }
+      }
     },
     "The answer was" : {
-      "comment" : "Shown in the quiz above the correct answer, which follows on the next line."
+      "comment" : "Shown in the quiz above the correct answer, which follows on the next line.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het antwoord was"
+          }
+        }
+      }
     },
     "The app talks only to your own Music Assistant server. Scan the code with your phone to read the full privacy policy, or open this address:" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De app communiceert uitsluitend met je eigen Music Assistant-server. Scan de code met je telefoon om het volledige privacybeleid te lezen, of ga naar dit adres:"
+          }
+        }
+      }
     },
     "The server refused the sign-in. Try again, or sign out in Settings." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De server heeft de inlogpoging geweigerd. Probeer het nog eens, of log uit via Instellingen."
+          }
+        }
+      }
     },
     "The sign-in for %@ is no longer valid. Please sign in again." : {
-      "comment" : "%@ is the name of the server."
+      "comment" : "%@ is the name of the server.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De inlogsessie voor %@ is niet langer geldig. Probeer opnieuw in te loggen."
+          }
+        }
+      }
     },
     "This Apple TV also shows dashboards you cast from Music Assistant." : {
-      "comment" : "A dashboard is a full-screen display. To cast it is to send it to the TV from Music Assistant on another device."
+      "comment" : "A dashboard is a full-screen display. To cast it is to send it to the TV from Music Assistant on another device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze Apple TV geeft ook dashboards weer die je vanuit Music Assistant cast."
+          }
+        }
+      }
     },
     "This Apple TV forgets the server and your sign-in. You can then sign in again or choose another server." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze Apple TV verwijdert de server en je inloggegevens uit het geheugen. Je kunt vervolgens opnieuw inloggen of een andere server kiezen."
+          }
+        }
+      }
     },
     "This Music Assistant server is too old for this app" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze Music Assistant-server is te oud voor deze app"
+          }
+        }
+      }
     },
     "This app is too old for the Music Assistant server; please update it" : {
-      "comment" : "\"it\" is the app."
+      "comment" : "\"it\" is the app.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze app is te oud voor de Music Assistant-server; werk hem bij"
+          }
+        }
+      }
     },
     "This app is too old for this Music Assistant server" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze app is te oud voor deze Music Assistant-server"
+          }
+        }
+      }
     },
     "This round's song" : {
-      "comment" : "VoiceOver: read after the song on the timeline that this round of the quiz was about."
+      "comment" : "VoiceOver: read after the song on the timeline that this round of the quiz was about.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het nummer van deze ronde"
+          }
+        }
+      }
     },
     "Time left" : {
-      "comment" : "Under the countdown in the quiz: the time left to answer."
+      "comment" : "Under the countdown in the quiz: the time left to answer.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resterende tijd"
+          }
+        }
+      }
     },
     "Timeline, from older to newer" : {
-      "comment" : "VoiceOver: heading of the timeline in the quiz, which shows songs in the order of their release years."
+      "comment" : "VoiceOver: heading of the timeline in the quiz, which shows songs in the order of their release years.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tijdlijn, van oud naar nieuw"
+          }
+        }
+      }
     },
     "Title" : {
-      "comment" : "VoiceOver: the title of the song that people have to guess in the quiz."
+      "comment" : "VoiceOver: the title of the song that people have to guess in the quiz.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel"
+          }
+        }
+      }
     },
     "Title Reveal" : {
-      "comment" : "Name of a game type of the Music Quiz: guess a song title while its letters appear one by one."
+      "comment" : "Name of a game type of the Music Quiz: guess a song title while its letters appear one by one.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onthulling van de titel"
+          }
+        }
+      }
     },
     "To use another server, sign out and choose it on the next screen." : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je een andere server wilt gebruiken, log dan uit en selecteer deze op het volgende scherm."
+          }
+        }
+      }
     },
     "Try Again" : {
-      "comment" : "Button that tries to reach the server again after a problem."
+      "comment" : "Button that tries to reach the server again after a problem.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probeer opnieuw"
+          }
+        }
+      }
     },
     "Up Next" : {
-      "comment" : "Above the title of the song that plays after the current one."
+      "comment" : "Above the title of the song that plays after the current one.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hierna"
+          }
+        }
+      }
     },
     "Up to %lld typos allowed" : {
       "comment" : "How exactly the song title must be typed in the quiz. %lld is the number of typing mistakes that are still accepted.",
@@ -834,41 +2274,143 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tot %lld typefout toegestaan"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tot %lld typefouten toegestaan"
+                }
+              }
+            }
+          }
         }
       }
     },
     "Username" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruikersnaam"
+          }
+        }
+      }
     },
     "Version" : {
-      "comment" : "In the settings, before the version number of this app."
+      "comment" : "In the settings, before the version number of this app.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versie"
+          }
+        }
+      }
     },
     "Waiting for final results…" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op de definitieve resultaten..."
+          }
+        }
+      }
     },
     "Waiting for game to start…" : {
-      "comment" : "Shown when the countdown to the start of the quiz has ended. The game is the Music Quiz."
+      "comment" : "Shown when the countdown to the start of the quiz has ended. The game is the Music Quiz.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten tot het spel begint…"
+          }
+        }
+      }
     },
     "Waiting for next round…" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op de volgende ronde..."
+          }
+        }
+      }
     },
     "Waiting for players to join" : {
-      "comment" : "Shown before the quiz starts. Players are the people who will play the quiz."
+      "comment" : "Shown before the quiz starts. Players are the people who will play the quiz.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op deelnemers"
+          }
+        }
+      }
     },
     "Waiting for the host to start the quiz…" : {
-      "comment" : "The host is the person who runs the quiz."
+      "comment" : "The host is the person who runs the quiz.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten tot de organisator de quiz start…"
+          }
+        }
+      }
     },
     "Waiting for the quiz to start" : {
-
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten tot de quiz begint"
+          }
+        }
+      }
     },
     "With friends" : {
-      "comment" : "Heading on the home screen, above the buttons for the party and the quiz: things to do with friends."
+      "comment" : "Heading on the home screen, above the buttons for the party and the quiz: things to do with friends.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met vrienden"
+          }
+        }
+      }
     },
     "answered" : {
-      "comment" : "Under a count of people in the quiz, e.g. \"3 / 5 answered\". VoiceOver also reads it after the name of one person who has answered."
+      "comment" : "Under a count of people in the quiz, e.g. \"3 / 5 answered\". VoiceOver also reads it after the name of one person who has answered.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "beantwoord"
+          }
+        }
+      }
     },
     "blank" : {
-      "comment" : "VoiceOver: a hidden letter of a title"
+      "comment" : "VoiceOver: a hidden letter of a title",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leeg"
+          }
+        }
+      }
     },
     "contract version %lld is not supported (app supports %@)" : {
       "comment" : "The contract is the technical agreement on how the server opens this app. %1$lld is the version the server uses, %2$@ stands for the versions the app knows.",
@@ -878,11 +2420,25 @@
             "state" : "new",
             "value" : "contract version %1$lld is not supported (app supports %2$@)"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contractversie %1$lld wordt niet ondersteund (de app ondersteunt %2$@)"
+          }
         }
       }
     },
     "dashboard type '%@' is not supported by this app" : {
-      "comment" : "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know."
+      "comment" : "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "het dashboardtype '%@' wordt door deze app niet ondersteund"
+          }
+        }
+      }
     },
     "down %lld places" : {
       "comment" : "VoiceOver: a person moved down in the quiz standings. %lld is the number of places.",
@@ -904,20 +2460,70 @@
               }
             }
           }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld plek omlaag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld plekken omlaag"
+                }
+              }
+            }
+          }
         }
       }
     },
     "guessed" : {
-      "comment" : "Under a count of people in the quiz, e.g. \"3 / 5 guessed\". VoiceOver also reads it after the name of one person who has guessed the song title correctly."
+      "comment" : "Under a count of people in the quiz, e.g. \"3 / 5 guessed\". VoiceOver also reads it after the name of one person who has guessed the song title correctly.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geraden"
+          }
+        }
+      }
     },
     "host, host:port or https://…" : {
-      "comment" : "Example of what to type in the empty address field. The host is the network name or IP address of the server, not a person."
+      "comment" : "Example of what to type in the empty address field. The host is the network name or IP address of the server, not a person.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "host, host:poort of https://…"
+          }
+        }
+      }
     },
     "not yet" : {
-      "comment" : "VoiceOver: read after the name of a person who has not answered the quiz round yet."
+      "comment" : "VoiceOver: read after the name of a person who has not answered the quiz round yet.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nog niet"
+          }
+        }
+      }
     },
     "placed" : {
-      "comment" : "VoiceOver: read after the name of a person who has put the song on the timeline of the quiz but is not done with the round yet."
+      "comment" : "VoiceOver: read after the name of a person who has put the song on the timeline of the quiz but is not done with the round yet.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geplaatst"
+          }
+        }
+      }
     },
     "quiz.players" : {
       "comment" : "Heading of the list of people who joined the quiz. Here a player is a person.",
@@ -928,17 +2534,47 @@
             "state" : "new",
             "value" : "Players"
           }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deelnemers"
+          }
         }
       }
     },
     "remote-access dashboard URLs are not supported; the server must be reachable on the local network" : {
-      "comment" : "A dashboard is a full-screen display on the TV. Remote access is reaching the server over the internet."
+      "comment" : "A dashboard is a full-screen display on the TV. Remote access is reaching the server over the internet.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dashboard-URL's voor externe toegang worden niet ondersteund; de server moet bereikbaar zijn via het lokale netwerk"
+          }
+        }
+      }
     },
     "same place" : {
-      "comment" : "VoiceOver: a person kept the same place in the quiz standings."
+      "comment" : "VoiceOver: a person kept the same place in the quiz standings.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dezelfde plek"
+          }
+        }
+      }
     },
     "unknown dashboard type '%@'" : {
-      "comment" : "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know."
+      "comment" : "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "onbekend dashboardtype '%@'"
+          }
+        }
+      }
     },
     "up %lld places" : {
       "comment" : "VoiceOver: a person moved up in the quiz standings. %lld is the number of places.",
@@ -956,6 +2592,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "up %lld places"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld plek omhoog"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld plekken omhoog"
                 }
               }
             }
