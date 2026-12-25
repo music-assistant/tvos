@@ -148,9 +148,12 @@ struct NowPlayingView: View {
                 .font(.system(size: 90, weight: .light))
                 .foregroundStyle(.white.opacity(0.35))
                 .accessibilityHidden(true)
-            Text("Nothing playing")
-                .font(.title2)
-                .foregroundStyle(.white.opacity(0.55))
+            Text(
+                "Nothing playing",
+                comment: "Shown when the chosen speaker is not playing any music."
+            )
+            .font(.title2)
+            .foregroundStyle(.white.opacity(0.55))
             if let playerName = presentation.playerName {
                 Text(playerName)
                     .font(.title3)
@@ -247,10 +250,13 @@ struct NowPlayingView: View {
         HStack(spacing: 14) {
             upNextThumb
             VStack(alignment: .leading, spacing: 2) {
-                Text("Up Next")
-                    .font(.system(size: 18, weight: .semibold))
-                    .textCase(.uppercase)
-                    .foregroundStyle(.white.opacity(0.4))
+                Text(
+                    "Up Next",
+                    comment: "Above the title of the song that plays after the current one."
+                )
+                .font(.system(size: 18, weight: .semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.white.opacity(0.4))
                 Text(info.artistLine.map { "\($0) — \(info.title)" } ?? info.title)
                     .font(.system(size: 26))
                     .foregroundStyle(.white.opacity(0.6))
@@ -302,7 +308,10 @@ struct NowPlayingView: View {
                 }
                 HStack {
                     if presentation.hidesPosition {
-                        Text("Live")
+                        Text(
+                            "Live",
+                            comment: "Shown in place of the elapsed time for a live stream, such as a radio station."
+                        )
                     } else {
                         Text(Self.timestamp(elapsed ?? 0))
                     }
@@ -315,7 +324,12 @@ struct NowPlayingView: View {
                 .foregroundStyle(.white.opacity(0.55))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Playback position"))
+            .accessibilityLabel(
+                Text(
+                    "Playback position",
+                    comment: "VoiceOver: name of the progress bar of the song."
+                )
+            )
             .accessibilityValue(
                 presentation.hidesPosition
                     ? Text("Live")
@@ -350,9 +364,21 @@ struct NowPlayingView: View {
 
     private func stateLabel(_ state: PlaybackState) -> Text {
         switch state {
-        case .playing: Text("Playing")
-        case .paused: Text("Paused")
-        case .idle, .unknown: Text("Stopped")
+        case .playing:
+            Text(
+                "Playing",
+                comment: "State of a speaker or other audio device: it is playing music."
+            )
+        case .paused:
+            Text(
+                "Paused",
+                comment: "State of the music on a speaker or other audio device: it is paused."
+            )
+        case .idle, .unknown:
+            Text(
+                "Stopped",
+                comment: "State of the music on a speaker or other audio device: it has stopped."
+            )
         }
     }
 
@@ -413,7 +439,12 @@ struct NowPlayingView: View {
         Color.clear
             .contentShape(Rectangle())
             .focusable()
-            .accessibilityLabel(Text("Now Playing"))
+            .accessibilityLabel(
+                Text(
+                    "Now Playing",
+                    comment: "VoiceOver: name of the screen that shows what a speaker is playing."
+                )
+            )
             .accessibilityValue(
                 presentation.kind == .playing
                     ? Text(
@@ -439,9 +470,20 @@ struct NowPlayingView: View {
     private func ambientHint(controls: TransportCapabilities) -> Text {
         switch (controls.any, pickerEntries.count > 1) {
         case (true, true):
-            Text("Swipe up or click for the playback controls. Swipe down to choose another player.")
-        case (true, false): Text("Swipe up or click for the playback controls.")
-        case (false, true): Text("Swipe down to choose another player.")
+            Text(
+                "Swipe up or click for the playback controls. Swipe down to choose another player.",
+                comment: "VoiceOver: how to use the remote. A player is a speaker or other audio device."
+            )
+        case (true, false):
+            Text(
+                "Swipe up or click for the playback controls.",
+                comment: "VoiceOver: how to use the remote. The playback controls are buttons such as Pause and Next."
+            )
+        case (false, true):
+            Text(
+                "Swipe down to choose another player.",
+                comment: "VoiceOver: how to use the remote. A player is a speaker or other audio device."
+            )
         case (false, false): Text(verbatim: "")
         }
     }

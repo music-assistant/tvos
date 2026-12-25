@@ -82,10 +82,13 @@ struct UnsupportedView: View {
                 .font(.system(size: 80, weight: .light))
                 .foregroundStyle(.white.opacity(0.4))
                 .accessibilityHidden(true)
-            Text("Not supported")
-                .font(.title.bold())
-                .foregroundStyle(.white.opacity(0.9))
-                .accessibilityAddTraits(.isHeader)
+            Text(
+                "Not supported",
+                comment: "Heading of a message: the app cannot show this screen or cannot work with this server."
+            )
+            .font(.title.bold())
+            .foregroundStyle(.white.opacity(0.9))
+            .accessibilityAddTraits(.isHeader)
             Text(reason)
                 .font(.title3)
                 .foregroundStyle(.white.opacity(0.55))

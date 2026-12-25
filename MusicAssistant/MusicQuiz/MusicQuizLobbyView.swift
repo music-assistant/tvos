@@ -25,19 +25,44 @@ struct MusicQuizLobbyView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// Heading of the players, with a key of its own: elsewhere "Players" are speakers.
+    static let playersTitle = LocalizedStringResource(
+        "quiz.players",
+        defaultValue: "Players",
+        comment: "Heading of the list of people who joined the quiz. Here a player is a person."
+    )
+
     // MARK: - Private
 
     private func join(_ url: String) -> some View {
         VStack(spacing: 28) {
             QuizQRCode(content: url, side: 430)
                 .shadow(color: QuizPalette.accent.opacity(0.35), radius: 40)
-            Text("Scan to join")
+            Text("Scan to join", comment: "Under the QR code: scan it to join the quiz.")
                 .font(.system(size: 54, weight: .heavy))
                 .foregroundStyle(.white)
             HStack(spacing: 26) {
-                step(1, Text("Scan"))
-                step(2, Text("Pick a name"))
-                step(3, Text("Play on your phone"))
+                step(
+                    1,
+                    Text(
+                        "Scan",
+                        comment: "Step 1 of joining the quiz: scan the QR code with a phone."
+                    )
+                )
+                step(
+                    2,
+                    Text(
+                        "Pick a name",
+                        comment: "Step 2 of joining the quiz: choose the name to play under."
+                    )
+                )
+                step(
+                    3,
+                    Text(
+                        "Play on your phone",
+                        comment: "Step 3 of joining the quiz: play the quiz on a phone. This is not about playing music."
+                    )
+                )
             }
         }
         .accessibilityElement(children: .combine)
@@ -73,9 +98,19 @@ struct MusicQuizLobbyView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 14) {
-                chip(Text("\(model.roundCount) rounds"))
+                chip(
+                    Text(
+                        "\(model.roundCount) rounds",
+                        comment: "The length of the quiz. %lld is the number of rounds."
+                    )
+                )
                 if let seconds = model.state?.answerDuration {
-                    chip(Text("\(seconds) seconds to answer"))
+                    chip(
+                        Text(
+                            "\(seconds) seconds to answer",
+                            comment: "The time people get to answer in each round of the quiz. %lld is the number of seconds."
+                        )
+                    )
                 }
             }
         }
@@ -97,18 +132,26 @@ struct MusicQuizLobbyView: View {
         let names = model.lobbyPlayers
         return VStack(alignment: .leading, spacing: 22) {
             HStack(spacing: 12) {
-                Text("Players")
+                Text(Self.playersTitle)
                 Text("· \(names.count)").foregroundStyle(.white.opacity(0.5))
             }
             .font(.system(size: 38, weight: .bold))
             .foregroundStyle(.white)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(names.count) players"))
+            .accessibilityLabel(
+                Text(
+                    "\(names.count) players",
+                    comment: "VoiceOver: heading of the list of people who joined the quiz. %lld is how many people there are."
+                )
+            )
             .accessibilityAddTraits(.isHeader)
             if names.isEmpty {
-                Text("Waiting for the host to start the quiz…")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.white.opacity(0.6))
+                Text(
+                    "Waiting for the host to start the quiz…",
+                    comment: "The host is the person who runs the quiz."
+                )
+                .font(.system(size: 28))
+                .foregroundStyle(.white.opacity(0.6))
             } else {
                 ViewThatFits(in: .vertical) {
                     playerGrid(names, chip: .roomy)
@@ -159,7 +202,12 @@ struct MusicQuizLobbyView: View {
                     .frame(width: chip.avatar, height: chip.avatar)
                     .background(Circle().fill(.white.opacity(0.12)))
                     .frame(height: chip.size.height, alignment: .top)
-                    .accessibilityLabel(Text("\(hidden) more players"))
+                    .accessibilityLabel(
+                        Text(
+                            "\(hidden) more players",
+                            comment: "VoiceOver: players are the people who play the quiz. %lld is how many more there are than fit on the screen."
+                        )
+                    )
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.4), value: names)

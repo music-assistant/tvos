@@ -68,7 +68,7 @@ struct SettingsView: View {
                 Button {
                     confirmingSignOut = true
                 } label: {
-                    Text("Sign Out")
+                    Text("Sign Out", comment: "Button that signs out of the server.")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(SettingsRowButtonStyle())
@@ -135,7 +135,12 @@ struct PrivacyPolicyView: View {
                     .frame(width: 420, height: 420)
                     .padding(28)
                     .background(.white, in: RoundedRectangle(cornerRadius: 28))
-                    .accessibilityLabel(Text("QR code that opens the privacy policy"))
+                    .accessibilityLabel(
+                        Text(
+                            "QR code that opens the privacy policy",
+                            comment: "VoiceOver: describes the QR code on the screen."
+                        )
+                    )
             }
             VStack(alignment: .leading, spacing: 28) {
                 Text("Privacy Policy")

@@ -13,12 +13,13 @@
       }
     },
     "%@ seconds" : {
-
+      "comment" : "VoiceOver: the time a quiz answer took. %@ is the number of seconds, e.g. 2.1."
     },
     "%@ seconds to spare" : {
-
+      "comment" : "VoiceOver: the time that was left when a quiz answer came in. %@ is the number of seconds, e.g. 0.4."
     },
     "%@ tie for the win with %lld points" : {
+      "comment" : "%1$@ stands for the names of the people who won the quiz together, e.g. \"Alice and Bob\". %#@points@ stands for the number with its noun, e.g. \"30 points\", and must be kept as it is.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -51,6 +52,7 @@
       }
     },
     "%@ wins with %lld points" : {
+      "comment" : "%1$@ is the name of the person who won the quiz. %#@points@ stands for the number with its noun, e.g. \"30 points\", and must be kept as it is.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -83,10 +85,10 @@
       }
     },
     "%@s" : {
-
+      "comment" : "The time a quiz answer took, e.g. 2.1s. %@ is the number of seconds."
     },
     "%@s to spare" : {
-
+      "comment" : "The time that was left when a quiz answer came in, e.g. 0.4s to spare. %@ is the number of seconds."
     },
     "%lld" : {
       "shouldTranslate" : false
@@ -103,12 +105,13 @@
       "shouldTranslate" : false
     },
     "%lld correct" : {
-
+      "comment" : "Shown with the quiz award \"Most correct\". %lld is the number of correct answers."
     },
     "%lld in a row" : {
-
+      "comment" : "Shown with the quiz award \"Longest streak\". %lld is the number of correct answers in a row."
     },
     "%lld more players" : {
+      "comment" : "VoiceOver: players are the people who play the quiz. %lld is how many more there are than fit on the screen.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -131,6 +134,7 @@
       }
     },
     "%lld of %lld" : {
+      "comment" : "VoiceOver: progress of a quiz round, e.g. \"3 of 5\". %1$lld is how many people have answered, %2$lld is how many people play.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -141,6 +145,7 @@
       }
     },
     "%lld of %lld got it right" : {
+      "comment" : "%1$lld is how many people answered this quiz round correctly, %2$lld is how many people played it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -151,6 +156,7 @@
       }
     },
     "%lld of %lld hints revealed" : {
+      "comment" : "%1$lld is how many hints (letters of the song title) are shown so far. %#@hints@ stands for the total with its noun, e.g. \"5 hints\", and must be kept as it is.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -183,6 +189,7 @@
       }
     },
     "%lld of %lld skip votes" : {
+      "comment" : "VoiceOver: party guests vote to skip the current song. %1$lld is the number of votes so far, %2$lld is the number of votes needed.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -193,9 +200,10 @@
       }
     },
     "%lld placed" : {
-
+      "comment" : "%lld is how many people have put the song on the timeline of the quiz but are not done with the round yet."
     },
     "%lld players" : {
+      "comment" : "VoiceOver: heading of the list of people who joined the quiz. %lld is how many people there are.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -218,6 +226,7 @@
       }
     },
     "%lld points" : {
+      "comment" : "VoiceOver: the score of a person in the quiz. %lld is the number of points.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -240,6 +249,7 @@
       }
     },
     "%lld points this round" : {
+      "comment" : "VoiceOver: the score of a person in this round of the quiz. %lld is the number of points.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -262,6 +272,7 @@
       }
     },
     "%lld rounds" : {
+      "comment" : "The length of the quiz. %lld is the number of rounds.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -284,6 +295,7 @@
       }
     },
     "%lld rounds played" : {
+      "comment" : "Shown when the quiz is finished. %lld is the number of rounds.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -306,6 +318,7 @@
       }
     },
     "%lld seconds to answer" : {
+      "comment" : "The time people get to answer in each round of the quiz. %lld is the number of seconds.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -334,49 +347,49 @@
       "shouldTranslate" : false
     },
     "About" : {
-
+      "comment" : "Heading in the settings, above information about this app."
     },
     "Account" : {
 
     },
     "Address" : {
-
+      "comment" : "In the settings, before the network address of the server."
     },
     "Answer on your phone" : {
-
+      "comment" : "Instruction in the quiz: give your answer on your phone."
     },
     "Answer revealed!" : {
-
+      "comment" : "Shown in the quiz when the correct answer is on the screen."
     },
     "Answer trivia questions about music. Pick the answer you think is right before time runs out." : {
 
     },
     "Answers are open!" : {
-
+      "comment" : "Shown in the quiz from the moment people can answer."
     },
     "Ask the host to check which players this display may use." : {
-
+      "comment" : "The host is the person who runs the party. Players are speakers or other audio devices; this display is the TV."
     },
     "Back" : {
-
+      "comment" : "Button that returns to the list of servers."
     },
     "Back 15 seconds" : {
-
+      "comment" : "VoiceOver: button that jumps back 15 seconds in the song."
     },
     "Boost" : {
-
+      "comment" : "Label on a song that a party guest boosted, so that it plays sooner. A noun."
     },
     "Can't see the party player" : {
-
+      "comment" : "The party player is the speaker or other audio device that plays the music of the party."
     },
     "Cancel" : {
 
     },
     "Can’t reach %@" : {
-
+      "comment" : "%@ is the name of the server."
     },
     "Can’t sign in to %@" : {
-
+      "comment" : "%@ is the name of the server."
     },
     "Check that the server is running. The Apple TV keeps trying." : {
 
@@ -385,25 +398,25 @@
 
     },
     "Closest call" : {
-
+      "comment" : "Quiz award: the correct answer that came in just before time ran out."
     },
     "Coming up" : {
-
+      "comment" : "VoiceOver: read after a song in the party queue that is still to be played."
     },
     "Connect" : {
-
+      "comment" : "Button that connects to the server at the typed address."
     },
     "Connect to your Music Assistant server\nto use this Apple TV as a dashboard" : {
-
+      "comment" : "A dashboard is a full-screen display, e.g. of the song that is playing. Keep the line break."
     },
     "Connecting" : {
-
+      "comment" : "Shown while the app connects to the server."
     },
     "Connecting to %@…" : {
-
+      "comment" : "%@ is the name of the server."
     },
     "Correct answer" : {
-
+      "comment" : "VoiceOver: read after the answer option of the quiz that is correct."
     },
     "Could not connect to the server" : {
 
@@ -415,10 +428,10 @@
 
     },
     "Dismiss" : {
-
+      "comment" : "Button that closes an error message."
     },
     "Enjoy the track!" : {
-
+      "comment" : "Shown in the quiz when the correct answer is on the screen. The track is the song of this round."
     },
     "Enter a valid address such as 192.168.1.10:8095" : {
 
@@ -430,49 +443,49 @@
 
     },
     "Fastest answer" : {
-
+      "comment" : "Quiz award: the fastest correct answer."
     },
     "Fastest: %@" : {
-
+      "comment" : "The person who was the first to answer this quiz round correctly. %@ is the name of the person."
     },
     "Fetching lyrics…" : {
 
     },
     "Final results" : {
-
+      "comment" : "Under the countdown in the quiz: the time left until the final results."
     },
     "Forward 15 seconds" : {
-
+      "comment" : "VoiceOver: button that jumps ahead 15 seconds in the song."
     },
     "Game starts in %@" : {
-
+      "comment" : "%@ is the time left, e.g. 25s or 1:05. VoiceOver reads it in full, e.g. \"25 seconds\"."
     },
     "Getting the next game ready" : {
 
     },
     "Guess the Song" : {
-
+      "comment" : "Name of a game type of the Music Quiz: pick the title of the song that is playing."
     },
     "Guest boost" : {
-
+      "comment" : "VoiceOver: a song that a party guest boosted, so that it plays sooner. A noun."
     },
     "Guest request" : {
-
+      "comment" : "VoiceOver: a song that a party guest added to the queue. A noun."
     },
     "Guests add songs from their phones" : {
 
     },
     "Instrumental" : {
-
+      "comment" : "VoiceOver: read during a part of the song without singing."
     },
     "Join anytime" : {
-
+      "comment" : "Next to the QR code while the quiz is running: people can still join."
     },
     "Leaderboard" : {
-
+      "comment" : "Heading of the list of people in the quiz, ordered by score."
     },
     "Listen closely" : {
-
+      "comment" : "Shown while a song plays in the quiz: an instruction to the people who play."
     },
     "Listen to the song that's playing and pick the correct title from the options before time runs out." : {
 
@@ -481,55 +494,55 @@
 
     },
     "Live" : {
-
+      "comment" : "Shown in place of the elapsed time for a live stream, such as a radio station."
     },
     "Loading your selected music and creating the rounds. This may take a moment." : {
 
     },
     "Longest streak" : {
-
+      "comment" : "Quiz award: the most correct answers in a row."
     },
     "Lyrics" : {
-
+      "comment" : "VoiceOver: name of the area that shows the lyrics of the current song."
     },
     "Lyrics appear when the singing starts…" : {
 
     },
     "Most correct" : {
-
+      "comment" : "Quiz award: the most correct answers."
     },
     "Music Assistant" : {
-
+      "comment" : "The name of the product; keep it as it is."
     },
     "Music Quiz" : {
-
+      "comment" : "Name of the quiz about music that people play together with their phones."
     },
     "Music Timeline" : {
-
+      "comment" : "Name of a game type of the Music Quiz: put songs in the order of their release years."
     },
     "Music Trivia" : {
-
+      "comment" : "Name of a game type of the Music Quiz: answer questions about music."
     },
     "Name" : {
-
+      "comment" : "In the settings, before the name of the server."
     },
     "Name that track" : {
-
+      "comment" : "Shown while a song plays in the quiz: guess which song it is."
     },
     "Newer" : {
-
+      "comment" : "Above the timeline in the quiz, after an arrow to the right: newer songs."
     },
     "Next" : {
-
+      "comment" : "VoiceOver: button that skips to the next song."
     },
     "Next round" : {
-
+      "comment" : "Under the countdown in the quiz: the time left until the next round."
     },
     "No lyrics for this song" : {
 
     },
     "No players yet" : {
-
+      "comment" : "Shown when the server has no players. A player is a speaker or other audio device."
     },
     "No winner this time" : {
 
@@ -538,82 +551,82 @@
 
     },
     "Not playing" : {
-
+      "comment" : "State of a speaker or other audio device: it is not playing any music."
     },
     "Not supported" : {
-
+      "comment" : "Heading of a message: the app cannot show this screen or cannot work with this server."
     },
     "Nothing playing" : {
-
+      "comment" : "Shown when the chosen speaker is not playing any music."
     },
     "Nothing playing right now" : {
-
+      "comment" : "Shown on the party screen when there are no songs."
     },
     "Now Playing" : {
-
+      "comment" : "VoiceOver: name of the screen that shows what a speaker is playing."
     },
     "Now playing" : {
-
+      "comment" : "Above the title of the current song on the party screen."
     },
     "OK" : {
 
     },
     "Older" : {
-
+      "comment" : "Above the left side of the timeline in the quiz: older songs."
     },
     "Or enter an address" : {
-
+      "comment" : "Below the list of servers that were found. The address is the network address of a server."
     },
     "Other players" : {
-
+      "comment" : "Heading in the final results of the quiz: the people below the top three. Here a player is a person."
     },
     "PARTY" : {
-
+      "comment" : "Small caption above the name of the party, in capitals."
     },
     "Party" : {
-
+      "comment" : "Name of the party feature, in which guests add songs with their phones. Also the title of a party that has no name of its own."
     },
     "Password" : {
 
     },
     "Pause" : {
-
+      "comment" : "VoiceOver: button that pauses the music."
     },
     "Paused" : {
-
+      "comment" : "State of the music on a speaker or other audio device: it is paused."
     },
     "Pick a name" : {
-
+      "comment" : "Step 2 of joining the quiz: choose the name to play under."
     },
     "Picked by %@" : {
-
+      "comment" : "VoiceOver: the people who chose this answer in the quiz. %@ stands for their names, e.g. \"Alice and Bob\"."
     },
     "Place the playing song on the timeline. Its details stay hidden until the reveal." : {
-
+      "comment" : "Rules of the quiz. The timeline shows songs in the order of their release years; the reveal is the moment the answer is shown."
     },
     "Play" : {
-
+      "comment" : "VoiceOver: button that starts the music."
     },
     "Play on your phone" : {
-
+      "comment" : "Step 3 of joining the quiz: play the quiz on a phone. This is not about playing music."
     },
     "Play some music to get the party started" : {
 
     },
     "Playback position" : {
-
+      "comment" : "VoiceOver: name of the progress bar of the song."
     },
     "Played" : {
-
+      "comment" : "VoiceOver: read after a song in the party queue that has already been played."
     },
     "Players" : {
-
+      "comment" : "Heading of the list of speakers. In Music Assistant a player is a speaker or other audio device."
     },
     "Players you add in Music Assistant show up here." : {
-
+      "comment" : "A player is a speaker or other audio device."
     },
     "Playing" : {
-
+      "comment" : "State of a speaker or other audio device: it is playing music."
     },
     "Powered by Music Assistant" : {
 
@@ -622,33 +635,34 @@
 
     },
     "Previous" : {
-
+      "comment" : "VoiceOver: button that goes back to the previous song."
     },
     "Privacy Policy" : {
 
     },
     "QR code that opens the privacy policy" : {
-
+      "comment" : "VoiceOver: describes the QR code on the screen."
     },
     "QR code to join the party" : {
-
+      "comment" : "VoiceOver: describes the QR code on the screen."
     },
     "QR code to join the quiz" : {
-
+      "comment" : "VoiceOver: describes the QR code on the screen."
     },
     "Quiz finished" : {
 
     },
     "Rank %lld" : {
-
+      "comment" : "VoiceOver: the place of a person in the quiz standings. %lld is the place; 1 is the best."
     },
     "Reconnecting" : {
-
+      "comment" : "Shown while the app restores a lost connection to the server."
     },
     "Request" : {
-
+      "comment" : "Label on a song that a party guest added to the queue. A noun."
     },
     "Round %lld / %lld" : {
+      "comment" : "Progress of the quiz. %1$lld is the current round, %2$lld is the number of rounds.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -659,6 +673,7 @@
       }
     },
     "Round %lld of %lld" : {
+      "comment" : "VoiceOver: progress of the quiz. %1$lld is the current round, %2$lld is the number of rounds.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -669,51 +684,52 @@
       }
     },
     "Scan" : {
-
+      "comment" : "Step 1 of joining the quiz: scan the QR code with a phone."
     },
     "Scan the code to add the first song" : {
 
     },
     "Scan to join" : {
-
+      "comment" : "Under the QR code: scan it to join the quiz."
     },
     "Scan to join the party" : {
-
+      "comment" : "Under the QR code on the party screen."
     },
     "Searching on your network…" : {
-
+      "comment" : "Shown while the app looks for Music Assistant servers."
     },
     "Server" : {
 
     },
     "Server address" : {
-
+      "comment" : "VoiceOver: name of the text field for the network address of the server."
     },
     "Server: %@" : {
-
+      "comment" : "VoiceOver: %@ is the name of the server."
     },
     "Settings" : {
 
     },
     "Show the quiz on the big screen" : {
-
+      "comment" : "What the Music Quiz button on the home screen does. The big screen is the TV."
     },
     "Sign In" : {
-
+      "comment" : "Button that signs in to the server."
     },
     "Sign Out" : {
-
+      "comment" : "Button that signs out of the server."
     },
     "Sign in to %@" : {
-
+      "comment" : "Heading of the sign-in form. %@ is the name of the server."
     },
     "Sign out of %@?" : {
-
+      "comment" : "%@ is the name of the server."
     },
     "Signed in as" : {
-
+      "comment" : "In the settings, before the name of the user."
     },
     "Skip %lld/%lld" : {
+      "comment" : "Label on the current song while party guests vote to skip it. %1$lld is the number of votes so far, %2$lld is the number of votes needed.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -727,28 +743,28 @@
 
     },
     "Stop" : {
-
+      "comment" : "VoiceOver: button that stops the music."
     },
     "Stopped" : {
-
+      "comment" : "State of the music on a speaker or other audio device: it has stopped."
     },
     "Swipe down to choose another player." : {
-
+      "comment" : "VoiceOver: how to use the remote. A player is a speaker or other audio device."
     },
     "Swipe up or click for the playback controls." : {
-
+      "comment" : "VoiceOver: how to use the remote. The playback controls are buttons such as Pause and Next."
     },
     "Swipe up or click for the playback controls. Swipe down to choose another player." : {
-
+      "comment" : "VoiceOver: how to use the remote. A player is a speaker or other audio device."
     },
     "The %@ dashboard is not available yet" : {
-
+      "comment" : "A dashboard is a full-screen display on the TV. %@ is its technical name, such as now_playing."
     },
     "The Music Assistant server is too old for this app; please update it" : {
-
+      "comment" : "\"it\" is the server."
     },
     "The answer was" : {
-
+      "comment" : "Shown in the quiz above the correct answer, which follows on the next line."
     },
     "The app talks only to your own Music Assistant server. Scan the code with your phone to read the full privacy policy, or open this address:" : {
 
@@ -757,10 +773,10 @@
 
     },
     "The sign-in for %@ is no longer valid. Please sign in again." : {
-
+      "comment" : "%@ is the name of the server."
     },
     "This Apple TV also shows dashboards you cast from Music Assistant." : {
-
+      "comment" : "A dashboard is a full-screen display. To cast it is to send it to the TV from Music Assistant on another device."
     },
     "This Apple TV forgets the server and your sign-in. You can then sign in again or choose another server." : {
 
@@ -769,25 +785,25 @@
 
     },
     "This app is too old for the Music Assistant server; please update it" : {
-
+      "comment" : "\"it\" is the app."
     },
     "This app is too old for this Music Assistant server" : {
 
     },
     "This round's song" : {
-
+      "comment" : "VoiceOver: read after the song on the timeline that this round of the quiz was about."
     },
     "Time left" : {
-
+      "comment" : "Under the countdown in the quiz: the time left to answer."
     },
     "Timeline, from older to newer" : {
-
+      "comment" : "VoiceOver: heading of the timeline in the quiz, which shows songs in the order of their release years."
     },
     "Title" : {
-
+      "comment" : "VoiceOver: the title of the song that people have to guess in the quiz."
     },
     "Title Reveal" : {
-
+      "comment" : "Name of a game type of the Music Quiz: guess a song title while its letters appear one by one."
     },
     "To use another server, sign out and choose it on the next screen." : {
 
@@ -796,9 +812,10 @@
 
     },
     "Up Next" : {
-
+      "comment" : "Above the title of the song that plays after the current one."
     },
     "Up to %lld typos allowed" : {
+      "comment" : "How exactly the song title must be typed in the quiz. %lld is the number of typing mistakes that are still accepted.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -824,7 +841,7 @@
 
     },
     "Version" : {
-
+      "comment" : "In the settings, before the version number of this app."
     },
     "Waiting for final results…" : {
 
@@ -836,24 +853,25 @@
 
     },
     "Waiting for players to join" : {
-
+      "comment" : "Shown before the quiz starts. Players are the people who will play the quiz."
     },
     "Waiting for the host to start the quiz…" : {
-
+      "comment" : "The host is the person who runs the quiz."
     },
     "Waiting for the quiz to start" : {
 
     },
     "With friends" : {
-
+      "comment" : "Heading on the home screen, above the buttons for the party and the quiz: things to do with friends."
     },
     "answered" : {
-
+      "comment" : "Under a count of people in the quiz, e.g. \"3 / 5 answered\". VoiceOver also reads it after the name of one person who has answered."
     },
     "blank" : {
       "comment" : "VoiceOver: a hidden letter of a title"
     },
     "contract version %lld is not supported (app supports %@)" : {
+      "comment" : "The contract is the technical agreement on how the server opens this app. %1$lld is the version the server uses, %2$@ stands for the versions the app knows.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -864,9 +882,10 @@
       }
     },
     "dashboard type '%@' is not supported by this app" : {
-
+      "comment" : "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know."
     },
     "down %lld places" : {
+      "comment" : "VoiceOver: a person moved down in the quiz standings. %lld is the number of places.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -889,27 +908,40 @@
       }
     },
     "guessed" : {
-
+      "comment" : "Under a count of people in the quiz, e.g. \"3 / 5 guessed\". VoiceOver also reads it after the name of one person who has guessed the song title correctly."
     },
     "host, host:port or https://…" : {
-
+      "comment" : "Example of what to type in the empty address field. The host is the network name or IP address of the server, not a person."
     },
     "not yet" : {
-
+      "comment" : "VoiceOver: read after the name of a person who has not answered the quiz round yet."
     },
     "placed" : {
-
+      "comment" : "VoiceOver: read after the name of a person who has put the song on the timeline of the quiz but is not done with the round yet."
+    },
+    "quiz.players" : {
+      "comment" : "Heading of the list of people who joined the quiz. Here a player is a person.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Players"
+          }
+        }
+      }
     },
     "remote-access dashboard URLs are not supported; the server must be reachable on the local network" : {
-
+      "comment" : "A dashboard is a full-screen display on the TV. Remote access is reaching the server over the internet."
     },
     "same place" : {
-
+      "comment" : "VoiceOver: a person kept the same place in the quiz standings."
     },
     "unknown dashboard type '%@'" : {
-
+      "comment" : "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know."
     },
     "up %lld places" : {
+      "comment" : "VoiceOver: a person moved up in the quiz standings. %lld is the number of places.",
       "localizations" : {
         "en" : {
           "variations" : {

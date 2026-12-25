@@ -48,10 +48,13 @@ struct MusicQuizHeader: View {
             if let joinURL = model.lateJoinURL {
                 HStack(spacing: 16) {
                     QuizQRCode(content: joinURL, side: 108)
-                    Text("Join anytime")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 90, alignment: .leading)
+                    Text(
+                        "Join anytime",
+                        comment: "Next to the QR code while the quiz is running: people can still join."
+                    )
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(width: 90, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
                 // The address, for who cannot scan the code.
@@ -70,9 +73,26 @@ struct MusicQuizHeader: View {
         switch model.screen {
         case .waiting, .unknownPhase: Text("Music Quiz")
         case .preparing: Text("Getting the next game ready")
-        case .lobby: Text("Waiting for players to join")
-        case .answering: Text("Answers are open!")
-        case .reveal: model.game == .trivia ? Text("Answer revealed!") : Text("Enjoy the track!")
+        case .lobby:
+            Text(
+                "Waiting for players to join",
+                comment: "Shown before the quiz starts. Players are the people who will play the quiz."
+            )
+        case .answering:
+            Text(
+                "Answers are open!",
+                comment: "Shown in the quiz from the moment people can answer."
+            )
+        case .reveal:
+            model.game == .trivia
+                ? Text(
+                    "Answer revealed!",
+                    comment: "Shown in the quiz when the correct answer is on the screen."
+                )
+                : Text(
+                    "Enjoy the track!",
+                    comment: "Shown in the quiz when the correct answer is on the screen. The track is the song of this round."
+                )
         case .finished: Text("Quiz finished")
         }
     }
@@ -117,10 +137,21 @@ struct MusicQuizHeader: View {
             }
             Group {
                 if finished {
-                    Text("\(count) rounds played")
+                    Text(
+                        "\(count) rounds played",
+                        comment: "Shown when the quiz is finished. %lld is the number of rounds."
+                    )
                 } else {
-                    Text("Round \(index + 1) / \(count)")
-                        .accessibilityLabel(Text("Round \(index + 1) of \(count)"))
+                    Text(
+                        "Round \(index + 1) / \(count)",
+                        comment: "Progress of the quiz. %1$lld is the current round, %2$lld is the number of rounds."
+                    )
+                    .accessibilityLabel(
+                        Text(
+                            "Round \(index + 1) of \(count)",
+                            comment: "VoiceOver: progress of the quiz. %1$lld is the current round, %2$lld is the number of rounds."
+                        )
+                    )
                 }
             }
             .font(.system(size: 26, weight: .semibold).monospacedDigit())

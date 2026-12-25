@@ -95,7 +95,8 @@ public enum LaunchIntentParser {
                 .map(String.init).joined(separator: ",")
             return .unsupported(
                 reason: String(
-                    localized: "contract version \(version) is not supported (app supports \(supported))"
+                    localized: "contract version \(version) is not supported (app supports \(supported))",
+                    comment: "The contract is the technical agreement on how the server opens this app. %1$lld is the version the server uses, %2$@ stands for the versions the app knows."
                 )
             )
         }
@@ -104,7 +105,12 @@ public enum LaunchIntentParser {
             return .invalid(reason: "missing dashboard type")
         }
         guard let type = DashboardType(rawValue: typeRaw) else {
-            return .unsupported(reason: String(localized: "unknown dashboard type '\(typeRaw)'"))
+            return .unsupported(
+                reason: String(
+                    localized: "unknown dashboard type '\(typeRaw)'",
+                    comment: "A dashboard is a full-screen display on the TV. %@ is the technical name of one that the app does not know."
+                )
+            )
         }
 
         guard let dashboardId = params["dashboard_id"], !dashboardId.isEmpty else {
@@ -131,7 +137,8 @@ public enum LaunchIntentParser {
                     localized: """
                         remote-access dashboard URLs are not supported; \
                         the server must be reachable on the local network
-                        """
+                        """,
+                    comment: "A dashboard is a full-screen display on the TV. Remote access is reaching the server over the internet."
                 )
             )
         }

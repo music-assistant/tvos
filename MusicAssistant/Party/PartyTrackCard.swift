@@ -111,7 +111,15 @@ struct PartyTrackCard: View {
                         tint: tint
                     )
                     .accessibilityLabel(
-                        item.entry.isBoosted ? Text("Guest boost") : Text("Guest request")
+                        item.entry.isBoosted
+                            ? Text(
+                                "Guest boost",
+                                comment: "VoiceOver: a song that a party guest boosted, so that it plays sooner. A noun."
+                            )
+                            : Text(
+                                "Guest request",
+                                comment: "VoiceOver: a song that a party guest added to the queue. A noun."
+                            )
                     )
                 }
                 if let votes {
@@ -119,7 +127,12 @@ struct PartyTrackCard: View {
                         icon: "forward.fill", text: "Skip \(votes.count)/\(votes.required)",
                         tint: .red
                     )
-                    .accessibilityLabel(Text("\(votes.count) of \(votes.required) skip votes"))
+                    .accessibilityLabel(
+                        Text(
+                            "\(votes.count) of \(votes.required) skip votes",
+                            comment: "VoiceOver: party guests vote to skip the current song. %1$lld is the number of votes so far, %2$lld is the number of votes needed."
+                        )
+                    )
                 }
             }
         }
@@ -195,9 +208,17 @@ struct PartyTrackCard: View {
     /// Where the song stands in the queue, for VoiceOver; the current song says it in its label.
     private var roleText: Text {
         switch item.role {
-        case .previous: Text("Played")
+        case .previous:
+            Text(
+                "Played",
+                comment: "VoiceOver: read after a song in the party queue that has already been played."
+            )
         case .current: Text(verbatim: "")
-        case .next: Text("Coming up")
+        case .next:
+            Text(
+                "Coming up",
+                comment: "VoiceOver: read after a song in the party queue that is still to be played."
+            )
         }
     }
 

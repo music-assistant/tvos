@@ -33,11 +33,21 @@ struct MusicQuizRoundView: View {
         switch model.game {
         case .guessTheSong, .titleReveal:
             QuizListeningHero(
-                title: Text("Name that track"), subtitle: Text("Answer on your phone")
+                title: Text(
+                    "Name that track",
+                    comment: "Shown while a song plays in the quiz: guess which song it is."
+                ),
+                subtitle: Text(
+                    "Answer on your phone",
+                    comment: "Instruction in the quiz: give your answer on your phone."
+                )
             )
         case .musicTimeline:
             QuizListeningHero(
-                title: Text("Listen closely"),
+                title: Text(
+                    "Listen closely",
+                    comment: "Shown while a song plays in the quiz: an instruction to the people who play."
+                ),
                 subtitle: Text(
                     "Place the playing song on the timeline. Its details stay hidden until the reveal."
                 )
@@ -73,7 +83,15 @@ struct MusicQuizRoundView: View {
     }
 
     private var doneLabel: Text {
-        model.answerType == .hintText ? Text("guessed") : Text("answered")
+        model.answerType == .hintText
+            ? Text(
+                "guessed",
+                comment: "Under a count of people in the quiz, e.g. \"3 / 5 guessed\". VoiceOver also reads it after the name of one person who has guessed the song title correctly."
+            )
+            : Text(
+                "answered",
+                comment: "Under a count of people in the quiz, e.g. \"3 / 5 answered\". VoiceOver also reads it after the name of one person who has answered."
+            )
     }
 
     // MARK: - Reveal
@@ -87,7 +105,10 @@ struct MusicQuizRoundView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             QuizLeaderboard(
-                title: Text("Leaderboard"),
+                title: Text(
+                    "Leaderboard",
+                    comment: "Heading of the list of people in the quiz, ordered by score."
+                ),
                 standings: Array(model.standings.prefix(Self.visibleStandings)),
                 roundStats: true
             )
@@ -214,9 +235,12 @@ struct QuizTriviaRevealHero: View {
                     .lineLimit(compact ? 2 : 3)
                     .minimumScaleFactor(0.7)
             }
-            Text("The answer was")
-                .quizCaption()
-                .padding(.top, 12)
+            Text(
+                "The answer was",
+                comment: "Shown in the quiz above the correct answer, which follows on the next line."
+            )
+            .quizCaption()
+            .padding(.top, 12)
             Text(round.answerLabel ?? "—")
                 .font(.system(size: compact ? 48 : 66, weight: .heavy))
                 .foregroundStyle(.white)
@@ -287,7 +311,10 @@ struct QuizRoundResultText: View {
             } else if result.correct >= result.total {
                 Text("Everyone got it right!")
             } else {
-                Text("\(result.correct) of \(result.total) got it right")
+                Text(
+                    "\(result.correct) of \(result.total) got it right",
+                    comment: "%1$lld is how many people answered this quiz round correctly, %2$lld is how many people played it."
+                )
             }
         }
         .quizCaption()
@@ -303,17 +330,24 @@ struct QuizFastestPill: View {
             Image(systemName: "bolt.fill")
                 .foregroundStyle(QuizPalette.gold)
                 .accessibilityHidden(true)
-            Text("Fastest: \(fastest.name)")
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Text("\(fastest.seconds, format: .number.precision(.fractionLength(1)))s")
-                .foregroundStyle(QuizPalette.accent)
-                .monospacedDigit()
-                .accessibilityLabel(
-                    Text(
-                        "\(fastest.seconds, format: .number.precision(.fractionLength(1))) seconds"
-                    )
+            Text(
+                "Fastest: \(fastest.name)",
+                comment: "The person who was the first to answer this quiz round correctly. %@ is the name of the person."
+            )
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            Text(
+                "\(fastest.seconds, format: .number.precision(.fractionLength(1)))s",
+                comment: "The time a quiz answer took, e.g. 2.1s. %@ is the number of seconds."
+            )
+            .foregroundStyle(QuizPalette.accent)
+            .monospacedDigit()
+            .accessibilityLabel(
+                Text(
+                    "\(fastest.seconds, format: .number.precision(.fractionLength(1))) seconds",
+                    comment: "VoiceOver: the time a quiz answer took. %@ is the number of seconds, e.g. 2.1."
                 )
+            )
         }
         .font(.system(size: 28, weight: .semibold))
         .padding(.horizontal, 26)

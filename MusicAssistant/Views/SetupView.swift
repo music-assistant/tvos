@@ -62,14 +62,17 @@ struct SetupView: View {
                 .font(.system(size: 110, weight: .light))
                 .foregroundStyle(.white.opacity(0.5))
                 .accessibilityHidden(true)
-            Text("Music Assistant")
+            Text("Music Assistant", comment: "The name of the product; keep it as it is.")
                 .font(.largeTitle.bold())
                 .foregroundStyle(.white.opacity(0.9))
                 .accessibilityAddTraits(.isHeader)
-            Text("Connect to your Music Assistant server\nto use this Apple TV as a dashboard")
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.45))
-                .multilineTextAlignment(.center)
+            Text(
+                "Connect to your Music Assistant server\nto use this Apple TV as a dashboard",
+                comment: "A dashboard is a full-screen display, e.g. of the song that is playing. Keep the line break."
+            )
+            .font(.title3)
+            .foregroundStyle(.white.opacity(0.45))
+            .multilineTextAlignment(.center)
         }
     }
 
@@ -84,8 +87,11 @@ struct SetupView: View {
                 HStack(spacing: 14) {
                     ProgressView()
                         .accessibilityHidden(true)
-                    Text("Searching on your network…")
-                        .foregroundStyle(.white.opacity(0.5))
+                    Text(
+                        "Searching on your network…",
+                        comment: "Shown while the app looks for Music Assistant servers."
+                    )
+                    .foregroundStyle(.white.opacity(0.5))
                 }
             }
 
@@ -107,14 +113,22 @@ struct SetupView: View {
                 .disabled(server.url == nil || appState.setupBusy)
             }
 
-            Text("Or enter an address")
-                .font(.headline)
-                .foregroundStyle(.white.opacity(0.6))
+            Text(
+                "Or enter an address",
+                comment: "Below the list of servers that were found. The address is the network address of a server."
+            )
+            .font(.headline)
+            .foregroundStyle(.white.opacity(0.6))
             TextField("host, host:port or https://…", text: $manualAddress)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
                 .setupFieldOutline()
-                .accessibilityLabel(Text("Server address"))
+                .accessibilityLabel(
+                    Text(
+                        "Server address",
+                        comment: "VoiceOver: name of the text field for the network address of the server."
+                    )
+                )
                 .onSubmit(connect)
             Button("Connect", action: connect)
                 .disabled(manualAddress.isEmpty || appState.setupBusy)
@@ -132,10 +146,13 @@ struct SetupView: View {
 
     private var loginForm: some View {
         VStack(alignment: .leading, spacing: 30) {
-            Text("Sign in to \(appState.pendingServer?.name ?? "Music Assistant")")
-                .font(.title2.bold())
-                .foregroundStyle(.white.opacity(0.85))
-                .accessibilityAddTraits(.isHeader)
+            Text(
+                "Sign in to \(appState.pendingServer?.name ?? "Music Assistant")",
+                comment: "Heading of the sign-in form. %@ is the name of the server."
+            )
+            .font(.title2.bold())
+            .foregroundStyle(.white.opacity(0.85))
+            .accessibilityAddTraits(.isHeader)
 
             TextField("Username", text: $username)
                 .textContentType(.username)

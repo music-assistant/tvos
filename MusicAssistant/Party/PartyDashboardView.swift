@@ -55,7 +55,7 @@ struct PartyDashboardView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("PARTY")
+            Text("PARTY", comment: "Small caption above the name of the party, in capitals.")
                 .font(.system(size: 22, weight: .semibold))
                 .tracking(5)
                 .foregroundStyle(.white.opacity(0.45))
@@ -201,7 +201,12 @@ struct PartyJoinPanel: View {
                             .fill(.white)
                             .shadow(color: .black.opacity(0.45), radius: 40, y: 16)
                     }
-                    .accessibilityLabel(Text("QR code to join the party"))
+                    .accessibilityLabel(
+                        Text(
+                            "QR code to join the party",
+                            comment: "VoiceOver: describes the QR code on the screen."
+                        )
+                    )
             }
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Image(systemName: "qrcode.viewfinder")

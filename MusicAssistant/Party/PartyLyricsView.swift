@@ -93,7 +93,12 @@ private struct KaraokeLinesView: View {
                     lines(active: active, position: position)
                         .transition(.opacity)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text("Lyrics"))
+                        .accessibilityLabel(
+                            Text(
+                                "Lyrics",
+                                comment: "VoiceOver: name of the area that shows the lyrics of the current song."
+                            )
+                        )
                         .accessibilityValue(spokenLine(active: active))
                 }
             }
@@ -131,7 +136,12 @@ private struct KaraokeLinesView: View {
     private func spokenLine(active: Int?) -> Text {
         guard let active, lyrics.lines.indices.contains(active) else { return Text(verbatim: "") }
         let line = lyrics.lines[active]
-        return line.isBreak ? Text("Instrumental") : Text(verbatim: line.text)
+        return line.isBreak
+            ? Text(
+                "Instrumental",
+                comment: "VoiceOver: read during a part of the song without singing."
+            )
+            : Text(verbatim: line.text)
     }
 
     private func lines(active: Int?, position: Double) -> some View {

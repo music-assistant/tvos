@@ -19,4 +19,11 @@ struct LocalizationTests {
         #expect(String(localized: "\(name) wins with \(1) points") == "Alice wins with 1 point")
         #expect(String(localized: "\(name) wins with \(30) points") == "Alice wins with 30 points")
     }
+
+    @Test("the players of the quiz have a text of their own, apart from the speakers")
+    func quizPlayers() {
+        let title = MusicQuizLobbyView.playersTitle
+        #expect(title.key == "quiz.players")
+        #expect(String(localized: title) == "Players")
+    }
 }
