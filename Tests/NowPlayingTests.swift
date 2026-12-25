@@ -558,7 +558,7 @@ struct PaletteGradientTests {
             ([128, 128, 128], [160, 160, 160], [96, 96, 96]),
             ([0, 0, 0], [0, 0, 0], [0, 0, 0]),
             ([255, 255, 255], [255, 255, 255], [191, 191, 191]),
-        ]
+        ] as [([Int], [Int], [Int])]
     )
     func matchesWeb(base: [Int], top: [Int], bottom: [Int]) {
         func color(_ channels: [Int]) -> RGBColor {
