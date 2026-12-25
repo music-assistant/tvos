@@ -33,6 +33,7 @@ struct MusicQuizHeader: View {
                     phaseLabel
                         .quizCaption(size: 22)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
