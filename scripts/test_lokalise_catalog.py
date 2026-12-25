@@ -192,8 +192,30 @@ class MergeTests(unittest.TestCase):
             "other type in a plural form": ("%lld players", plural("%lld speler", "%@ spelers")),
             "other type at a position": ("%@ of %@", text("%2$@ van %1$lld")),
             "dropped": ("%@ of %@", text("%1$@")),
+            "renamed in every plural form": (
+                "%lld players", plural("{0} speler", "{0} spelers")
+            ),
+            "dropped from the general plural form": (
+                "%lld players", plural("één speler", "spelers")
+            ),
+            "dropped from a plural form for many": (
+                "%lld players",
+                {"variations": {"plural": {"many": text("spelers"), "other": text("%lld")}}},
+            ),
             "dropped substitution": (
                 "%@ wins with %lld points", points("%1$@ wint", "%arg punt", "%arg punten")
+            ),
+            "renamed substitution": (
+                "%@ wins with %lld points",
+                points("%1$@ wint met %#@punten@", "%arg punt", "%arg punten"),
+            ),
+            "renamed in every form of a substitution": (
+                "%@ wins with %lld points",
+                points("%1$@ wint met %#@points@", "{0} punt", "{0} punten"),
+            ),
+            "translated number of a substitution": (
+                "%@ wins with %lld points",
+                points("%1$@ wint met %#@points@", "%arg punt", "%aantal punten"),
             ),
             "other type in a substitution": (
                 "%@ wins with %lld points",

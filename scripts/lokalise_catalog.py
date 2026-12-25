@@ -180,11 +180,12 @@ def _is_complete(text, source):
 
 def _has_source_variables(text, source):
     """Return whether a whole translation has the same variables as its source text."""
-    # The "other" form always holds the number; any other form can say it in words ("one point").
     expected = _variables(_forms(source)["other"])
-    for value in _forms(text).values():
+    for form, value in _forms(text).items():
         variables = _variables(value)
-        if not variables <= expected or ("variations" not in text and variables != expected):
+        # Only a form for a single count can say its number in words, such as "one point".
+        in_words = form in ("zero", "one", "two")
+        if not variables <= expected or (variables != expected and not in_words):
             return False
     return all(
         _has_source_variables(item, source["substitutions"][name])
