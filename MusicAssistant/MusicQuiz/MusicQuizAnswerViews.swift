@@ -348,7 +348,7 @@ struct QuizTimelineStrip: View {
             HStack(spacing: 12) {
                 Text(
                     "Older",
-                    comment: "Above the left side of the timeline in the quiz: older songs."
+                    comment: "Above the timeline in the quiz, before an arrow to the right: older songs."
                 )
                 Image(systemName: "arrow.right")
                 Text(

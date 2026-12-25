@@ -72,7 +72,11 @@ struct MusicQuizHeader: View {
     private var phaseLabel: Text {
         switch model.screen {
         case .waiting, .unknownPhase: Text("Music Quiz")
-        case .preparing: Text("Getting the next game ready")
+        case .preparing:
+            Text(
+                "Getting the next game ready",
+                comment: "Shown at the top of the screen while a new quiz is made ready. A game is one complete quiz, from the first round to the final results."
+            )
         case .lobby:
             Text(
                 "Waiting for players to join",

@@ -222,9 +222,12 @@ struct MusicQuizPreparingView: View {
                 .scaleEffect(1.6)
                 .tint(QuizPalette.accent)
                 .accessibilityHidden(true)
-            Text("Preparing your game")
-                .font(.system(size: 56, weight: .heavy))
-                .foregroundStyle(.white)
+            Text(
+                "Preparing your game",
+                comment: "Shown while a new quiz is made ready. A game is one complete quiz, from the first round to the final results."
+            )
+            .font(.system(size: 56, weight: .heavy))
+            .foregroundStyle(.white)
             Text("Loading your selected music and creating the rounds. This may take a moment.")
                 .font(.system(size: 30))
                 .foregroundStyle(.white.opacity(0.65))

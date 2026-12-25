@@ -380,7 +380,7 @@
       "comment" : "Label on a song that a party guest boosted, so that it plays sooner. A noun."
     },
     "Can't see the party player" : {
-      "comment" : "The party player is the speaker or other audio device that plays the music of the party."
+      "comment" : "The party player is the speaker or other audio device that plays the music of the party. \"Can't see\" means that this TV has no access to it."
     },
     "Cancel" : {
 
@@ -458,10 +458,10 @@
       "comment" : "VoiceOver: button that jumps ahead 15 seconds in the song."
     },
     "Game starts in %@" : {
-      "comment" : "%@ is the time left, e.g. 25s or 1:05. VoiceOver reads it in full, e.g. \"25 seconds\"."
+      "comment" : "The game is the Music Quiz. %@ is the time left, e.g. 25s or 1:05. VoiceOver reads it in full, e.g. \"25 seconds\"."
     },
     "Getting the next game ready" : {
-
+      "comment" : "Shown at the top of the screen while a new quiz is made ready. A game is one complete quiz, from the first round to the final results."
     },
     "Guess the Song" : {
       "comment" : "Name of a game type of the Music Quiz: pick the title of the song that is playing."
@@ -572,7 +572,7 @@
 
     },
     "Older" : {
-      "comment" : "Above the left side of the timeline in the quiz: older songs."
+      "comment" : "Above the timeline in the quiz, before an arrow to the right: older songs."
     },
     "Or enter an address" : {
       "comment" : "Below the list of servers that were found. The address is the network address of a server."
@@ -632,7 +632,7 @@
 
     },
     "Preparing your game" : {
-
+      "comment" : "Shown while a new quiz is made ready. A game is one complete quiz, from the first round to the final results."
     },
     "Previous" : {
       "comment" : "VoiceOver: button that goes back to the previous song."
@@ -809,7 +809,7 @@
 
     },
     "Try Again" : {
-
+      "comment" : "Button that tries to reach the server again after a problem."
     },
     "Up Next" : {
       "comment" : "Above the title of the song that plays after the current one."
@@ -847,7 +847,7 @@
 
     },
     "Waiting for game to start…" : {
-
+      "comment" : "Shown when the countdown to the start of the quiz has ended. The game is the Music Quiz."
     },
     "Waiting for next round…" : {
 

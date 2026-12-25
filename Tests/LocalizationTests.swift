@@ -20,6 +20,7 @@ struct LocalizationTests {
         #expect(String(localized: "\(name) wins with \(30) points") == "Alice wins with 30 points")
     }
 
+    @MainActor
     @Test("the players of the quiz have a text of their own, apart from the speakers")
     func quizPlayers() {
         let title = MusicQuizLobbyView.playersTitle
