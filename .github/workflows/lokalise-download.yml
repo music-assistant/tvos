@@ -44,7 +44,9 @@ jobs:
             --unzip-to "${RUNNER_TEMP}"
 
       - name: Merge translations
-        run: python3 scripts/lokalise_catalog.py merge "${RUNNER_TEMP}/Localizable.xcstrings" MusicAssistant/Localizable.xcstrings
+        run: |
+          python3 scripts/lokalise_catalog.py merge "${RUNNER_TEMP}/Localizable.xcstrings" MusicAssistant/Localizable.xcstrings > "${RUNNER_TEMP}/merge.txt"
+          cat "${RUNNER_TEMP}/merge.txt"
 
       - name: Create Pull Request
         env:
@@ -60,6 +62,12 @@ jobs:
           else
             git commit -m 'Translations update'
             git push --set-upstream origin "${GITHUB_NEW_BRANCH_NAME}"
+            body="CI on this pull request waits for a maintainer to approve it. It builds the app with the new translations, so let it run before merging."
+            # Indented as a code block, so GitHub does not read the "@" of a variable as a mention.
+            refused="$(sed -n '/: the variables differ from the English text$/s/^/    /p' "${RUNNER_TEMP}/merge.txt")"
+            if [ -n "${refused}" ]; then
+              body+=$'\n\nThese translations are left out until they are corrected in Lokalise:\n\n'"${refused}"
+            fi
             gh pr create --base main --head "${GITHUB_NEW_BRANCH_NAME}" --title "Lokalise translations update" \
-              --body "CI on this pull request waits for a maintainer to approve it. It builds the app with the new translations, so let it run before merging."
+              --body "${body}"
           fi

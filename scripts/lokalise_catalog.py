@@ -10,8 +10,15 @@ Usage:
 
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
+
+# A literal percent sign, a name (`%arg`, `%#@name@`) or a printf specifier with its position.
+_SPECIFIER = re.compile(
+    r"%(?:%|(arg|#@[^@]+@)"
+    r"|(?:(\d+)\$)?([-+ #0']*[\d*]*(?:\.[\d*]*)?(?:hh?|ll?|[qLztj])?[a-zA-Z@]))"
+)
 
 
 def main():
@@ -34,9 +41,13 @@ def main():
         _write(args.output, upload)
         print(f"{len(upload['strings'])} source strings")
     elif args.command == "merge":
-        catalog = merge_translations(_read(args.catalog), _read(args.download))
-        _write(args.catalog, catalog)
-        print(_summary(catalog))
+        catalog, download = _read(args.catalog), _read(args.download)
+        merged = merge_translations(catalog, download)
+        _write(args.catalog, merged)
+        print(_summary(merged))
+        for code, key in refused_translations(catalog, download):
+            name = json.dumps(key, ensure_ascii=False)
+            print(f"{code}: {name}: the variables differ from the English text")
     else:
         names = {key["key_name"]["ios"] for path in args.keys for key in _read(path)["keys"]}
         print(len(stale_keys(_read(args.source), names)), len(names))
@@ -65,19 +76,18 @@ def merge_translations(catalog, download):
     The source language and the set of strings stay as they are in the catalog. A
     translation that is not in the download, or that is only partly done there, is
     left out, and so is every translation of a string that is not sent to Lokalise.
+    A translation whose variables do not fit the source text is left out as well, see
+    `refused_translations`.
     """
     language = catalog["sourceLanguage"]
     strings = {}
     for key, entry in catalog["strings"].items():
         ours = entry.get("localizations", {})
-        theirs = {}
-        if _is_translatable(entry):
-            theirs = download["strings"].get(key, {}).get("localizations", {})
         source = _source_text(key, entry, language)
         merged = {
-            code: _translated(text)
-            for code, text in theirs.items()
-            if code != language and _is_complete(text, source)
+            code: text
+            for code, text in _complete_translations(key, entry, download, language).items()
+            if _has_source_variables(text, source)
         }
         if language in ours:
             merged[language] = ours[language]
@@ -87,6 +97,17 @@ def merge_translations(catalog, download):
         # Xcode sorts the properties of an entry by name.
         strings[key] = dict(sorted(entry.items()))
     return {**catalog, "strings": strings}
+
+
+def refused_translations(catalog, download):
+    """Return the sorted language and key of each translation refused for its variables."""
+    language = catalog["sourceLanguage"]
+    return sorted(
+        (code, key)
+        for key, entry in catalog["strings"].items()
+        for code, text in _complete_translations(key, entry, download, language).items()
+        if not _has_source_variables(text, _source_text(key, entry, language))
+    )
 
 
 def stale_keys(source, names):
@@ -132,6 +153,20 @@ def _key_names(source):
     return names
 
 
+def _complete_translations(key, entry, download, language):
+    """Return the downloaded translations of a string that are whole, by language."""
+    if not _is_translatable(entry):
+        return {}
+    source = _source_text(key, entry, language)
+    strip = all(value == value.strip() for value in _texts(source))
+    translations = {
+        code: _translated(text, strip)
+        for code, text in download["strings"].get(key, {}).get("localizations", {}).items()
+        if code != language
+    }
+    return {code: text for code, text in translations.items() if _is_complete(text, source)}
+
+
 def _is_complete(text, source):
     """Return whether a translation has a text, the source's substitutions and nothing empty."""
     # Lokalise holds a substitution as a string of its own, so one half can arrive without
@@ -143,6 +178,41 @@ def _is_complete(text, source):
     )
 
 
+def _has_source_variables(text, source):
+    """Return whether a whole translation has the same variables as its source text."""
+    # The "other" form always holds the number; any other form can say it in words ("one point").
+    expected = _variables(_forms(source)["other"])
+    for value in _forms(text).values():
+        variables = _variables(value)
+        if not variables <= expected or ("variations" not in text and variables != expected):
+            return False
+    return all(
+        _has_source_variables(item, source["substitutions"][name])
+        for name, item in text.get("substitutions", {}).items()
+    )
+
+
+def _forms(localization):
+    """Return the text of each plural form; a text without plural forms counts as "other"."""
+    forms = localization.get("variations", {}).get("plural", {"other": localization})
+    return {form: item["stringUnit"]["value"] for form, item in forms.items()}
+
+
+def _variables(value):
+    """Return the variables in a text, each as its argument number and its specifier."""
+    variables = set()
+    unnumbered = 0
+    for name, position, specifier in _SPECIFIER.findall(value):
+        if name:
+            # The catalog holds the argument number of a substitution next to its plural forms.
+            variables.add((None, name))
+        elif specifier:
+            if not position:
+                unnumbered += 1
+            variables.add((int(position or unnumbered), specifier))
+    return variables
+
+
 def _texts(node):
     """Yield every text in the localization."""
     for name, item in node.items():
@@ -152,14 +222,18 @@ def _texts(node):
             yield item
 
 
-def _translated(node):
-    """Return the localization as Xcode writes it, with every state set to translated."""
+def _translated(node, strip):
+    """
+    Return the localization as Xcode writes it, with every state set to translated.
+
+    With `strip`, its texts lose the whitespace at their start and end.
+    """
     # Lokalise can return a translation with the state of its source text, such as "new",
     # and lists plural forms by count, where Xcode sorts every property by name.
     if not isinstance(node, dict):
-        return node
+        return node.strip() if strip and isinstance(node, str) else node
     return {
-        name: "translated" if name == "state" else _translated(item)
+        name: "translated" if name == "state" else _translated(item, strip)
         for name, item in sorted(node.items())
     }
 

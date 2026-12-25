@@ -185,6 +185,94 @@ class MergeTests(unittest.TestCase):
                 self.assertNotIn("nl", merged["strings"][key]["localizations"])
         self.assertIn("nl", merged["strings"]["Back"]["localizations"])
 
+    def test_leaves_out_a_translation_with_other_variables(self):
+        cases = {
+            "renamed": ("%lld correct", text("{0} goed")),
+            "other type": ("%lld correct", text("%@ goed")),
+            "other type in a plural form": ("%lld players", plural("%lld speler", "%@ spelers")),
+            "other type at a position": ("%@ of %@", text("%2$@ van %1$lld")),
+            "dropped": ("%@ of %@", text("%1$@")),
+            "dropped substitution": (
+                "%@ wins with %lld points", points("%1$@ wint", "%arg punt", "%arg punten")
+            ),
+            "other type in a substitution": (
+                "%@ wins with %lld points",
+                points("%1$@ wint met %#@points@", "%arg punt", "%lld punten"),
+            ),
+            "stray percent sign": ("%lld correct", text("%lld goed, 100% ok")),
+        }
+        for name, (key, dutch) in cases.items():
+            with self.subTest(name):
+                catalog, translations = repo_catalog(), download(nl={key: dutch})
+                merged = lokalise_catalog.merge_translations(catalog, translations)
+                self.assertNotIn("nl", merged["strings"][key].get("localizations", {}))
+                self.assertEqual(
+                    lokalise_catalog.refused_translations(catalog, translations), [("nl", key)]
+                )
+
+    def test_keeps_a_translation_with_the_same_variables(self):
+        cases = {
+            "reordered": ("%@ of %@", text("%2$@, daarvan %1$@")),
+            "without positions": ("%@ of %@", text("%@ van %@")),
+            "literal percent sign": ("%lld correct", text("%lld goed, 100%% ok")),
+            "plural form without its number": (
+                "%lld players", plural("één speler", "%lld spelers")
+            ),
+            "reordered substitution without its number": (
+                "%@ wins with %lld points",
+                points("%#@points@ voor %1$@", "één punt", "%arg punten"),
+            ),
+        }
+        for name, (key, dutch) in cases.items():
+            with self.subTest(name):
+                catalog, translations = repo_catalog(), download(nl={key: dutch})
+                merged = lokalise_catalog.merge_translations(catalog, translations)
+                localizations = merged["strings"][key].get("localizations", {})
+                self.assertEqual(localizations.get("nl"), dutch)
+                self.assertEqual(
+                    lokalise_catalog.refused_translations(catalog, translations), []
+                )
+
+    def test_keeps_a_number_in_a_form_that_the_source_says_in_words(self):
+        catalog = repo_catalog()
+        catalog["strings"]["%lld players"]["localizations"]["en"] = plural(
+            "One player", "%lld players"
+        )
+        russian = {"%lld players": plural("%lld игрок", "%lld игроков")}
+        merged = lokalise_catalog.merge_translations(catalog, download(ru=russian))
+        self.assertEqual(
+            merged["strings"]["%lld players"]["localizations"]["ru"], russian["%lld players"]
+        )
+
+    def test_strips_whitespace_that_the_source_text_does_not_have(self):
+        spaced = {
+            "Back": text(" Terug\n"),
+            "%lld players": plural(" %lld speler", " %lld spelers"),
+            "%@ wins with %lld points": points(
+                " %1$@ wint met %#@points@", " %arg punt", " %arg punten"
+            ),
+        }
+        stripped = {
+            "Back": text("Terug"),
+            "%lld players": plural("%lld speler", "%lld spelers"),
+            "%@ wins with %lld points": points(
+                "%1$@ wint met %#@points@", "%arg punt", "%arg punten"
+            ),
+        }
+        merged = lokalise_catalog.merge_translations(repo_catalog(), download(nl=spaced))
+        for key, dutch in stripped.items():
+            with self.subTest(key):
+                self.assertEqual(merged["strings"][key]["localizations"]["nl"], dutch)
+
+    def test_keeps_whitespace_when_the_source_text_has_it(self):
+        catalog = repo_catalog()
+        catalog["strings"].update({" and ": {}, "by ": {}})
+        dutch = {" and ": text(" en "), "by ": text("door ")}
+        merged = lokalise_catalog.merge_translations(catalog, download(nl=dutch))
+        for key, localization in dutch.items():
+            with self.subTest(key):
+                self.assertEqual(merged["strings"][key]["localizations"], {"nl": localization})
+
     def test_writes_plural_forms_in_xcode_order(self):
         forms = {form: text(f"%lld {form}") for form in ("one", "few", "many", "other")}
         merged = lokalise_catalog.merge_translations(
@@ -262,6 +350,20 @@ class CommandTests(unittest.TestCase):
             self.run_command("merge", self.other, self.catalog), "Translated strings: de 1, nl 2\n"
         )
         self.assertIn("Zurück", self.catalog.read_text(encoding="utf-8"))
+
+    def test_merge_reports_the_translations_with_other_variables(self):
+        self.catalog.write_text(json.dumps(repo_catalog()), encoding="utf-8")
+        dutch = {
+            "Back": text("Terug"),
+            "%@ of %@": text("{0} van {1}"),
+            "%lld players": plural("%lld speler", ""),
+        }
+        self.other.write_text(json.dumps(download(nl=dutch)), encoding="utf-8")
+        self.assertEqual(
+            self.run_command("merge", self.other, self.catalog),
+            "Translated strings: nl 1\n"
+            'nl: "%@ of %@": the variables differ from the English text\n',
+        )
 
     def test_source_writes_the_upload(self):
         self.catalog.write_text(json.dumps(repo_catalog()), encoding="utf-8")
