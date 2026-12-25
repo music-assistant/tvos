@@ -2,7 +2,7 @@
 # Screenshot every screen-gallery scene (or the given ones) in a tvOS simulator.
 #
 # Usage: scripts/gallery-screenshots.sh [--device <udid-or-name>] [--out <dir>]
-#                                       [--wait <seconds>] [scene ...]
+#                                       [--wait <seconds>] [--locale <id>] [scene ...]
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,6 +12,8 @@ device=""
 out="$root/build/gallery-screenshots"
 # Time from launch to screenshot: covers app start, artwork load and fade-in.
 wait_seconds=4
+# Language and region of the screenshots, whatever the simulator is set to.
+locale="en_US"
 scenes=()
 
 usage() {
@@ -23,6 +25,7 @@ while [[ $# -gt 0 ]]; do
         --device) device="${2:?--device needs a value}"; shift 2 ;;
         --out) out="${2:?--out needs a value}"; shift 2 ;;
         --wait) wait_seconds="${2:?--wait needs a value}"; shift 2 ;;
+        --locale) locale="${2:?--locale needs a value}"; shift 2 ;;
         -h | --help) usage; exit 0 ;;
         -*) echo "error: unknown option $1" >&2; usage >&2; exit 64 ;;
         *) scenes+=("$1"); shift ;;
@@ -103,9 +106,8 @@ failed=()
 pid=""
 for scene in "${scenes[@]}"; do
     stop_app
-    # US English, whatever the language and region of the simulator.
     if ! launched="$(xcrun simctl launch --terminate-running-process "$udid" "$bundle_id" \
-        --gallery "$scene" -AppleLanguages "(en)" -AppleLocale en_US 2>&1)"; then
+        --gallery "$scene" -AppleLanguages "(${locale//_/-})" -AppleLocale "$locale" 2>&1)"; then
         echo "error: $scene failed to launch: $launched" >&2
         failed+=("$scene")
         continue
