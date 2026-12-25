@@ -78,8 +78,8 @@ Debug builds can start straight into any screen with canned data and generated a
 # one scene in the installed Debug app (--gallery-list prints the scene names)
 xcrun simctl launch --terminate-running-process booted io.music-assistant.tvos --gallery now-playing
 
-# a PNG per scene (default: all); device defaults to a booted or the first tvOS simulator,
-# the language to US English (--locale nl_NL shows the Dutch translation)
+# a PNG per scene (default: all) on a booted or the first tvOS simulator, in US English;
+# --locale nl_NL shoots the Dutch translation
 scripts/gallery-screenshots.sh [--device <udid-or-name>] [--out <dir>] [--wait <seconds>] [--locale <id>] [scene ...]
 ```
 
