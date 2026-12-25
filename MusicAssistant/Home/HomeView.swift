@@ -111,16 +111,24 @@ struct HomeView: View {
                         .font(.system(size: 26, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
-                        .accessibilityLabel(Text("Server: \(subtitle)"))
+                        .accessibilityLabel(
+                            Text(
+                                "Server: \(subtitle)",
+                                comment: "VoiceOver: %@ is the name of the server."
+                            )
+                        )
                 }
             }
             if home.connection == .reconnecting {
                 HStack(spacing: 12) {
                     ProgressView()
                         .scaleEffect(0.7)
-                    Text("Reconnecting")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.75))
+                    Text(
+                        "Reconnecting",
+                        comment: "Shown while the app restores a lost connection to the server."
+                    )
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.75))
                 }
                 .padding(.leading, 14)
                 .padding(.trailing, 22)
@@ -343,7 +351,10 @@ struct HomeView: View {
         HStack(spacing: 14) {
             Image(systemName: "airplay.video")
                 .accessibilityHidden(true)
-            Text("This Apple TV also shows dashboards you cast from Music Assistant.")
+            Text(
+                "This Apple TV also shows dashboards you cast from Music Assistant.",
+                comment: "A dashboard is a full-screen display. To cast it is to send it to the TV from Music Assistant on another device."
+            )
         }
         .font(.system(size: 24))
         .foregroundStyle(.white.opacity(0.4))
@@ -454,7 +465,11 @@ struct PlayerCard: View {
         if isActive { return Text(verbatim: entry.title ?? "") }
         switch entry.playbackState {
         case .playing, .paused: return Text(verbatim: " ")
-        case .idle, .unknown: return Text("Not playing")
+        case .idle, .unknown:
+            return Text(
+                "Not playing",
+                comment: "State of a speaker or other audio device: it is not playing any music."
+            )
         }
     }
 

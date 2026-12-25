@@ -144,7 +144,10 @@ final class AppState: DashboardRouterDelegate {
         guard let session else { return }
         if type == .nowPlaying, playerId == nil {
             routerEnterUnsupported(
-                reason: String(localized: "The \(type.rawValue) dashboard is not available yet")
+                reason: String(
+                    localized: "The \(type.rawValue) dashboard is not available yet",
+                    comment: "A dashboard is a full-screen display on the TV. %@ is its technical name, such as now_playing."
+                )
             )
             return
         }
@@ -244,7 +247,8 @@ final class AppState: DashboardRouterDelegate {
             else { return }
             signOut()
             setupError = String(
-                localized: "The sign-in for \(server.name) is no longer valid. Please sign in again."
+                localized: "The sign-in for \(server.name) is no longer valid. Please sign in again.",
+                comment: "%@ is the name of the server."
             )
         case .connecting, .reconnecting, .stopped(.requested):
             break
@@ -838,11 +842,13 @@ final class AppState: DashboardRouterDelegate {
             nil
         case .serverTooOld:
             String(
-                localized: "The Music Assistant server is too old for this app; please update it"
+                localized: "The Music Assistant server is too old for this app; please update it",
+                comment: "\"it\" is the server."
             )
         case .appTooOld:
             String(
-                localized: "This app is too old for the Music Assistant server; please update it"
+                localized: "This app is too old for the Music Assistant server; please update it",
+                comment: "\"it\" is the app."
             )
         }
     }

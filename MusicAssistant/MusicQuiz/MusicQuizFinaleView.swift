@@ -36,7 +36,12 @@ struct MusicQuizFinaleView: View {
                     }
                     if !others.isEmpty {
                         QuizLeaderboard(
-                            title: hasWinner ? Text("Other players") : Text("Leaderboard"),
+                            title: hasWinner
+                                ? Text(
+                                    "Other players",
+                                    comment: "Heading in the final results of the quiz: the people below the top three. Here a player is a person."
+                                )
+                                : Text("Leaderboard"),
                             standings: others, rowHeight: hasWinner ? 58 : 66
                         )
                     }
@@ -71,9 +76,15 @@ struct MusicQuizFinaleView: View {
             if winners.isEmpty {
                 Text("No winner this time")
             } else if winners.count == 1 {
-                Text("\(names) wins with \(score) points")
+                Text(
+                    "\(names) wins with \(score) points",
+                    comment: "%1$@ is the name of the person who won the quiz. %#@points@ stands for the number with its noun, e.g. \"30 points\", and must be kept as it is."
+                )
             } else {
-                Text("\(names) tie for the win with \(score) points")
+                Text(
+                    "\(names) tie for the win with \(score) points",
+                    comment: "%1$@ stands for the names of the people who won the quiz together, e.g. \"Alice and Bob\". %#@points@ stands for the number with its noun, e.g. \"30 points\", and must be kept as it is."
+                )
             }
         }
         .font(.system(size: 56, weight: .heavy))
@@ -223,10 +234,15 @@ struct QuizAwardsCard: View {
 
     private static func label(_ kind: QuizAwardKind) -> Text {
         switch kind {
-        case .fastest: Text("Fastest answer")
-        case .mostCorrect: Text("Most correct")
-        case .streak: Text("Longest streak")
-        case .closestCall, .unknown: Text("Closest call")
+        case .fastest: Text("Fastest answer", comment: "Quiz award: the fastest correct answer.")
+        case .mostCorrect: Text("Most correct", comment: "Quiz award: the most correct answers.")
+        case .streak:
+            Text("Longest streak", comment: "Quiz award: the most correct answers in a row.")
+        case .closestCall, .unknown:
+            Text(
+                "Closest call",
+                comment: "Quiz award: the correct answer that came in just before time ran out."
+            )
         }
     }
 
@@ -235,9 +251,21 @@ struct QuizAwardsCard: View {
         let count = Int(award.value)
         switch award.kind {
         case .fastest: return Text("\(seconds)s")
-        case .mostCorrect: return Text("\(count) correct")
-        case .streak: return Text("\(count) in a row")
-        case .closestCall, .unknown: return Text("\(seconds)s to spare")
+        case .mostCorrect:
+            return Text(
+                "\(count) correct",
+                comment: "Shown with the quiz award \"Most correct\". %lld is the number of correct answers."
+            )
+        case .streak:
+            return Text(
+                "\(count) in a row",
+                comment: "Shown with the quiz award \"Longest streak\". %lld is the number of correct answers in a row."
+            )
+        case .closestCall, .unknown:
+            return Text(
+                "\(seconds)s to spare",
+                comment: "The time that was left when a quiz answer came in, e.g. 0.4s to spare. %@ is the number of seconds."
+            )
         }
     }
 
@@ -246,7 +274,11 @@ struct QuizAwardsCard: View {
         let seconds = award.value.formatted(.number.precision(.fractionLength(1)))
         switch award.kind {
         case .fastest: return Text("\(seconds) seconds")
-        case .closestCall, .unknown: return Text("\(seconds) seconds to spare")
+        case .closestCall, .unknown:
+            return Text(
+                "\(seconds) seconds to spare",
+                comment: "VoiceOver: the time that was left when a quiz answer came in. %@ is the number of seconds, e.g. 0.4."
+            )
         case .mostCorrect, .streak: return value(award)
         }
     }

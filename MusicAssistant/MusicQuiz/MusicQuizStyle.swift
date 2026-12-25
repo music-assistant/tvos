@@ -33,11 +33,31 @@ extension QuizGame {
     /// The game type's name.
     var label: Text {
         switch self {
-        case .guessTheSong: Text("Guess the Song")
-        case .musicTimeline: Text("Music Timeline")
-        case .trivia: Text("Music Trivia")
-        case .titleReveal: Text("Title Reveal")
-        case .other: Text("Music Quiz")
+        case .guessTheSong:
+            Text(
+                "Guess the Song",
+                comment: "Name of a game type of the Music Quiz: pick the title of the song that is playing."
+            )
+        case .musicTimeline:
+            Text(
+                "Music Timeline",
+                comment: "Name of a game type of the Music Quiz: put songs in the order of their release years."
+            )
+        case .trivia:
+            Text(
+                "Music Trivia",
+                comment: "Name of a game type of the Music Quiz: answer questions about music."
+            )
+        case .titleReveal:
+            Text(
+                "Title Reveal",
+                comment: "Name of a game type of the Music Quiz: guess a song title while its letters appear one by one."
+            )
+        case .other:
+            Text(
+                "Music Quiz",
+                comment: "Name of the quiz about music that people play together with their phones."
+            )
         }
     }
 
@@ -50,7 +70,8 @@ extension QuizGame {
             )
         case .musicTimeline:
             Text(
-                "Place the playing song on the timeline. Its details stay hidden until the reveal."
+                "Place the playing song on the timeline. Its details stay hidden until the reveal.",
+                comment: "Rules of the quiz. The timeline shows songs in the order of their release years; the reveal is the moment the answer is shown."
             )
         case .trivia:
             Text(
@@ -193,7 +214,12 @@ struct QuizQRCode: View {
             image = QRCodeGenerator.image(from: content)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("QR code to join the quiz"))
+        .accessibilityLabel(
+            Text(
+                "QR code to join the quiz",
+                comment: "VoiceOver: describes the QR code on the screen."
+            )
+        )
         .accessibilityAddTraits(.isImage)
     }
 }

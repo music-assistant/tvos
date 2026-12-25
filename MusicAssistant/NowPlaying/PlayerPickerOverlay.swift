@@ -20,10 +20,13 @@ struct PlayerPickerOverlay: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
-            Text("Players")
-                .font(.title3.bold())
-                .foregroundStyle(.white.opacity(0.85))
-                .accessibilityAddTraits(.isHeader)
+            Text(
+                "Players",
+                comment: "Heading of the list of speakers. In Music Assistant a player is a speaker or other audio device."
+            )
+            .font(.title3.bold())
+            .foregroundStyle(.white.opacity(0.85))
+            .accessibilityAddTraits(.isHeader)
             // The panel hugs a short list and scrolls a long one.
             HeightCap(maxHeight: Self.maxListHeight) {
                 ViewThatFits(in: .vertical) {

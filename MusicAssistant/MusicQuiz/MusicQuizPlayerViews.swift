@@ -18,14 +18,22 @@ struct QuizPlayerRail: View {
                     .font(.system(size: 46, weight: .heavy).monospacedDigit())
                     .foregroundStyle(.white)
                     .contentTransition(.numericText())
-                    .accessibilityLabel(Text("\(done) of \(players.count)"))
+                    .accessibilityLabel(
+                        Text(
+                            "\(done) of \(players.count)",
+                            comment: "VoiceOver: progress of a quiz round, e.g. \"3 of 5\". %1$lld is how many people have answered, %2$lld is how many people play."
+                        )
+                    )
                 doneLabel
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.6))
                 if partial > 0 {
-                    Text("\(partial) placed")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(QuizPalette.partial)
+                    Text(
+                        "\(partial) placed",
+                        comment: "%lld is how many people have put the song on the timeline of the quiz but are not done with the round yet."
+                    )
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(QuizPalette.partial)
                 }
             }
             .fixedSize()
@@ -93,8 +101,16 @@ struct QuizPlayerRail: View {
     private func status(_ status: QuizPlayerProgress.Status) -> Text {
         switch status {
         case .done: doneLabel
-        case .partial: Text("placed")
-        case .waiting: Text("not yet")
+        case .partial:
+            Text(
+                "placed",
+                comment: "VoiceOver: read after the name of a person who has put the song on the timeline of the quiz but is not done with the round yet."
+            )
+        case .waiting:
+            Text(
+                "not yet",
+                comment: "VoiceOver: read after the name of a person who has not answered the quiz round yet."
+            )
         }
     }
 }
@@ -123,7 +139,12 @@ struct QuizLeaderboard: View {
                         .font(.system(size: 26, weight: .heavy).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.55))
                         .frame(width: 40)
-                        .accessibilityLabel(Text("Rank \(row.rank)"))
+                        .accessibilityLabel(
+                            Text(
+                                "Rank \(row.rank)",
+                                comment: "VoiceOver: the place of a person in the quiz standings. %lld is the place; 1 is the best."
+                            )
+                        )
                     QuizAvatar(name: row.name, size: rowHeight * 0.74)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(row.name)
@@ -146,7 +167,12 @@ struct QuizLeaderboard: View {
                     Text("\(row.score)")
                         .font(.system(size: 30, weight: .heavy).monospacedDigit())
                         .foregroundStyle(.white)
-                        .accessibilityLabel(Text("\(row.score) points"))
+                        .accessibilityLabel(
+                            Text(
+                                "\(row.score) points",
+                                comment: "VoiceOver: the score of a person in the quiz. %lld is the number of points."
+                            )
+                        )
                     if roundStats {
                         roundPoints(row.roundPoints)
                         rankChange(row.rankChange)
@@ -173,7 +199,12 @@ struct QuizLeaderboard: View {
             .foregroundStyle((points ?? 0) > 0 ? QuizPalette.correct : .white.opacity(0.5))
             .frame(width: 86, alignment: .trailing)
             .accessibilityLabel(
-                points.map { Text("\($0) points this round") } ?? Text(verbatim: "")
+                points.map {
+                    Text(
+                        "\($0) points this round",
+                        comment: "VoiceOver: the score of a person in this round of the quiz. %lld is the number of points."
+                    )
+                } ?? Text(verbatim: "")
             )
     }
 
@@ -182,13 +213,28 @@ struct QuizLeaderboard: View {
             if let change {
                 if change > 0 {
                     Text("▲\(change)").foregroundStyle(QuizPalette.correct)
-                        .accessibilityLabel(Text("up \(change) places"))
+                        .accessibilityLabel(
+                            Text(
+                                "up \(change) places",
+                                comment: "VoiceOver: a person moved up in the quiz standings. %lld is the number of places."
+                            )
+                        )
                 } else if change < 0 {
                     Text("▼\(-change)").foregroundStyle(QuizPalette.wrong)
-                        .accessibilityLabel(Text("down \(-change) places"))
+                        .accessibilityLabel(
+                            Text(
+                                "down \(-change) places",
+                                comment: "VoiceOver: a person moved down in the quiz standings. %lld is the number of places."
+                            )
+                        )
                 } else {
                     Text("–").foregroundStyle(.white.opacity(0.5))
-                        .accessibilityLabel(Text("same place"))
+                        .accessibilityLabel(
+                            Text(
+                                "same place",
+                                comment: "VoiceOver: a person kept the same place in the quiz standings."
+                            )
+                        )
                 }
             }
         }

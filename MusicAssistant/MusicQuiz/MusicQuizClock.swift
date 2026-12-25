@@ -51,12 +51,25 @@ struct QuizHeaderClock: View {
         case .answer(let deadline, let total):
             let left = quizSecondsLeft(until: deadline, at: date)
             let urgent = total > 0 && Double(left) <= total * 0.25
-            clock(seconds: left, urgent: urgent) { Text("Time left") }
+            clock(seconds: left, urgent: urgent) {
+                Text(
+                    "Time left",
+                    comment: "Under the countdown in the quiz: the time left to answer."
+                )
+            }
         case .nextRound(let deadline, let isFinal):
             let left = quizSecondsLeft(until: deadline, at: date)
             if left > 0 {
                 clock(seconds: left, urgent: false) {
-                    isFinal ? Text("Final results") : Text("Next round")
+                    isFinal
+                        ? Text(
+                            "Final results",
+                            comment: "Under the countdown in the quiz: the time left until the final results."
+                        )
+                        : Text(
+                            "Next round",
+                            comment: "Under the countdown in the quiz: the time left until the next round."
+                        )
                 }
             } else {
                 clock(seconds: nil, urgent: false) {
@@ -124,12 +137,18 @@ struct QuizAutoStartPill: View {
             let left = quizSecondsLeft(until: deadline, at: context.date)
             Group {
                 if left > 0 {
-                    Text("Game starts in \(quizCountdownLabel(left))")
-                        .accessibilityLabel(
-                            Text("Game starts in \(spokenDuration(Double(left)))")
-                        )
+                    Text(
+                        "Game starts in \(quizCountdownLabel(left))",
+                        comment: "The game is the Music Quiz. %@ is the time left, e.g. 25s or 1:05. VoiceOver reads it in full, e.g. \"25 seconds\"."
+                    )
+                    .accessibilityLabel(
+                        Text("Game starts in \(spokenDuration(Double(left)))")
+                    )
                 } else {
-                    Text("Waiting for game to start…")
+                    Text(
+                        "Waiting for game to start…",
+                        comment: "Shown when the countdown to the start of the quiz has ended. The game is the Music Quiz."
+                    )
                 }
             }
             .font(.system(size: 32, weight: .bold).monospacedDigit())

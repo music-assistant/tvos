@@ -39,13 +39,23 @@ struct TransportControlBar: View {
     private var bar: some View {
         HStack(spacing: 40) {
             if capabilities.canPrevious {
-                controlButton(.previous, systemImage: "backward.fill", label: Text("Previous")) {
+                controlButton(
+                    .previous, systemImage: "backward.fill",
+                    label: Text(
+                        "Previous",
+                        comment: "VoiceOver: button that goes back to the previous song."
+                    )
+                ) {
                     onAction(.previous)
                 }
             }
             if capabilities.canSeek {
                 controlButton(
-                    .seekBack, systemImage: "gobackward.15", label: Text("Back 15 seconds")
+                    .seekBack, systemImage: "gobackward.15",
+                    label: Text(
+                        "Back 15 seconds",
+                        comment: "VoiceOver: button that jumps back 15 seconds in the song."
+                    )
                 ) {
                     onSeekRelative(-15)
                 }
@@ -62,13 +72,23 @@ struct TransportControlBar: View {
             }
             if capabilities.canSeek {
                 controlButton(
-                    .seekForward, systemImage: "goforward.15", label: Text("Forward 15 seconds")
+                    .seekForward, systemImage: "goforward.15",
+                    label: Text(
+                        "Forward 15 seconds",
+                        comment: "VoiceOver: button that jumps ahead 15 seconds in the song."
+                    )
                 ) {
                     onSeekRelative(15)
                 }
             }
             if capabilities.canNext {
-                controlButton(.next, systemImage: "forward.fill", label: Text("Next")) {
+                controlButton(
+                    .next, systemImage: "forward.fill",
+                    label: Text(
+                        "Next",
+                        comment: "VoiceOver: button that skips to the next song."
+                    )
+                ) {
                     onAction(.next)
                 }
             }
@@ -97,8 +117,16 @@ struct TransportControlBar: View {
 
     /// What the center control does, for VoiceOver.
     private func centerLabel(_ center: TransportCapabilities.CenterControl) -> Text {
-        if center.isStop { return Text("Stop") }
-        return playbackState == .playing ? Text("Pause") : Text("Play")
+        if center.isStop { return Text("Stop", comment: "VoiceOver: button that stops the music.") }
+        return playbackState == .playing
+            ? Text(
+                "Pause",
+                comment: "VoiceOver: button that pauses the music."
+            )
+            : Text(
+                "Play",
+                comment: "VoiceOver: button that starts the music."
+            )
     }
 
     @ViewBuilder

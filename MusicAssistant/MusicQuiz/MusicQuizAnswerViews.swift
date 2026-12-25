@@ -102,8 +102,18 @@ struct QuizOptionsGrid: View {
     /// The reveal of an option for VoiceOver: whether it is right and who picked it.
     private static func spokenResult(correct: Bool, pickers: [String]) -> Text {
         let parts = [
-            correct ? String(localized: "Correct answer") : nil,
-            pickers.isEmpty ? nil : String(localized: "Picked by \(quizNameList(pickers))"),
+            correct
+                ? String(
+                    localized: "Correct answer",
+                    comment: "VoiceOver: read after the answer option of the quiz that is correct."
+                )
+                : nil,
+            pickers.isEmpty
+                ? nil
+                : String(
+                    localized: "Picked by \(quizNameList(pickers))",
+                    comment: "VoiceOver: the people who chose this answer in the quiz. %@ stands for their names, e.g. \"Alice and Bob\"."
+                ),
         ]
         return Text(verbatim: parts.compactMap { $0 }.joined(separator: ", "))
     }
@@ -219,7 +229,12 @@ struct QuizTitleMask: View {
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.45), value: mask)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Title"))
+        .accessibilityLabel(
+            Text(
+                "Title",
+                comment: "VoiceOver: the title of the song that people have to guess in the quiz."
+            )
+        )
         .accessibilityValue(Text(verbatim: spokenMask))
     }
 
@@ -295,7 +310,10 @@ struct QuizHintStatus: View {
                 .frame(width: 760)
                 .accessibilityHidden(true)
             HStack(spacing: 12) {
-                Text("\(revealed) of \(total) hints revealed")
+                Text(
+                    "\(revealed) of \(total) hints revealed",
+                    comment: "%1$lld is how many hints (letters of the song title) are shown so far. %#@hints@ stands for the total with its noun, e.g. \"5 hints\", and must be kept as it is."
+                )
                 Text("·")
                     .accessibilityHidden(true)
                 typoText
@@ -309,7 +327,11 @@ struct QuizHintStatus: View {
     private var typoText: Text {
         switch allowedTypos ?? 0 {
         case 0: Text("Exact spelling required")
-        case let count: Text("Up to \(count) typos allowed")
+        case let count:
+            Text(
+                "Up to \(count) typos allowed",
+                comment: "How exactly the song title must be typed in the quiz. %lld is the number of typing mistakes that are still accepted."
+            )
         }
     }
 }
@@ -324,13 +346,24 @@ struct QuizTimelineStrip: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
-                Text("Older")
+                Text(
+                    "Older",
+                    comment: "Above the timeline in the quiz, before an arrow to the right: older songs."
+                )
                 Image(systemName: "arrow.right")
-                Text("Newer")
+                Text(
+                    "Newer",
+                    comment: "Above the timeline in the quiz, after an arrow to the right: newer songs."
+                )
             }
             .quizCaption(size: 18)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Timeline, from older to newer"))
+            .accessibilityLabel(
+                Text(
+                    "Timeline, from older to newer",
+                    comment: "VoiceOver: heading of the timeline in the quiz, which shows songs in the order of their release years."
+                )
+            )
             GeometryReader { geometry in
                 let layout = QuizTimelineLayout(
                     count: entries.count, width: geometry.size.width,
@@ -391,7 +424,14 @@ struct QuizTimelineStrip: View {
         )
         .shadow(color: highlighted ? QuizPalette.accent.opacity(0.5) : .clear, radius: 18)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(highlighted ? Text("This round's song") : Text(verbatim: ""))
+        .accessibilityValue(
+            highlighted
+                ? Text(
+                    "This round's song",
+                    comment: "VoiceOver: read after the song on the timeline that this round of the quiz was about."
+                )
+                : Text(verbatim: "")
+        )
     }
 
     /// Opaque over the strip, fading out at a cut edge; reaches past the top, the
