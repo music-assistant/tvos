@@ -92,7 +92,7 @@ We use Lokalise to manage the translations of the Music Assistant app for Apple 
 
 To help translate the app into your language, see https://contributors.music-assistant.io/without-code/translate/.
 
-The app's text is in `MusicAssistant/Localizable.xcstrings`. English is the source language: it is changed through the code and `scripts/sync-strings.sh`. All other languages are managed in Lokalise and arrive through a pull request, so never edit them by hand. The English text is also the key in Lokalise: when a text changes or leaves the app, the next upload from `main` removes the old one from Lokalise, together with its translations.
+The app's text is in `MusicAssistant/Localizable.xcstrings`. English is the source language: it is changed through the code and `scripts/sync-strings.sh`. All other languages are managed in Lokalise and arrive through a pull request, so never edit them by hand. A translation whose variables (such as `%@` or `%lld`) differ from the English text is left out and listed in that pull request; correct it in Lokalise. The English text is also the key in Lokalise: when a text changes or leaves the app, the next upload from `main` removes the old one from Lokalise, together with its translations.
 
 ## License
 
