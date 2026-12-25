@@ -73,6 +73,9 @@ struct SetupView: View {
             .font(.title3)
             .foregroundStyle(.white.opacity(0.45))
             .multilineTextAlignment(.center)
+            // A longer translation shrinks to keep its two lines.
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
         }
     }
 

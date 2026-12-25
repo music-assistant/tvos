@@ -54,7 +54,7 @@ struct MusicQuizHeader: View {
                     )
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
-                    .frame(width: 90, alignment: .leading)
+                    .frame(width: 150, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
                 // The address, for who cannot scan the code.
