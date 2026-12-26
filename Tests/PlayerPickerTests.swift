@@ -237,6 +237,41 @@ struct PlayerPickerModelTests {
         )
     }
 
+    @Test("a player counts the other available players synced to it, a group player none")
+    func syncedPlayerCount() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "leader",
+                        groupMembers: ["leader", "synced-1", "synced-2", "offline", "unknown"],
+                        name: "Leader"
+                    )
+                ),
+                decodePlayer(WireFixtures.playerJSON(playerId: "synced-1", syncedTo: "leader")),
+                decodePlayer(WireFixtures.playerJSON(playerId: "synced-2", syncedTo: "leader")),
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "offline", syncedTo: "leader", available: false
+                    )
+                ),
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "group", groupMembers: ["member"], name: "Group", type: "group"
+                    )
+                ),
+                decodePlayer(WireFixtures.playerJSON(playerId: "member", activeGroup: "group")),
+                decodePlayer(WireFixtures.playerJSON(playerId: "single", name: "Single")),
+            ],
+            queues: []
+        )
+        let entries = model.entries(selectedPlayerId: nil)
+        #expect(entries.map(\.name) == ["Group", "Leader", "Single"])
+        #expect(entries.map(\.syncedPlayerCount) == [0, 2, 0])
+        #expect(entries.map(\.accessibilityName) == ["Group", "Leader +2", "Single"])
+    }
+
     @Test("player_added and player_removed keep the list live")
     func playerAddedRemoved() {
         let model = makePopulatedModel()

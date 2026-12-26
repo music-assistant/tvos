@@ -135,6 +135,7 @@ public enum WireFixtures {
     ///   default, nil for `null`.
     /// :param activeGroup: The player's `active_group`, nil for `null`.
     /// :param syncedTo: The player's `synced_to`, nil for `null`.
+    /// :param groupMembers: The player ids in the player's `group_members`.
     /// :param sourceList: Raw JSON array for the player's `source_list` (build
     ///   entries with `playerSourceJSON`); empty by default.
     /// :param currentMediaType: `media_type` for `current_media` — set to
@@ -148,6 +149,7 @@ public enum WireFixtures {
         activeSource: String? = ownQueueSource,
         activeGroup: String? = nil,
         syncedTo: String? = nil,
+        groupMembers: [String] = [],
         name: String = "Living Room",
         type: String = "player",
         available: Bool = true,
@@ -168,6 +170,7 @@ public enum WireFixtures {
             "elapsed_time_last_updated":1753221000.0}
             """
         let features = supportedFeatures.map { "\"\($0)\"" }.joined(separator: ",")
+        let members = groupMembers.map { "\"\($0)\"" }.joined(separator: ",")
         return """
             {"player_id":"\(playerId)","provider":"airplay","type":"\(type)",\
             "name":"\(name)","available":\(available),\
@@ -176,7 +179,7 @@ public enum WireFixtures {
             "supported_features":[\(features)],\
             "playback_state":"\(state)","elapsed_time":12.5,\
             "elapsed_time_last_updated":1753221000.0,"powered":true,\
-            "volume_level":40,"volume_muted":false,"group_members":[],\
+            "volume_level":40,"volume_muted":false,"group_members":[\(members)],\
             "static_group_members":[],"can_group_with":[],\
             "synced_to":\(syncedTo.map { "\"\($0)\"" } ?? "null"),\
             "active_source":\(source),\
