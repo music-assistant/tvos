@@ -20,7 +20,13 @@ The Apple TV is a *display* — starting a screen on it never interrupts your au
 
 ## Getting the app
 
-The app is in active development. A TestFlight beta and an App Store release are planned; until then you can build it from source (see [Development](#development)). Once TestFlight is live, install links will be added here.
+The app is in public beta, and it is coming to the App Store soon. To join the beta:
+
+1. Install Apple's TestFlight app on your iPhone or iPad and on the Apple TV (TestFlight needs tvOS 18 or later), signed in to the same Apple Account.
+2. Open the [beta invitation](https://testflight.apple.com/join/s9Mev2Vu) on the iPhone or iPad and tap **Accept**.
+3. Open TestFlight on the Apple TV and install the app.
+
+You can also build the app from source (see [Development](#development)).
 
 ## Using it
 
@@ -37,7 +43,7 @@ The app is in active development. A TestFlight beta and an App Store release are
 - **Party** and **Music Quiz** — shown when your server has them; pick one to put it on the TV.
 - **Settings** — your server, who you're signed in as, the app version and the privacy policy. Sign out there to use another server.
 
-**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; Menu first closes the controls, then goes back to the home screen (on the home screen it leaves the app as usual). The app never hijacks normal tvOS navigation.
+**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; the Play/Pause button pauses and resumes the music on Now Playing and Party (music that cannot pause, such as live radio, stops instead); Menu first closes the controls, then goes back to the home screen (on the home screen it leaves the app as usual). The app never hijacks normal tvOS navigation. Controlling playback needs a signed-in account; with guest access the TV only shows the screen.
 
 **If casting doesn't launch the app automatically**, just open Music Assistant on the Apple TV and trigger the cast again — that's the manual fallback.
 
