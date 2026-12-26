@@ -17,8 +17,6 @@ public final class MusicQuizDashboardModel {
     /// events. Nil while no game exists.
     public private(set) var state: QuizState?
     public private(set) var hasSnapshot = false
-    /// Set when the game was removed.
-    public private(set) var isRemoved = false
     /// Server clock minus device clock when `state` arrived, in seconds.
     private var serverOffset: TimeInterval = 0
 
@@ -43,25 +41,20 @@ public final class MusicQuizDashboardModel {
         hasSnapshot = true
     }
 
-    /// Reduce a server event into the game state. Events observed before the
-    /// initial fetch are dropped (the snapshot is authoritative).
+    /// Reduce a server event into the game state; a removed game leaves the
+    /// display waiting for the next one. Events observed before the initial
+    /// fetch are dropped (the snapshot is authoritative).
     /// `serverOffset` is the server clock minus the device clock, in seconds.
-    ///
-    /// :returns: True when the game was removed.
-    @discardableResult
-    public func apply(event: EventMessage, serverOffset: TimeInterval = 0) -> Bool {
-        guard hasSnapshot else { return false }
-        guard let quizEvent = event.musicQuizEvent() else { return false }
+    public func apply(event: EventMessage, serverOffset: TimeInterval = 0) {
+        guard hasSnapshot else { return }
+        guard let quizEvent = event.musicQuizEvent() else { return }
         switch quizEvent {
         case .updated(let updatedState):
             state = updatedState
             self.serverOffset = serverOffset
-            isRemoved = false
         case .removed:
             state = nil
-            isRemoved = true
         }
-        return isRemoved
     }
 
     // MARK: - Derived state

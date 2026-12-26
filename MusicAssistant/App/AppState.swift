@@ -489,10 +489,7 @@ final class AppState: DashboardRouterDelegate {
             return
         }
         if let quiz = musicQuiz {
-            // A removed game ends a cast; one opened from home waits for the next game.
-            if quiz.apply(event: event, serverOffset: serverOffset) {
-                router.hide()
-            }
+            quiz.apply(event: event, serverOffset: serverOffset)
             return
         }
         guard let model = nowPlaying else { return }
