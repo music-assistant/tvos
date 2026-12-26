@@ -182,8 +182,8 @@ struct PlayerPickerModelTests {
                 decodePlayer(WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen")),
                 decodePlayer(
                     WireFixtures.playerJSON(
-                        playerId: "bedroom", activeSource: "kitchen", name: "Bedroom",
-                        hasCurrentMedia: false
+                        playerId: "bedroom", activeSource: "kitchen", syncedTo: "kitchen",
+                        name: "Bedroom", hasCurrentMedia: false
                     )
                 ),
             ],
@@ -194,7 +194,7 @@ struct PlayerPickerModelTests {
                 ),
             ]
         )
-        let bedroom = model.entries(selectedPlayerId: nil).first { $0.playerId == "bedroom" }
+        let bedroom = model.entries(selectedPlayerId: "bedroom").first { $0.playerId == "bedroom" }
         #expect(bedroom?.playbackState == .playing)
         #expect(bedroom?.nowPlayingLine == "Live Artist — Live Title")
     }
@@ -204,6 +204,37 @@ struct PlayerPickerModelTests {
         let model = makePopulatedModel()
         let entries = model.entries(selectedPlayerId: "offline")
         #expect(entries.map(\.playerId) == ["bedroom", "kitchen", "offline", "mc"])
+    }
+
+    @Test("a player that plays along with a group or another player is left out, unless displayed")
+    func groupedPlayersLeftOut() {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: [
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "group", name: "Group", type: "group")
+                ),
+                decodePlayer(
+                    WireFixtures.playerJSON(
+                        playerId: "member", activeGroup: "group", name: "Member"
+                    )
+                ),
+                decodePlayer(WireFixtures.playerJSON(playerId: "leader", name: "Leader")),
+                decodePlayer(
+                    WireFixtures.playerJSON(playerId: "synced", syncedTo: "leader", name: "Synced")
+                ),
+            ],
+            queues: []
+        )
+        #expect(model.entries(selectedPlayerId: nil).map(\.playerId) == ["group", "leader"])
+        #expect(
+            model.entries(selectedPlayerId: "member").map(\.playerId)
+                == ["group", "leader", "member"]
+        )
+        #expect(
+            model.entries(selectedPlayerId: "synced").map(\.playerId)
+                == ["group", "leader", "synced"]
+        )
     }
 
     @Test("player_added and player_removed keep the list live")

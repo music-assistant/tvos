@@ -87,9 +87,10 @@ public final class PlayerPickerModel {
         }
     }
 
-    /// The players offered by the picker: available, not UI-hidden and of an
-    /// audio-playing type — with the displayed player always included so the
-    /// current selection can never vanish from its own list.
+    /// The players offered by the picker: available, not UI-hidden, of an
+    /// audio-playing type and not playing along with a group or another player —
+    /// with the displayed player always included so the current selection can
+    /// never vanish from its own list.
     public func entries(selectedPlayerId: String?) -> [PlayerListEntry] {
         players.values
             .filter { $0.playerId == selectedPlayerId || isDisplayable($0) }
@@ -102,7 +103,9 @@ public final class PlayerPickerModel {
     // MARK: - Private
 
     private func isDisplayable(_ player: Player) -> Bool {
-        guard player.available, !player.hideInUI else { return false }
+        guard player.available, !player.hideInUI, player.groupedWithPlayerId == nil else {
+            return false
+        }
         switch player.type {
         case .player, .stereoPair, .group, .unknown:
             return true

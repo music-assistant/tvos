@@ -653,6 +653,10 @@ public struct Player: Codable, Sendable, Equatable {
     public let powered: Bool?
     public let volumeLevel: Int?
     public let activeSource: String?
+    /// Id of the group player that holds this player, if any.
+    public let activeGroup: String?
+    /// Id of the player this player is synced to, if any.
+    public let syncedTo: String?
     public let currentMedia: PlayerMedia?
     /// The player's native/selectable sources; their capability flags gate the
     /// transport controls when one of them is the active source.
@@ -669,6 +673,8 @@ public struct Player: Codable, Sendable, Equatable {
         case powered
         case volumeLevel = "volume_level"
         case activeSource = "active_source"
+        case activeGroup = "active_group"
+        case syncedTo = "synced_to"
         case currentMedia = "current_media"
         case sourceList = "source_list"
     }
@@ -685,6 +691,8 @@ public struct Player: Codable, Sendable, Equatable {
         powered: Bool? = nil,
         volumeLevel: Int? = nil,
         activeSource: String? = nil,
+        activeGroup: String? = nil,
+        syncedTo: String? = nil,
         currentMedia: PlayerMedia? = nil,
         sourceList: [PlayerSource] = []
     ) {
@@ -699,6 +707,8 @@ public struct Player: Codable, Sendable, Equatable {
         self.powered = powered
         self.volumeLevel = volumeLevel
         self.activeSource = activeSource
+        self.activeGroup = activeGroup
+        self.syncedTo = syncedTo
         self.currentMedia = currentMedia
         self.sourceList = sourceList
     }
@@ -723,6 +733,8 @@ public struct Player: Codable, Sendable, Equatable {
         powered = try container.decodeIfPresent(Bool.self, forKey: .powered)
         volumeLevel = try container.decodeIfPresent(Int.self, forKey: .volumeLevel)
         activeSource = try container.decodeIfPresent(String.self, forKey: .activeSource)
+        activeGroup = try container.decodeIfPresent(String.self, forKey: .activeGroup)
+        syncedTo = try container.decodeIfPresent(String.self, forKey: .syncedTo)
         currentMedia = try container.decodeIfPresent(PlayerMedia.self, forKey: .currentMedia)
         sourceList = try container.decodeIfPresent([PlayerSource].self, forKey: .sourceList) ?? []
     }
@@ -742,6 +754,8 @@ public struct Player: Codable, Sendable, Equatable {
         try container.encodeIfPresent(powered, forKey: .powered)
         try container.encodeIfPresent(volumeLevel, forKey: .volumeLevel)
         try container.encodeIfPresent(activeSource, forKey: .activeSource)
+        try container.encodeIfPresent(activeGroup, forKey: .activeGroup)
+        try container.encodeIfPresent(syncedTo, forKey: .syncedTo)
         try container.encodeIfPresent(currentMedia, forKey: .currentMedia)
         try container.encode(sourceList, forKey: .sourceList)
     }
@@ -749,6 +763,12 @@ public struct Player: Codable, Sendable, Equatable {
     /// Whether the player advertises the given capability.
     public func supports(_ feature: PlayerFeature) -> Bool {
         supportedFeatures.contains(feature)
+    }
+
+    /// Id of the group player or player this player plays along with, mirroring
+    /// the frontend `getGroupedWithPlayerId`. Nil when it plays on its own.
+    public var groupedWithPlayerId: String? {
+        [activeGroup, syncedTo].compactMap { $0 }.first { !$0.isEmpty }
     }
 
     /// The player's active source resolved against `source_list`, mirroring the
