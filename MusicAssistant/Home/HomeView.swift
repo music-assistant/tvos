@@ -201,7 +201,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(.card)
                     .focused($focus, equals: .item(.player(entry.playerId)))
-                    .accessibilityLabel(Text(verbatim: entry.name))
+                    .accessibilityLabel(Text(verbatim: entry.accessibilityName))
                     .accessibilityValue(Text(verbatim: entry.accessibilityStatus))
                 }
             }
@@ -438,7 +438,7 @@ struct PlayerCard: View {
                 .overlay(alignment: .bottomLeading) { stateBadge.padding(14) }
                 .clipped()
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.name)
+                PlayerNameLabel(entry: entry)
                     .font(.system(size: 27, weight: .semibold))
                     .lineLimit(1)
                 titleLine

@@ -66,7 +66,7 @@ struct PlayerPickerOverlay: View {
                     entry: entry, origin: serverOrigin, artworkLoader: artworkLoader
                 )
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(entry.name)
+                    PlayerNameLabel(entry: entry)
                         .font(.system(size: 30, weight: .semibold))
                         .lineLimit(1)
                     if let line = entry.nowPlayingLine {
@@ -85,9 +85,25 @@ struct PlayerPickerOverlay: View {
         }
         .buttonStyle(PlayerRowButtonStyle())
         .focused($focusedId, equals: entry.playerId)
-        .accessibilityLabel(Text(verbatim: entry.name))
+        .accessibilityLabel(Text(verbatim: entry.accessibilityName))
         .accessibilityValue(Text(verbatim: entry.accessibilityStatus))
         .accessibilityAddTraits(entry.playerId == selectedPlayerId ? .isSelected : [])
+    }
+}
+
+/// A player's name with the "+N" of its synced players, which stays visible when
+/// the name is cut off.
+struct PlayerNameLabel: View {
+    let entry: PlayerListEntry
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(entry.name)
+            if let suffix = entry.syncedPlayersSuffix {
+                Text(verbatim: " \(suffix)")
+                    .fixedSize()
+            }
+        }
     }
 }
 

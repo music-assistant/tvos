@@ -13,6 +13,8 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
     let currentItem: QueueItem?
     /// What the player reports it plays, for the artwork of an external source.
     let currentMedia: PlayerMedia?
+    /// How many other available players are synced to this player; 0 for a group player.
+    var syncedPlayerCount = 0
 
     public var id: String { playerId }
 
@@ -23,6 +25,16 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
     public var nowPlayingLine: String? {
         guard let title else { return nil }
         return artist.map { "\($0) — \(title)" } ?? title
+    }
+
+    /// "+N" for the players synced to this one, shown after its name. Nil without any.
+    var syncedPlayersSuffix: String? {
+        syncedPlayerCount > 0 ? "+\(syncedPlayerCount)" : nil
+    }
+
+    /// What VoiceOver calls the player: its name and the "+N" of its synced players.
+    var accessibilityName: String {
+        [name, syncedPlayersSuffix].compactMap { $0 }.joined(separator: " ")
     }
 
     /// What VoiceOver says after the player's name: its state and what it is on.
@@ -130,7 +142,17 @@ public final class PlayerPickerModel {
             title: hasTitle ? title : nil,
             artist: hasTitle ? artist : nil,
             currentItem: item,
-            currentMedia: media
+            currentMedia: media,
+            syncedPlayerCount: syncedPlayerCount(of: player)
         )
+    }
+
+    /// The number of other available players synced to the player, mirroring the
+    /// frontend `getSyncedPlayerCount`.
+    private func syncedPlayerCount(of player: Player) -> Int {
+        guard player.type != .group else { return 0 }
+        return player.groupMembers.count {
+            $0 != player.playerId && players[$0]?.available == true
+        }
     }
 }

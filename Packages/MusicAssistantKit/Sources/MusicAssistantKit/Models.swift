@@ -657,6 +657,8 @@ public struct Player: Codable, Sendable, Equatable {
     public let activeGroup: String?
     /// Id of the player this player is synced to, if any.
     public let syncedTo: String?
+    /// Ids of the players that play along with this player; may include its own id.
+    public let groupMembers: [String]
     public let currentMedia: PlayerMedia?
     /// The player's native/selectable sources; their capability flags gate the
     /// transport controls when one of them is the active source.
@@ -675,6 +677,7 @@ public struct Player: Codable, Sendable, Equatable {
         case activeSource = "active_source"
         case activeGroup = "active_group"
         case syncedTo = "synced_to"
+        case groupMembers = "group_members"
         case currentMedia = "current_media"
         case sourceList = "source_list"
     }
@@ -693,6 +696,7 @@ public struct Player: Codable, Sendable, Equatable {
         activeSource: String? = nil,
         activeGroup: String? = nil,
         syncedTo: String? = nil,
+        groupMembers: [String] = [],
         currentMedia: PlayerMedia? = nil,
         sourceList: [PlayerSource] = []
     ) {
@@ -709,6 +713,7 @@ public struct Player: Codable, Sendable, Equatable {
         self.activeSource = activeSource
         self.activeGroup = activeGroup
         self.syncedTo = syncedTo
+        self.groupMembers = groupMembers
         self.currentMedia = currentMedia
         self.sourceList = sourceList
     }
@@ -735,6 +740,7 @@ public struct Player: Codable, Sendable, Equatable {
         activeSource = try container.decodeIfPresent(String.self, forKey: .activeSource)
         activeGroup = try container.decodeIfPresent(String.self, forKey: .activeGroup)
         syncedTo = try container.decodeIfPresent(String.self, forKey: .syncedTo)
+        groupMembers = try container.decodeIfPresent([String].self, forKey: .groupMembers) ?? []
         currentMedia = try container.decodeIfPresent(PlayerMedia.self, forKey: .currentMedia)
         sourceList = try container.decodeIfPresent([PlayerSource].self, forKey: .sourceList) ?? []
     }
@@ -756,6 +762,7 @@ public struct Player: Codable, Sendable, Equatable {
         try container.encodeIfPresent(activeSource, forKey: .activeSource)
         try container.encodeIfPresent(activeGroup, forKey: .activeGroup)
         try container.encodeIfPresent(syncedTo, forKey: .syncedTo)
+        try container.encode(groupMembers, forKey: .groupMembers)
         try container.encodeIfPresent(currentMedia, forKey: .currentMedia)
         try container.encode(sourceList, forKey: .sourceList)
     }
