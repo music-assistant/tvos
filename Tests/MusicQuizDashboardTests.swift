@@ -66,8 +66,7 @@ struct MusicQuizDashboardModelTests {
     @Test("events before the initial fetch are dropped")
     func eventsBeforeSnapshotDropped() {
         let model = MusicQuizDashboardModel()
-        let removed = model.apply(event: updated("answering"))
-        #expect(!removed)
+        model.apply(event: updated("answering"))
         #expect(model.state == nil)
         #expect(!model.hasSnapshot)
     }
@@ -141,17 +140,19 @@ struct MusicQuizDashboardModelTests {
         #expect(model.winners.map(\.name) == ["Alice"])
     }
 
-    @Test("a game_removed event signals a return to idle")
-    func removedSignalsIdle() {
+    @Test("a game_removed event leaves the display waiting for the next game")
+    func removedWaitsForNextGame() {
         let model = MusicQuizDashboardModel()
         model.applyInitialState(snapshot("answering"))
         model.apply(event: updated("answering"))
         #expect(model.state != nil)
 
-        let removed = model.apply(event: event(WireFixtures.quizGameRemovedEventJSON()))
-        #expect(removed)
-        #expect(model.isRemoved)
+        model.apply(event: event(WireFixtures.quizGameRemovedEventJSON()))
         #expect(model.state == nil)
+        #expect(model.screen == .waiting)
+
+        model.apply(event: updated("lobby"))
+        #expect(model.screen == .lobby)
     }
 
     @Test("a reconnect re-fetch replaces the state before later events apply")

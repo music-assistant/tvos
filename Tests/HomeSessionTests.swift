@@ -17,6 +17,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _greeting = WireFixtures.serverInfoJSON
     private var _partyPlayer: String?
     private var _quizState = "null"
+    private var _dashboardSessions: String?
     private var _holdsPlayers = false
     private var _clockAhead: TimeInterval?
     private var _queueMeasuredAt: Double?
@@ -57,6 +58,13 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     var quizState: String {
         get { lock.withLock { _quizState } }
         set { lock.withLock { _quizState = newValue } }
+    }
+
+    /// The `dashboard/sessions` answer; nil leaves the command unknown, like a
+    /// server without dashboard sessions.
+    var dashboardSessions: String? {
+        get { lock.withLock { _dashboardSessions } }
+        set { lock.withLock { _dashboardSessions = newValue } }
     }
 
     /// How far the server's clock runs ahead of the device's; nil leaves `time`
@@ -194,6 +202,8 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
             )
         case "music_quiz/public_state":
             return MockReplies.success(messageId: id, resultJSON: quizState)
+        case "dashboard/sessions" where dashboardSessions != nil:
+            return MockReplies.success(messageId: id, resultJSON: dashboardSessions ?? "[]")
         case "party/url":
             return MockReplies.success(messageId: id, resultJSON: "null")
         default:
@@ -637,6 +647,35 @@ struct HomeSessionTests {
         #expect(idleTimer.isDisabled)
         appState.router.hide()
         #expect(!idleTimer.isDisabled)
+        appState.signOut()
+    }
+
+    @Test("a cast of the quiz waits for the next game when one is removed")
+    func quizCastWaitsForNextGame() async {
+        let server = MockServer()
+        server.quizState = WireFixtures.quizPublicStateJSON(phase: "answering")
+        server.dashboardSessions = """
+            [{"dashboard_id":"airplay_ap1234567890ab","name":"Apple TV",\
+            "dashboard":"music_quiz","player_id":null}]
+            """
+        let (appState, _, _) = await connectedHome(server, http: ServerInfoHTTPGetter())
+        appState.handleOpenURL(URL(string: Fixtures.musicQuizLaunchURI)!)
+        await waitUntil("the cast shows") { appState.phase == .showingDashboard(.musicQuiz) }
+        #expect(appState.musicQuiz?.screen == .answering)
+        #expect(appState.router.sessionTrackingAvailable == true)
+        let castConnection = server.lastConnection
+
+        castConnection?.push(WireFixtures.quizGameRemovedEventJSON())
+        await waitUntil("the game is gone") { appState.musicQuiz?.state == nil }
+        #expect(appState.phase == .showingDashboard(.musicQuiz))
+        #expect(appState.router.isShowing)
+        #expect(appState.home == nil)
+        #expect(appState.musicQuiz?.screen == .waiting)
+
+        castConnection?.push(WireFixtures.quizGameUpdatedEventJSON(phase: "lobby"))
+        await waitUntil("the new game shows") { appState.musicQuiz?.screen == .lobby }
+        #expect(appState.phase == .showingDashboard(.musicQuiz))
+        #expect(castConnection?.isClosed == false)
         appState.signOut()
     }
 
