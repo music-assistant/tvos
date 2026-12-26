@@ -121,6 +121,25 @@ struct PlayerCapabilityDecodingTests {
         #expect(future.type == .unknown)
     }
 
+    @Test("active_group and synced_to decode, and name what the player plays along with")
+    func groupingDecoding() throws {
+        let both = try decodePlayer(
+            WireFixtures.playerJSON(activeGroup: "group", syncedTo: "leader")
+        )
+        #expect(both.activeGroup == "group")
+        #expect(both.syncedTo == "leader")
+        #expect(both.groupedWithPlayerId == "group")
+        let synced = try decodePlayer(WireFixtures.playerJSON(activeGroup: "", syncedTo: "leader"))
+        #expect(synced.groupedWithPlayerId == "leader")
+        let empty = try decodePlayer(WireFixtures.playerJSON(activeGroup: "", syncedTo: ""))
+        #expect(empty.groupedWithPlayerId == nil)
+        // The fixture sends null for both by default.
+        let single = try decodePlayer(WireFixtures.playerJSON())
+        #expect(single.activeGroup == nil)
+        #expect(single.syncedTo == nil)
+        #expect(single.groupedWithPlayerId == nil)
+    }
+
     @Test("a player payload without capability fields decodes to safe defaults")
     func missingFieldsDefault() throws {
         let player = try decodePlayer(#"{"player_id":"p1","available":true}"#)
@@ -128,6 +147,9 @@ struct PlayerCapabilityDecodingTests {
         #expect(!player.hideInUI)
         #expect(player.supportedFeatures.isEmpty)
         #expect(!player.supports(.pause))
+        #expect(player.activeGroup == nil)
+        #expect(player.syncedTo == nil)
+        #expect(player.groupedWithPlayerId == nil)
         #expect(player.sourceList.isEmpty)
         #expect(player.activeSourceEntry == nil)
     }
