@@ -249,6 +249,74 @@ public enum WireFixtures {
         return "[\(instances.joined(separator: ","))]"
     }
 
+    // MARK: - Music search
+
+    /// A `music/search` result with full media items (artist, album, track,
+    /// radio) and slim item mappings (second track, playlist).
+    public static let searchResultsJSON = """
+        {"artists":[{"item_id":"9","provider":"library","name":"Artist One","version":"",\
+        "sort_name":"artist one","uri":"library://artist/9","external_ids":[],\
+        "is_playable":true,"media_type":"artist",\
+        "provider_mappings":[{"item_id":"ar9","provider_domain":"spotify",\
+        "provider_instance":"spotify--inst1","available":true}],\
+        "metadata":{"description":null,"images":[{"type":"fanart",\
+        "path":"https://images.example.com/fanart.jpg","provider":"spotify",\
+        "remotely_accessible":true,"proxy_id":"fanart1"},{"type":"thumb",\
+        "path":"https://images.example.com/artist.jpg","provider":"spotify",\
+        "remotely_accessible":true,"proxy_id":"artist1"}]},\
+        "favorite":true,"position":null,"date_added":null,"artist_type":"singer"}],\
+        "albums":[{"item_id":"al1","provider":"spotify--inst1","name":"Album Name",\
+        "version":"Deluxe Edition","sort_name":"album name",\
+        "uri":"spotify--inst1://album/al1","external_ids":[["barcode","0123456789012"]],\
+        "is_playable":true,"media_type":"album",\
+        "provider_mappings":[{"item_id":"al1","provider_domain":"spotify",\
+        "provider_instance":"spotify--inst1","available":true}],\
+        "metadata":{"images":[{"type":"thumb",\
+        "path":"https://images.example.com/album.jpg","provider":"spotify",\
+        "remotely_accessible":true,"proxy_id":"album1"}]},\
+        "favorite":null,"position":null,"date_added":null,"year":2024,\
+        "artists":[{"item_id":"ar9","provider":"spotify--inst1","name":"Artist One",\
+        "version":"","sort_name":"artist one","uri":"spotify--inst1://artist/ar9",\
+        "external_ids":[],"is_playable":true,"media_type":"artist",\
+        "translation_key":null,"available":true,"image":null,"year":null}],\
+        "album_type":"album"}],\
+        "genres":[],\
+        "tracks":[{"item_id":"tr1","provider":"spotify--inst1","name":"Song Title",\
+        "version":"Live","sort_name":"song title","uri":"spotify--inst1://track/tr1",\
+        "external_ids":[],"is_playable":true,"media_type":"track",\
+        "provider_mappings":[{"item_id":"tr1","provider_domain":"spotify",\
+        "provider_instance":"spotify--inst1","available":true}],\
+        "metadata":{"images":null},\
+        "favorite":null,"position":null,"date_added":null,"duration":300,\
+        "artists":[{"item_id":"ar9","provider":"spotify--inst1","name":"Artist One",\
+        "version":"","uri":"spotify--inst1://artist/ar9","media_type":"artist","image":null},\
+        {"item_id":"ar10","provider":"spotify--inst1","name":"Artist Two","version":"",\
+        "uri":"spotify--inst1://artist/ar10","media_type":"artist","image":null}],\
+        "last_played":0,"album":{"item_id":"al1","provider":"spotify--inst1",\
+        "name":"Album Name","version":"","uri":"spotify--inst1://album/al1",\
+        "media_type":"album","available":true,"image":{"type":"thumb",\
+        "path":"https://images.example.com/album.jpg","provider":"spotify",\
+        "remotely_accessible":true,"proxy_id":"album1"},"year":2024},\
+        "disc_number":1,"track_number":3,"audio_metadata":null},\
+        {"item_id":"tr2","provider":"tidal--inst2","name":"Song Title Too","version":"",\
+        "sort_name":"song title too","uri":"tidal--inst2://track/tr2","external_ids":[],\
+        "is_playable":true,"media_type":"track","translation_key":null,"available":true,\
+        "image":null,"year":null}],\
+        "playlists":[{"item_id":"3","provider":"library","name":"Road Trip","version":"",\
+        "sort_name":"road trip","uri":"library://playlist/3","external_ids":[],\
+        "is_playable":true,"media_type":"playlist","translation_key":null,\
+        "available":true,"image":{"type":"thumb","path":"collage/3.jpg",\
+        "provider":"builtin","remotely_accessible":false,"proxy_id":"playlist1"},\
+        "year":null}],\
+        "radio":[{"item_id":"4","provider":"library","name":"Radio One","version":"",\
+        "sort_name":"radio one","uri":"library://radio/4","external_ids":[],\
+        "is_playable":true,"media_type":"radio","provider_mappings":[],\
+        "metadata":{"images":[{"type":"thumb","path":"https://images.example.com/radio.png",\
+        "provider":"tunein","remotely_accessible":true,"proxy_id":"radio1"}]},\
+        "favorite":false,"position":null,"date_added":null,"duration":null}],\
+        "audiobooks":[],"podcasts":[],"sound_effects":[]}
+        """
+
     // MARK: - Party dashboard
 
     /// A PartyConfig payload as returned by the guest-safe `party/config` command.
