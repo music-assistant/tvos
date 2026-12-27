@@ -911,6 +911,21 @@ struct HomeSessionTests {
         appState.signOut()
     }
 
+    @Test("a result whose Now Playing still loads when search is left opens nothing")
+    func leaveSearchWhileOpening() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        server.holdsPlayers = true
+        appState.playSearchResult(try #require(shelves.first?.items.first))
+        await waitUntil("the snapshot waits") { server.heldCount == 1 }
+        home.path = []
+        server.holdsPlayers = false
+        server.releaseHeldReply()
+        await waitUntil("the card no longer starts") { home.search.starting == nil }
+        #expect(appState.phase == .home)
+        appState.signOut()
+    }
+
     @Test("a result that starts after search was left and opened again opens nothing")
     func reopenSearchWhileStarting() async throws {
         let server = MockServer()

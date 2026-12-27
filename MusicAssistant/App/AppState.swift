@@ -821,6 +821,7 @@ final class AppState: DashboardRouterDelegate {
         home.lastOpened = item
         homeNavigation += 1
         let navigation = homeNavigation
+        let path = home.path
         clearDashboardModels()
         prepareDashboard(for: type, playerId: playerId)
         guard home.connection == .connected else {
@@ -829,9 +830,10 @@ final class AppState: DashboardRouterDelegate {
         }
         return Task { [weak self] in
             await self?.runSnapshot(connection: session)
-            // Skip when something else was opened or closed, or the home session ended meanwhile.
+            // Skip when something else was opened or closed, a screen on top of home was
+            // opened or left, or the home session ended meanwhile.
             guard let self, self.phase == .home, self.home === home,
-                self.homeNavigation == navigation
+                self.homeNavigation == navigation, home.path == path
             else { return }
             self.setPhase(.showingDashboard(type))
         }
