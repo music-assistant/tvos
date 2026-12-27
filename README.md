@@ -17,7 +17,7 @@ The Apple TV is a *display* — starting a screen on it never interrupts your au
 - An **Apple TV HD or Apple TV 4K** running **tvOS 17 or later**.
 - A running **Music Assistant server** reachable on the same local network.
 - Either a Music Assistant account, or a guest link — the app supports both (see below).
-- To show a screen on the TV **from Music Assistant**: the Apple TV enabled in Music Assistant as an [AirPlay](https://www.music-assistant.io/player-support/airplay/) player and paired, including the optional **Remote control** step. Opening the app on the Apple TV yourself needs none of that.
+- To show a screen on the TV **from Music Assistant**, the Apple TV must be enabled in Music Assistant as an [AirPlay](https://www.music-assistant.io/player-support/airplay/) player and paired, including the optional **Remote control** step. Opening the app on the Apple TV yourself needs none of that.
 
 ## Getting the app
 
