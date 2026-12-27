@@ -143,6 +143,8 @@ public enum WireFixtures {
     /// :param hasCurrentMedia: False for a player that reports no `current_media`.
     /// :param palette: Raw JSON for the `palette` of `current_media`: a resolved
     ///   palette by default, `"null"` for one the server has not resolved.
+    /// :param identifiers: Raw JSON for the `identifiers` of `device_info` (build
+    ///   those of an AirPlay player with `airplayIdentifiersJSON`).
     public static func playerJSON(
         playerId: String = "ap1234567890ab",
         state: String = "playing",
@@ -158,7 +160,8 @@ public enum WireFixtures {
         sourceList: String = "[]",
         currentMediaType: String = "track",
         hasCurrentMedia: Bool = true,
-        palette: String = mediaItemPaletteJSON
+        palette: String = mediaItemPaletteJSON,
+        identifiers: String = #"{"mac_address":"12:34:56:78:90:AB"}"#
     ) -> String {
         let source =
             activeSource.map { "\"\($0 == ownQueueSource ? playerId : $0)\"" } ?? "null"
@@ -175,7 +178,7 @@ public enum WireFixtures {
             {"player_id":"\(playerId)","provider":"airplay","type":"\(type)",\
             "name":"\(name)","available":\(available),\
             "device_info":{"model":"Apple TV 4K","manufacturer":"Apple",\
-            "identifiers":{"mac_address":"12:34:56:78:90:AB"}},\
+            "identifiers":\(identifiers)},\
             "supported_features":[\(features)],\
             "playback_state":"\(state)","elapsed_time":12.5,\
             "elapsed_time_last_updated":1753221000.0,"powered":true,\
@@ -191,6 +194,14 @@ public enum WireFixtures {
             "display_name":"\(name)","group_childs":[],\
             "some_future_field":{"nested":[1,2,3]}}
             """
+    }
+
+    /// The `identifiers` the server's AirPlay provider gives a player in its `device_info`.
+    public static func airplayIdentifiersJSON(ipAddress: String) -> String {
+        """
+        {"mac_address":"12:34:56:78:90:AB","ip_address":"\(ipAddress)",\
+        "airplay_id":"ap1234567890ab"}
+        """
     }
 
     /// A PlayerSource entry for a player's `source_list`, with its capability

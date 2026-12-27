@@ -40,7 +40,7 @@ You can also build the app from source (see [Development](#development)).
 
 **On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in. After that the app opens on its home screen:
 
-- **Players** — every player with what it's playing (a speaker that plays along with a group or another speaker isn't listed separately); pick one to show its Now Playing screen.
+- **Players** — every player with what it's playing (a speaker that plays along with a group or another speaker isn't listed separately), with the Apple TV's own AirPlay player first as "This device"; pick one to show its Now Playing screen.
 - **Party** and **Music Quiz** — shown when your server has them; pick one to put it on the TV.
 - **Settings** — your server, who you're signed in as, the app version and the privacy policy. Sign out there to use another server.
 

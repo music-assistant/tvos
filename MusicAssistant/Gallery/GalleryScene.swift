@@ -24,6 +24,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case setupServers = "setup-servers"
     case setupSignIn = "setup-sign-in"
     case home
+    case homeThisDevice = "home-this-device"
     case homeOnePlayer = "home-one-player"
     case homeManyPlayers = "home-many-players"
     case homeNoPlayers = "home-no-players"
@@ -51,6 +52,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case nowPlayingLongTitle = "now-playing-long-title"
     case nowPlayingTransport = "now-playing-transport"
     case nowPlayingPicker = "now-playing-picker"
+    case nowPlayingPickerThisDevice = "now-playing-picker-this-device"
     case nowPlayingGuest = "now-playing-guest"
     case party
     case partyNoGuests = "party-no-guests"
@@ -114,7 +116,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     var nowPlayingOverlay: NowPlayingInteraction.Overlay {
         switch self {
         case .nowPlayingTransport: .transport
-        case .nowPlayingPicker: .picker
+        case .nowPlayingPicker, .nowPlayingPickerThisDevice: .picker
         default: .none
         }
     }
@@ -177,6 +179,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
             )
         case .home, .settings, .settingsSignOut, .privacyPolicy:
             return try homeState()
+        case .homeThisDevice:
+            return try homeState(deviceAddresses: F.livingRoomAddresses)
         case .homeOnePlayer:
             let player = F.player(
                 id: "living-room", name: "Living Room", state: "playing", media: F.glassHorizon
@@ -244,6 +248,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
             )
         case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker:
             return try nowPlayingState(now: now)
+        case .nowPlayingPickerThisDevice:
+            return try nowPlayingState(now: now, deviceAddresses: F.livingRoomAddresses)
         case .nowPlayingGuest:
             var state = try nowPlayingState(now: now)
             state.canControlPlayers = false
@@ -363,30 +369,40 @@ enum GalleryScene: String, CaseIterable, Sendable {
         track: GalleryFixtures.Track = GalleryFixtures.glassHorizon,
         next: GalleryFixtures.Track = GalleryFixtures.paperSatellites,
         state: String = "playing",
-        elapsed: Double = 83
+        elapsed: Double = 83,
+        deviceAddresses: Set<RoutableIPAddress> = []
     ) throws -> GalleryState {
         typealias F = GalleryFixtures
-        let player = F.player(id: "living-room", name: "Living Room", state: state, media: track)
+        let player = F.player(
+            id: "living-room", name: "Living Room", state: state, media: track,
+            address: F.livingRoomAddress
+        )
         let queue = try F.queue(
             id: "living-room", state: state,
             current: F.queueItem(track, queueId: "living-room", index: 3),
             next: F.queueItem(next, queueId: "living-room", index: 4), elapsed: elapsed
         )
-        return try nowPlayingState(now: now, players: [player], queues: [queue])
+        return try nowPlayingState(
+            now: now, players: [player], queues: [queue], deviceAddresses: deviceAddresses
+        )
     }
 
     /// Now Playing for the "living-room" player in a snapshot that also holds
-    /// the other players of the house, for the picker.
+    /// the other players of the house, for the picker. `deviceAddresses` are
+    /// those of the Apple TV the app runs on.
     @MainActor
     private func nowPlayingState(
-        now: Date, players: [[String: Any]], queues: [String]
+        now: Date, players: [[String: Any]], queues: [String],
+        deviceAddresses: Set<RoutableIPAddress> = []
     ) throws -> GalleryState {
         typealias F = GalleryFixtures
         let snapshot = try F.snapshot(
             players: players + F.otherPlayers, queues: queues + (try F.otherQueues())
         )
         let picker = PlayerPickerModel()
-        picker.applySnapshot(players: snapshot.players, queues: snapshot.queues)
+        picker.applySnapshot(
+            players: snapshot.players, queues: snapshot.queues, deviceAddresses: deviceAddresses
+        )
         let model = NowPlayingModel(playerId: "living-room")
         model.applySnapshot(players: snapshot.players, queues: snapshot.queues, now: now)
         return GalleryState(
@@ -396,13 +412,15 @@ enum GalleryScene: String, CaseIterable, Sendable {
 
     /// Home on the imaginary server with the given features and connection
     /// state. Without `players` it shows the whole house: "Living Room" playing
-    /// plus the other players.
+    /// plus the other players. `deviceAddresses` are those of the Apple TV
+    /// the app runs on.
     @MainActor
     private func homeState(
         players: [[String: Any]]? = nil,
         queues: [String] = [],
         features: [String] = ["party", "music_quiz"],
-        connection: HomeModel.Connection = .connected
+        connection: HomeModel.Connection = .connected,
+        deviceAddresses: Set<RoutableIPAddress> = []
     ) throws -> GalleryState {
         typealias F = GalleryFixtures
         let home = HomeModel()
@@ -412,7 +430,8 @@ enum GalleryScene: String, CaseIterable, Sendable {
                 snapshot = try F.snapshot(players: players, queues: queues)
             } else {
                 let livingRoom = F.player(
-                    id: "living-room", name: "Living Room", state: "playing", media: F.glassHorizon
+                    id: "living-room", name: "Living Room", state: "playing", media: F.glassHorizon,
+                    address: F.livingRoomAddress
                 )
                 let livingRoomQueue = try F.queue(
                     id: "living-room", state: "playing",
@@ -424,7 +443,10 @@ enum GalleryScene: String, CaseIterable, Sendable {
                     queues: [livingRoomQueue] + (try F.otherQueues())
                 )
             }
-            home.players.applySnapshot(players: snapshot.players, queues: snapshot.queues)
+            home.players.applySnapshot(
+                players: snapshot.players, queues: snapshot.queues,
+                deviceAddresses: deviceAddresses
+            )
             home.applyProviders(features.map { ProviderInstance(domain: $0) })
             let auth = AuthOutcome(
                 mode: .durable, token: "gallery",

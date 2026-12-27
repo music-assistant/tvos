@@ -89,6 +89,11 @@ enum GalleryFixtures {
         album: "Afterglow Sessions", duration: 242
     )
 
+    /// The address of the "Living Room" player.
+    static let livingRoomAddress = "192.0.2.31"
+    /// The device addresses of an Apple TV that is the "Living Room" player.
+    static let livingRoomAddresses = Set([RoutableIPAddress(livingRoomAddress)!])
+
     /// The other players of the house, next to "Living Room".
     static var otherPlayers: [[String: Any]] {
         [
@@ -164,10 +169,12 @@ enum GalleryFixtures {
         return item
     }
 
-    /// A Player (music_assistant_models Player); `media` fills `current_media`.
+    /// A Player (music_assistant_models Player); `media` fills `current_media`,
+    /// `address` the identifiers of an AirPlay device.
     static func player(
         id: String, name: String, state: String, media: Track? = nil, type: String = "player",
-        features: [String] = ["pause", "seek", "next_previous", "volume_set"]
+        features: [String] = ["pause", "seek", "next_previous", "volume_set"],
+        address: String? = nil
     ) -> [String: Any] {
         var player: [String: Any] = [
             "player_id": id, "provider": "airplay", "type": type, "name": name,
@@ -181,6 +188,12 @@ enum GalleryFixtures {
                 "title": media.title, "artist": media.artistLine, "album": media.album as Any,
                 "image_url": "/imageproxy/\(media.imageProxyId)?size=512",
                 "palette": media.palette as Any, "duration": media.duration as Any,
+            ]
+        }
+        if let address {
+            player["device_info"] = [
+                "model": "Apple TV 4K", "manufacturer": "Apple",
+                "identifiers": ["ip_address": address, "airplay_id": "ap1234567890ab"],
             ]
         }
         return player

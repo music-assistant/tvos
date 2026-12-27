@@ -15,6 +15,8 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
     let currentMedia: PlayerMedia?
     /// How many other available players are synced to this player; 0 for a group player.
     var syncedPlayerCount = 0
+    /// Whether the player is the Apple TV the app runs on.
+    var isThisDevice = false
 
     public var id: String { playerId }
 
@@ -32,9 +34,21 @@ public struct PlayerListEntry: Identifiable, Sendable, Equatable {
         syncedPlayerCount > 0 ? "+\(syncedPlayerCount)" : nil
     }
 
-    /// What VoiceOver calls the player: its name and the "+N" of its synced players.
+    /// "This device" for the player that is the Apple TV the app runs on, shown next to
+    /// its name. Nil for any other player.
+    var thisDeviceLabel: String? {
+        guard isThisDevice else { return nil }
+        return String(
+            localized: "This device",
+            comment: "Label on one player in the list of players: the player that is the Apple TV the app runs on."
+        )
+    }
+
+    /// What VoiceOver calls the player: its name, the "+N" of its synced players and
+    /// whether it is this device.
     var accessibilityName: String {
-        [name, syncedPlayersSuffix].compactMap { $0 }.joined(separator: " ")
+        let fullName = [name, syncedPlayersSuffix].compactMap { $0 }.joined(separator: " ")
+        return [fullName, thisDeviceLabel].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// What VoiceOver says after the player's name: its state and what it is on.
@@ -67,17 +81,31 @@ public final class PlayerPickerModel {
     public private(set) var players: [String: Player] = [:]
     public private(set) var queues: [String: PlayerQueue] = [:]
     public private(set) var hasSnapshot = false
+    private var deviceAddresses: Set<RoutableIPAddress> = []
 
     public init() {}
 
+    /// The player that is the Apple TV the app runs on: the one available AirPlay
+    /// player with an address of this device. Nil without one, or with several.
+    public var thisDevicePlayerId: String? {
+        let matches = players.values.filter {
+            $0.available && $0.isAirPlayPlayer(at: deviceAddresses)
+        }
+        return matches.count == 1 ? matches.first?.playerId : nil
+    }
+
     /// Replace all known players/queues with an authoritative snapshot.
-    public func applySnapshot(players: [Player], queues: [PlayerQueue]) {
+    /// `deviceAddresses` are the addresses of the Apple TV the app runs on.
+    public func applySnapshot(
+        players: [Player], queues: [PlayerQueue], deviceAddresses: Set<RoutableIPAddress> = []
+    ) {
         self.players = Dictionary(
             players.map { ($0.playerId, $0) }, uniquingKeysWith: { _, new in new }
         )
         self.queues = Dictionary(
             queues.map { ($0.queueId, $0) }, uniquingKeysWith: { _, new in new }
         )
+        self.deviceAddresses = deviceAddresses
         hasSnapshot = true
     }
 
@@ -102,13 +130,16 @@ public final class PlayerPickerModel {
     /// The players offered by the picker: available, not UI-hidden, of an
     /// audio-playing type and not playing along with a group or another player —
     /// with the displayed player always included so the current selection can
-    /// never vanish from its own list.
+    /// never vanish from its own list. This device comes first, the others follow
+    /// by name.
     public func entries(selectedPlayerId: String?) -> [PlayerListEntry] {
-        players.values
+        let thisDevicePlayerId = thisDevicePlayerId
+        return players.values
             .filter { $0.playerId == selectedPlayerId || isDisplayable($0) }
-            .map { entry(for: $0) }
+            .map { entry(for: $0, isThisDevice: $0.playerId == thisDevicePlayerId) }
             .sorted {
-                ($0.name.lowercased(), $0.playerId) < ($1.name.lowercased(), $1.playerId)
+                if $0.isThisDevice != $1.isThisDevice { return $0.isThisDevice }
+                return ($0.name.lowercased(), $0.playerId) < ($1.name.lowercased(), $1.playerId)
             }
     }
 
@@ -126,7 +157,7 @@ public final class PlayerPickerModel {
         }
     }
 
-    private func entry(for player: Player) -> PlayerListEntry {
+    private func entry(for player: Player, isThisDevice: Bool) -> PlayerListEntry {
         // On an external source the player plays no queue and reports its media itself.
         let queue = player.playingQueue(in: queues)
         let item = queue?.currentItem
@@ -143,7 +174,8 @@ public final class PlayerPickerModel {
             artist: hasTitle ? artist : nil,
             currentItem: item,
             currentMedia: media,
-            syncedPlayerCount: syncedPlayerCount(of: player)
+            syncedPlayerCount: syncedPlayerCount(of: player),
+            isThisDevice: isThisDevice
         )
     }
 

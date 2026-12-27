@@ -90,6 +90,26 @@ struct HomeModelTests {
         #expect(home.preferredFocus == .player("k"))
     }
 
+    @Test("this device comes first, the other players stay alphabetical")
+    func thisDeviceFirst() throws {
+        let tv = try JSONDecoder().decode(
+            Player.self,
+            from: Data(
+                WireFixtures.playerJSON(
+                    playerId: "tv", state: "idle", name: "TV Room",
+                    identifiers: WireFixtures.airplayIdentifiersJSON(ipAddress: "192.0.2.31")
+                ).utf8
+            )
+        )
+        let home = HomeModel()
+        home.players.applySnapshot(
+            players: [player("p", "Patio", state: "idle"), tv, player("a", "Attic", state: "idle")],
+            queues: [], deviceAddresses: Set([RoutableIPAddress("192.0.2.31")].compactMap { $0 })
+        )
+        #expect(home.playerEntries.map(\.name) == ["TV Room", "Attic", "Patio"])
+        #expect(home.playerEntries.map(\.isThisDevice) == [true, false, false])
+    }
+
     @Test("without a playing player focus starts on the first one")
     func preferredFocusFirst() {
         let home = HomeModel()

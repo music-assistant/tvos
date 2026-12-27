@@ -325,6 +325,144 @@ struct PlayerPickerModelTests {
 }
 
 @MainActor
+@Suite("This device in the player list")
+struct ThisDeviceTests {
+    private static let address = "192.0.2.31"
+
+    /// A player as the server's AirPlay provider reports it at `ipAddress`.
+    private func airplayPlayer(
+        _ id: String, _ name: String, ipAddress: String = address, available: Bool = true,
+        syncedTo: String? = nil, groupMembers: [String] = [], hideInUI: Bool = false
+    ) -> Player {
+        decode(
+            WireFixtures.playerJSON(
+                playerId: id, syncedTo: syncedTo, groupMembers: groupMembers, name: name,
+                available: available, hideInUI: hideInUI,
+                identifiers: WireFixtures.airplayIdentifiersJSON(ipAddress: ipAddress)
+            )
+        )
+    }
+
+    /// A player of another protocol on the same address, such as a DLNA renderer.
+    private func otherPlayer(_ id: String, _ name: String) -> Player {
+        decode(
+            WireFixtures.playerJSON(
+                playerId: id, name: name,
+                identifiers: #"{"uuid":"4d1f0c52","ip_address":"\#(Self.address)"}"#
+            )
+        )
+    }
+
+    private func decode(_ json: String) -> Player {
+        try! JSONDecoder().decode(Player.self, from: Data(json.utf8))
+    }
+
+    private func model(
+        _ players: [Player], addresses: [String] = [address]
+    ) -> PlayerPickerModel {
+        let model = PlayerPickerModel()
+        model.applySnapshot(
+            players: players, queues: [],
+            deviceAddresses: Set(addresses.compactMap(RoutableIPAddress.init))
+        )
+        return model
+    }
+
+    private func updated(_ player: Player) throws -> EventMessage {
+        let data = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(player))
+        return EventMessage(event: .playerUpdated, objectId: player.playerId, data: data)
+    }
+
+    @Test("the player with an address of this device is listed first, the others by name")
+    func listedFirst() {
+        let model = model([
+            airplayPlayer("attic", "Attic", ipAddress: "192.0.2.32"),
+            airplayPlayer("tv", "TV Room"),
+            airplayPlayer("patio", "Patio", ipAddress: "192.0.2.33"),
+        ])
+        #expect(model.thisDevicePlayerId == "tv")
+        let entries = model.entries(selectedPlayerId: "patio")
+        #expect(entries.map(\.playerId) == ["tv", "attic", "patio"])
+        #expect(entries.map(\.isThisDevice) == [true, false, false])
+    }
+
+    @Test("without a player on an address of this device the list stays by name")
+    func noMatch() {
+        let players = [airplayPlayer("tv", "TV Room"), airplayPlayer("attic", "Attic")]
+        for addresses in [[], ["192.0.2.99"]] {
+            let model = model(players, addresses: addresses)
+            #expect(model.thisDevicePlayerId == nil)
+            let entries = model.entries(selectedPlayerId: nil)
+            #expect(entries.map(\.playerId) == ["attic", "tv"])
+            #expect(entries.map(\.isThisDevice) == [false, false])
+        }
+    }
+
+    @Test("two players that match leave no this device")
+    func twoMatches() {
+        let model = model([
+            airplayPlayer("tv", "TV Room"),
+            airplayPlayer("wired", "TV Room (wired)", ipAddress: "2001:db8::31"),
+            airplayPlayer("attic", "Attic", ipAddress: "192.0.2.32"),
+        ], addresses: [Self.address, "2001:db8::31"])
+        #expect(model.thisDevicePlayerId == nil)
+        #expect(model.entries(selectedPlayerId: nil).map(\.playerId) == ["attic", "tv", "wired"])
+    }
+
+    @Test("an unavailable player and one without an AirPlay id do not count")
+    func rejectedPlayers() {
+        let rejected = [
+            airplayPlayer("old", "Old TV", available: false), otherPlayer("dlna", "DLNA TV"),
+        ]
+        #expect(model(rejected).thisDevicePlayerId == nil)
+        #expect(model(rejected + [airplayPlayer("tv", "TV Room")]).thisDevicePlayerId == "tv")
+    }
+
+    @Test("this device follows players that move to and from its address")
+    func followsPlayerUpdates() throws {
+        let model = model([
+            airplayPlayer("tv", "TV Room", ipAddress: "192.0.2.32"),
+            airplayPlayer("attic", "Attic", ipAddress: "192.0.2.33"),
+        ])
+        #expect(model.thisDevicePlayerId == nil)
+        model.apply(event: try updated(airplayPlayer("tv", "TV Room")))
+        #expect(model.thisDevicePlayerId == "tv")
+        model.apply(event: try updated(airplayPlayer("tv", "TV Room", available: false)))
+        #expect(model.thisDevicePlayerId == nil)
+        model.apply(event: try updated(airplayPlayer("tv", "TV Room")))
+        model.apply(event: EventMessage(event: .playerRemoved, objectId: "tv"))
+        #expect(model.thisDevicePlayerId == nil)
+    }
+
+    @Test("this device is left out of the list like any other player")
+    func visibilityRules() {
+        let attic = airplayPlayer("attic", "Attic", ipAddress: "192.0.2.32")
+        for tv in [
+            airplayPlayer("tv", "TV Room", syncedTo: "attic"),
+            airplayPlayer("tv", "TV Room", hideInUI: true),
+        ] {
+            let model = model([attic, tv])
+            #expect(model.thisDevicePlayerId == "tv")
+            #expect(model.entries(selectedPlayerId: nil).map(\.playerId) == ["attic"])
+            #expect(model.entries(selectedPlayerId: "tv").map(\.playerId) == ["tv", "attic"])
+        }
+    }
+
+    @Test("VoiceOver says which player is this device, after its name and synced players")
+    func accessibilityName() {
+        let model = model([
+            airplayPlayer("tv", "TV Room", groupMembers: ["tv", "attic"]),
+            airplayPlayer("attic", "Attic", ipAddress: "192.0.2.32", syncedTo: "tv"),
+            airplayPlayer("patio", "Patio", ipAddress: "192.0.2.33"),
+        ])
+        #expect(
+            model.entries(selectedPlayerId: nil).map(\.accessibilityName)
+                == ["TV Room +1, This device", "Patio"]
+        )
+    }
+}
+
+@MainActor
 @Suite("Player switching")
 struct PlayerSwitchingTests {
     let now = Date(timeIntervalSince1970: 1_753_221_000)
