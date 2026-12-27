@@ -892,8 +892,10 @@ struct HomeSessionTests {
         let (appState, home, shelves) = try await searchedHome(server)
         let items = try #require(shelves.first?.items)
         server.holdsPlay = true
+        server.refusesPlay = true
         appState.playSearchResult(items[0])
         await waitUntil("the first start waits") { server.heldCount == 1 }
+        server.refusesPlay = false
         // A second click on the card that is starting sends nothing.
         appState.playSearchResult(items[0])
         appState.playSearchResult(items[1])
@@ -901,10 +903,11 @@ struct HomeSessionTests {
         #expect(server.count(of: "player_queues/play_media") == 2)
         #expect(home.search.starting == items[1])
 
+        // The first start fails late: that is no longer the user's business.
         server.releaseHeldReply()
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(appState.phase == .home)
         #expect(home.search.starting == items[1])
+        #expect(home.search.failedToStart == nil)
         server.releaseHeldReply()
         await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
         await waitUntil("the card no longer starts") { home.search.starting == nil }
@@ -959,6 +962,8 @@ struct HomeSessionTests {
         server.holdsPlay = true
         appState.playSearchResult(item)
         await waitUntil("the start waits") { server.heldCount == 1 }
+        appState.chooseSearchPlayer("kitchen")
+        #expect(home.search.starting == item)
         appState.chooseSearchPlayer("bedroom")
         #expect(home.search.starting == nil)
 

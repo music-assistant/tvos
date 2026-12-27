@@ -227,9 +227,11 @@ final class AppState: DashboardRouterDelegate {
     }
 
     /// Choose the player that search results play on. A result that is still being
-    /// started plays on its own player, without opening Now Playing.
+    /// started on another player plays there, without opening Now Playing.
     public func chooseSearchPlayer(_ playerId: String) {
+        let isOther = playerId != searchPlayer?.playerId
         chosenSearchPlayerId = playerId
+        guard isOther else { return }
         searchPlay?.cancel()
         home?.search.forgetStart()
     }
