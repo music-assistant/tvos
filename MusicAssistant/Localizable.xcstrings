@@ -665,6 +665,9 @@
         }
       }
     },
+    "Add a player in Music Assistant to play what you find." : {
+      "comment" : "On the search screen when the server has no players. A player is a speaker or other audio device."
+    },
     "Address" : {
       "comment" : "In the settings, before the network address of the server.",
       "localizations" : {
@@ -675,6 +678,12 @@
           }
         }
       }
+    },
+    "Album" : {
+      "comment" : "VoiceOver: this search result is an album."
+    },
+    "Albums" : {
+      "comment" : "Heading above the albums that a search found."
     },
     "Answer on your phone" : {
       "comment" : "Instruction in the quiz: give your answer on your phone.",
@@ -718,6 +727,12 @@
           }
         }
       }
+    },
+    "Artist" : {
+      "comment" : "VoiceOver: this search result is an artist."
+    },
+    "Artists" : {
+      "comment" : "Heading above the artists that a search found."
     },
     "Ask the host to check which players this display may use." : {
       "comment" : "The host is the person who runs the party. Players are speakers or other audio devices; this display is the TV.",
@@ -784,6 +799,9 @@
         }
       }
     },
+    "Can’t play this" : {
+      "comment" : "On a search result that was clicked: starting the song, album or station failed."
+    },
     "Can’t reach %@" : {
       "comment" : "%@ is the name of the server.",
       "localizations" : {
@@ -806,6 +824,9 @@
         }
       }
     },
+    "Change the text to try again." : {
+      "comment" : "On the search screen, below \"The search didn’t work\": the text is the one in the search field."
+    },
     "Check that the server is running. The Apple TV keeps trying." : {
       "localizations" : {
         "nl" : {
@@ -815,6 +836,9 @@
           }
         }
       }
+    },
+    "Check the spelling or try another name." : {
+      "comment" : "On the search screen, below \"Nothing found\"."
     },
     "Choose a server" : {
       "localizations" : {
@@ -1027,6 +1051,9 @@
           }
         }
       }
+    },
+    "Find music and play it" : {
+      "comment" : "VoiceOver: what the Search button on the home screen is for."
     },
     "Forward 15 seconds" : {
       "comment" : "VoiceOver: button that jumps ahead 15 seconds in the song.",
@@ -1394,6 +1421,9 @@
         }
       }
     },
+    "Nothing found" : {
+      "comment" : "On the search screen: no music matches the text."
+    },
     "Nothing playing" : {
       "comment" : "Shown when the chosen speaker is not playing any music.",
       "localizations" : {
@@ -1622,6 +1652,9 @@
         }
       }
     },
+    "Player for search results" : {
+      "comment" : "VoiceOver: name of the button that chooses the speaker search results play on."
+    },
     "Players" : {
       "comment" : "Heading of the list of speakers. In Music Assistant a player is a speaker or other audio device.",
       "localizations" : {
@@ -1654,6 +1687,15 @@
           }
         }
       }
+    },
+    "Playlist" : {
+      "comment" : "VoiceOver: this search result is a playlist."
+    },
+    "Playlists" : {
+      "comment" : "Heading above the playlists that a search found."
+    },
+    "Plays on %@" : {
+      "comment" : "On the search screen: the speaker that a search result plays on. Also the text of the button to choose another one. %@ is the name of the speaker."
     },
     "Powered by Music Assistant" : {
       "localizations" : {
@@ -1739,6 +1781,12 @@
           }
         }
       }
+    },
+    "Radio" : {
+      "comment" : "Heading above the radio stations that a search found."
+    },
+    "Radio station" : {
+      "comment" : "VoiceOver: this search result is a radio station."
     },
     "Rank %lld" : {
       "comment" : "VoiceOver: the place of a person in the quiz standings. %lld is the place; 1 is the best.",
@@ -1850,6 +1898,12 @@
         }
       }
     },
+    "Search" : {
+      "comment" : "Button that looks like a search field, at the top of the home screen. It opens the screen to search for music."
+    },
+    "Search for music" : {
+      "comment" : "Shown in the empty search field of the search screen."
+    },
     "Searching on your network…" : {
       "comment" : "Shown while the app looks for Music Assistant servers.",
       "localizations" : {
@@ -1860,6 +1914,9 @@
           }
         }
       }
+    },
+    "Searching…" : {
+      "comment" : "On the search screen while it looks for music."
     },
     "Server" : {
       "localizations" : {
@@ -1996,6 +2053,9 @@
         }
       }
     },
+    "Starting…" : {
+      "comment" : "On a search result that was clicked: the song, album or station is about to play."
+    },
     "Stop" : {
       "comment" : "VoiceOver: button that stops the music.",
       "localizations" : {
@@ -2093,6 +2153,9 @@
           }
         }
       }
+    },
+    "The search didn’t work" : {
+      "comment" : "On the search screen: the server could not be reached or gave an error."
     },
     "The server refused the sign-in. Try again, or sign out in Settings." : {
       "localizations" : {
@@ -2235,6 +2298,12 @@
         }
       }
     },
+    "Track" : {
+      "comment" : "VoiceOver: this search result is a song."
+    },
+    "Tracks" : {
+      "comment" : "Heading above the songs that a search found."
+    },
     "Try Again" : {
       "comment" : "Button that tries to reach the server again after a problem.",
       "localizations" : {
@@ -2245,6 +2314,9 @@
           }
         }
       }
+    },
+    "Type a name, or hold the microphone button on the remote and say it." : {
+      "comment" : "On the search screen before anything was typed: a name is e.g. of a song, an artist or a radio station. The remote is the one of the Apple TV."
     },
     "Up Next" : {
       "comment" : "Above the title of the song that plays after the current one.",
@@ -2381,6 +2453,9 @@
           }
         }
       }
+    },
+    "What do you want to hear?" : {
+      "comment" : "On the search screen before anything was typed."
     },
     "With friends" : {
       "comment" : "Heading on the home screen, above the buttons for the party and the quiz: things to do with friends.",

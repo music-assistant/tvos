@@ -40,11 +40,12 @@ You can also build the app from source (see [Development](#development)).
 
 **On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in. After that the app opens on its home screen:
 
+- **Search** — the search bar at the top finds songs, artists, albums, playlists and radio stations. Type, or hold the Siri Remote's microphone button and say it; pick a result to play it and show its Now Playing screen. The search screen shows which player the music plays on, by default the Apple TV itself when it is one of your players, and lets you choose another.
 - **Players** — every player with what it's playing (a speaker that plays along with a group or another speaker isn't listed separately), with the Apple TV's own AirPlay player first as "This device"; pick one to show its Now Playing screen.
 - **Party** and **Music Quiz** — shown when your server has them; pick one to put it on the TV.
 - **Settings** — your server, who you're signed in as, the app version and the privacy policy. Sign out there to use another server.
 
-**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; the Play/Pause button pauses and resumes the music on Now Playing and Party (music that cannot pause, such as live radio, stops instead); Menu first closes the controls, then goes back to the home screen (on the home screen it leaves the app as usual). The app never hijacks normal tvOS navigation. Controlling playback needs a signed-in account; with guest access the TV only shows the screen.
+**Siri Remote:** swipe up or click to reveal playback controls (play/pause, skip, seek where supported); swipe down to switch which player Now Playing follows; the Play/Pause button pauses and resumes the music on Now Playing and Party (music that cannot pause, such as live radio, stops instead); Menu first closes the controls, then goes back to the home screen, or to the search results the music was started from (on the home screen it leaves the app as usual). The app never hijacks normal tvOS navigation. Searching and controlling playback need a signed-in account; with guest access the TV only shows the screen.
 
 **If casting doesn't launch the app automatically**, just open Music Assistant on the Apple TV and trigger the cast again — that's the manual fallback.
 

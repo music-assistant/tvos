@@ -3,21 +3,15 @@ import SwiftUI
 
 /// Screens pushed on top of home.
 enum HomeRoute: Hashable {
+    case search
     case settings
     case privacyPolicy
 }
 
-/// The resting screen with a saved server: the players (each opens Now Playing),
-/// the Party and Music Quiz tiles when the server has them, and settings.
+/// The resting screen with a saved server: search, the players (each opens Now
+/// Playing), the Party and Music Quiz tiles when the server has them, and settings.
 struct HomeView: View {
     @Environment(AppState.self) private var appState
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    #if DEBUG
-    @State private var path = GalleryScene.launched?.homeRoutes ?? []
-    #else
-    @State private var path: [HomeRoute] = []
-    #endif
     @State private var focusedItem: HomeModel.Item?
     @State private var backdrop: UIImage?
     @State private var backdropURL: URL?
@@ -25,12 +19,13 @@ struct HomeView: View {
 
     private enum Focus: Hashable {
         case item(HomeModel.Item)
+        case search
         case settings
         case retry
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: path) {
             Group {
                 if let home = appState.home, let server = appState.configuredServer {
                     content(home: home, server: server)
@@ -38,7 +33,11 @@ struct HomeView: View {
             }
             .navigationDestination(for: HomeRoute.self) { route in
                 switch route {
-                case .settings: SettingsView(path: $path)
+                case .search:
+                    if let home = appState.home, let server = appState.configuredServer {
+                        SearchView(search: home.search, origin: server.origin)
+                    }
+                case .settings: SettingsView(path: path)
                 case .privacyPolicy: PrivacyPolicyView()
                 }
             }
@@ -58,6 +57,13 @@ struct HomeView: View {
 
     // MARK: - Layout
 
+    private var path: Binding<[HomeRoute]> {
+        Binding(
+            get: { appState.home?.path ?? [] },
+            set: { appState.home?.path = $0 }
+        )
+    }
+
     private func content(home: HomeModel, server: ConfiguredServer) -> some View {
         let entries = home.playerEntries
         return VStack(alignment: .leading, spacing: 0) {
@@ -75,8 +81,8 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, DashboardMetrics.horizontalInset)
         .padding(.vertical, 24)
-        .dashboardBackground { background }
-        .defaultFocus($focus, home.preferredFocus.map(Focus.item) ?? .settings)
+        .dashboardBackground { HomeBackdrop(artwork: backdrop) }
+        .defaultFocus($focus, initialFocus(home: home))
         .onChange(of: home.players.hasSnapshot) { _, hasSnapshot in
             // The players arrive after the first focus landed on settings.
             if hasSnapshot, focus == nil || focus == .settings,
@@ -90,6 +96,15 @@ struct HomeView: View {
         }
         .task(id: backdropArtworkURL(home: home, entries: entries, origin: server.origin)) {
             await loadBackdrop(home: home, entries: entries, origin: server.origin)
+        }
+    }
+
+    /// The item home prefers; the problem panel's button while that hides the players.
+    private func initialFocus(home: HomeModel) -> Focus {
+        guard let preferred = home.preferredFocus else { return .settings }
+        switch home.connection {
+        case .unreachable, .signInFailed: return .retry
+        case .connecting, .connected, .reconnecting: return .item(preferred)
         }
     }
 
@@ -139,14 +154,44 @@ struct HomeView: View {
                 .accessibilityLabel(Text("Reconnecting"))
             }
             Spacer(minLength: 40)
+            if appState.canControlPlayers {
+                searchBar
+                Spacer(minLength: 40)
+            }
             Button {
-                path.append(.settings)
+                home.path.append(.settings)
             } label: {
                 Label("Settings", systemImage: "gearshape.fill")
                     .font(.system(size: 26, weight: .semibold))
             }
             .focused($focus, equals: .settings)
         }
+    }
+
+    /// A button that looks like a search field.
+    private var searchBar: some View {
+        Button {
+            appState.openSearch()
+        } label: {
+            Label {
+                Text(
+                    "Search",
+                    comment: "Button that looks like a search field, at the top of the home screen. It opens the screen to search for music."
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } icon: {
+                Image(systemName: "magnifyingglass")
+            }
+            .font(.system(size: 26, weight: .semibold))
+            .frame(maxWidth: 600)
+        }
+        .focused($focus, equals: .search)
+        .accessibilityHint(
+            Text(
+                "Find music and play it",
+                comment: "VoiceOver: what the Search button on the home screen is for."
+            )
+        )
     }
 
     // MARK: - Players
@@ -362,31 +407,6 @@ struct HomeView: View {
 
     // MARK: - Backdrop
 
-    private var background: some View {
-        ZStack {
-            Color.black
-            // Without artwork a faint brand-blue glow keeps the screen from going flat.
-            RadialGradient(
-                colors: [Color(red: 0.09, green: 0.36, blue: 0.6).opacity(0.35), .clear],
-                center: .topLeading, startRadius: 0, endRadius: 1500
-            )
-            if let backdrop {
-                Image(uiImage: backdrop)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .blur(radius: 90)
-                    .opacity(0.4)
-                    .transition(.opacity)
-            }
-            LinearGradient(
-                colors: [.black.opacity(0.35), .black.opacity(0.75)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 1.0), value: backdrop)
-    }
-
     /// The backdrop follows the focused player's artwork, falling back to the
     /// player focus starts on.
     private func backdropArtworkURL(
@@ -412,6 +432,39 @@ struct HomeView: View {
         if !Task.isCancelled, backdropURL == url, let image {
             backdrop = image
         }
+    }
+}
+
+/// The background of home and the screens to find music: near black with the
+/// blurred artwork, when there is any.
+struct HomeBackdrop: View {
+    var artwork: UIImage?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Color.black
+            // Without artwork a faint brand-blue glow keeps the screen from going flat.
+            RadialGradient(
+                colors: [Color(red: 0.09, green: 0.36, blue: 0.6).opacity(0.35), .clear],
+                center: .topLeading, startRadius: 0, endRadius: 1500
+            )
+            if let artwork {
+                Image(uiImage: artwork)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .blur(radius: 90)
+                    .opacity(0.4)
+                    .transition(.opacity)
+            }
+            LinearGradient(
+                colors: [.black.opacity(0.35), .black.opacity(0.75)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 1.0), value: artwork)
     }
 }
 
@@ -532,7 +585,7 @@ struct PlayerCard: View {
 }
 
 /// Dark capsule that keeps a small label readable on any artwork.
-private struct ArtworkBadge: ViewModifier {
+struct ArtworkBadge: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(.system(size: 19, weight: .semibold))

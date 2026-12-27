@@ -59,6 +59,10 @@ final class AppState: DashboardRouterDelegate {
     /// dashboard opened from home. Nil without a saved server and during a cast.
     public private(set) var home: HomeModel?
     private(set) var activeServerOrigin: URL?
+    /// The player the user chose to play search results on. Kept until signing out.
+    private var chosenSearchPlayerId: String?
+    /// The start of the search result clicked last. Cancelled, it shows nothing more.
+    private var searchPlay: Task<Void, Never>?
 
     private let tokenStore: any TokenStore
     private let defaults: UserDefaults
@@ -195,7 +199,7 @@ final class AppState: DashboardRouterDelegate {
 
     /// Open Now Playing for a player on the home session.
     public func openPlayer(_ playerId: String) {
-        openDashboard(.nowPlaying, playerId: playerId, from: .player(playerId))
+        openPlayerDashboard(playerId)
     }
 
     /// Open the Party dashboard on the home session.
@@ -206,6 +210,60 @@ final class AppState: DashboardRouterDelegate {
     /// Open the Music Quiz dashboard on the home session.
     public func openMusicQuiz() {
         openDashboard(.musicQuiz, playerId: nil, from: .musicQuiz)
+    }
+
+    /// Open the search screen, without the text of an earlier search. A no-op for a
+    /// user who may not control players.
+    public func openSearch() {
+        guard canControlPlayers, let home else { return }
+        searchPlay?.cancel()
+        home.search.clear()
+        home.path.append(.search)
+    }
+
+    /// The player a search result plays on. Nil without players.
+    public var searchPlayer: PlayerListEntry? {
+        home?.searchPlayer(chosenId: chosenSearchPlayerId)
+    }
+
+    /// Choose the player that search results play on. A result that is still being
+    /// started on another player plays there, without opening Now Playing.
+    public func chooseSearchPlayer(_ playerId: String) {
+        let isOther = playerId != searchPlayer?.playerId
+        chosenSearchPlayerId = playerId
+        guard isOther else { return }
+        searchPlay?.cancel()
+        home?.search.forgetStart()
+    }
+
+    /// Play a search result on `searchPlayer` and open that player's Now Playing. When
+    /// it cannot be played the search screen stays and shows that. A result clicked
+    /// while another one is still being started takes its place.
+    func playSearchResult(_ item: SearchItem) {
+        guard canControlPlayers, let home, let session, let playerId = searchPlayer?.playerId,
+            home.search.starting != item
+        else { return }
+        searchPlay?.cancel()
+        home.search.start(item)
+        searchPlay = Task {
+            do {
+                try await MusicSearchClient(connection: session).play(
+                    uri: item.uri, queueId: playerId
+                )
+            } catch {
+                guard !Task.isCancelled else { return }
+                Log.dashboard.warning("Playing a search result failed: \(error)")
+                home.search.finishStarting(failed: true)
+                return
+            }
+            guard !Task.isCancelled else { return }
+            // Whoever left the search screen or this server meanwhile stays where they are.
+            if self.home === home, home.path.last == .search {
+                await openPlayerDashboard(playerId)?.value
+            }
+            guard !Task.isCancelled else { return }
+            home.search.finishStarting(failed: false)
+        }
     }
 
     /// Leave the visible dashboard (the Menu button): one opened from home
@@ -716,6 +774,7 @@ final class AppState: DashboardRouterDelegate {
             tokenStore.removeToken(forServer: configured.serverId)
         }
         clearConfiguredServer()
+        chosenSearchPlayerId = nil
         teardownSession()
         router.reset()
         setPhase(.setup)
@@ -744,27 +803,39 @@ final class AppState: DashboardRouterDelegate {
             onStatus: { [weak self] in self?.handleHomeSessionStatus($0) },
             onEvent: { [weak self] in self?.handleHomeSessionEvent($0) }
         )
+        if let session { home.search.connect(to: session) }
+    }
+
+    @discardableResult
+    private func openPlayerDashboard(_ playerId: String) -> Task<Void, Never>? {
+        home?.lastOpenedPlayerId = playerId
+        return openDashboard(.nowPlaying, playerId: playerId, from: .player(playerId))
     }
 
     /// Show a dashboard on the home session. While connected it appears once its
     /// snapshot is in, so it never flashes an empty state; otherwise right away,
-    /// filled by the snapshot of the next connect.
-    private func openDashboard(_ type: DashboardType, playerId: String?, from item: HomeModel.Item) {
-        guard phase == .home, let home, let session else { return }
+    /// filled by the snapshot of the next connect. Returns the wait for the snapshot.
+    @discardableResult
+    private func openDashboard(
+        _ type: DashboardType, playerId: String?, from item: HomeModel.Item
+    ) -> Task<Void, Never>? {
+        guard phase == .home, let home, let session else { return nil }
         home.lastOpened = item
         homeNavigation += 1
         let navigation = homeNavigation
+        let path = home.path
         clearDashboardModels()
         prepareDashboard(for: type, playerId: playerId)
         guard home.connection == .connected else {
             setPhase(.showingDashboard(type))
-            return
+            return nil
         }
-        Task { [weak self] in
+        return Task { [weak self] in
             await self?.runSnapshot(connection: session)
-            // Skip when something else was opened or closed, or the home session ended meanwhile.
+            // Skip when something else was opened or closed, a screen on top of home was
+            // opened or left, or the home session ended meanwhile.
             guard let self, self.phase == .home, self.home === home,
-                self.homeNavigation == navigation
+                self.homeNavigation == navigation, home.path == path
             else { return }
             self.setPhase(.showingDashboard(type))
         }

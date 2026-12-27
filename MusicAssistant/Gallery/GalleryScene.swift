@@ -29,10 +29,21 @@ enum GalleryScene: String, CaseIterable, Sendable {
     case homeManyPlayers = "home-many-players"
     case homeNoPlayers = "home-no-players"
     case homeNoTiles = "home-no-tiles"
+    case homeGuest = "home-guest"
     case homeConnecting = "home-connecting"
     case homeReconnecting = "home-reconnecting"
     case homeUnreachable = "home-unreachable"
     case homeSignInFailed = "home-sign-in-failed"
+    case search
+    case searchNotThisDevice = "search-not-this-device"
+    case searchSearching = "search-searching"
+    case searchResults = "search-results"
+    case searchStarting = "search-starting"
+    case searchCannotPlay = "search-cannot-play"
+    case searchNothingFound = "search-nothing-found"
+    case searchFailed = "search-failed"
+    case searchNoPlayers = "search-no-players"
+    case searchPlayers = "search-players"
     case settings
     case settingsSignOut = "settings-sign-out"
     case privacyPolicy = "privacy-policy"
@@ -124,6 +135,10 @@ enum GalleryScene: String, CaseIterable, Sendable {
     /// The screens pushed on top of home in this scene.
     var homeRoutes: [HomeRoute] {
         switch self {
+        case .search, .searchNotThisDevice, .searchSearching, .searchResults, .searchStarting,
+            .searchCannotPlay, .searchNothingFound, .searchFailed, .searchNoPlayers,
+            .searchPlayers:
+            [.search]
         case .settings, .settingsSignOut: [.settings]
         case .privacyPolicy: [.settings, .privacyPolicy]
         default: []
@@ -223,6 +238,10 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return try homeState(players: [])
         case .homeNoTiles:
             return try homeState(features: [])
+        case .homeGuest:
+            var state = try homeState()
+            state.canControlPlayers = false
+            return state
         case .homeConnecting:
             return try homeState(connection: .connecting)
         case .homeReconnecting:
@@ -231,6 +250,13 @@ enum GalleryScene: String, CaseIterable, Sendable {
             return try homeState(connection: .unreachable)
         case .homeSignInFailed:
             return try homeState(connection: .signInFailed)
+        case .search, .searchSearching, .searchResults, .searchStarting, .searchCannotPlay,
+            .searchNothingFound, .searchFailed:
+            return try searchState(home: homeState(deviceAddresses: F.livingRoomAddresses))
+        case .searchNotThisDevice, .searchPlayers:
+            return try searchState(home: homeState())
+        case .searchNoPlayers:
+            return try searchState(home: homeState(players: []))
         case .connecting:
             return GalleryState(phase: .connecting)
         case .reconnecting:
@@ -424,6 +450,7 @@ enum GalleryScene: String, CaseIterable, Sendable {
     ) throws -> GalleryState {
         typealias F = GalleryFixtures
         let home = HomeModel()
+        home.path = homeRoutes
         if connection != .connecting {
             let snapshot: (players: [Player], queues: [PlayerQueue])
             if let players {
