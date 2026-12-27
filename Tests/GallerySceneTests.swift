@@ -57,6 +57,9 @@ struct GallerySceneTests {
             #expect(state.home?.hasParty == false)
             #expect(state.home?.hasMusicQuiz == false)
             #expect(state.home?.playerEntries.isEmpty == false)
+        case .homeGuest:
+            #expect(!state.canControlPlayers)
+            #expect(state.home?.playerEntries.isEmpty == false)
         case .homeConnecting:
             #expect(state.home?.connection == .connecting)
             #expect(state.home?.players.hasSnapshot == false)
@@ -67,6 +70,34 @@ struct GallerySceneTests {
             #expect(state.home?.connection == .unreachable)
         case .homeSignInFailed:
             #expect(state.home?.connection == .signInFailed)
+        case .search, .searchSearching, .searchNothingFound, .searchFailed, .searchNoPlayers:
+            let expected: [GalleryScene: SearchModel.State] = [
+                .searchSearching: .searching, .searchNothingFound: .nothingFound,
+                .searchFailed: .failed,
+            ]
+            let search = try #require(state.home?.search)
+            #expect(search.state == expected[scene] ?? .idle)
+            #expect(search.text.isEmpty == (expected[scene] == nil))
+            #expect(state.home?.playerEntries.isEmpty == (scene == .searchNoPlayers))
+        case .searchResults, .searchNotThisDevice, .searchStarting, .searchCannotPlay,
+            .searchPlayers:
+            let home = try #require(state.home)
+            guard case .results(let shelves) = home.search.state else {
+                Issue.record("Expected results in \(scene)")
+                return
+            }
+            #expect(shelves.map(\.kind) == SearchShelf.Kind.allCases)
+            let tracks = shelves[0].items
+            #expect(tracks.contains { $0.artworkURL(origin: GalleryFixtures.origin, size: 512) == nil })
+            #expect(tracks.contains { $0.title.hasSuffix("(Live at the Harbor Hall)") })
+            #expect(home.search.starting == (scene == .searchStarting ? tracks[0] : nil))
+            #expect(home.search.failedToStart == (scene == .searchCannotPlay ? tracks[0] : nil))
+            let player = home.searchPlayer(chosenId: nil)
+            #expect(player?.playerId == "living-room")
+            #expect(
+                player?.isThisDevice
+                    == (scene != .searchNotThisDevice && scene != .searchPlayers)
+            )
         case .connecting, .error, .unsupported, .unsupportedSavedServer:
             #expect(state.nowPlaying == nil)
             #expect(state.home == nil)
@@ -309,11 +340,17 @@ struct GallerySceneTests {
         #expect(preset == [.nowPlayingTransport, .nowPlayingPicker, .nowPlayingPickerThisDevice])
     }
 
-    @Test("only the settings scenes push screens on top of home")
-    func homeRoutes() {
-        let pushed = GalleryScene.allCases.filter { !$0.homeRoutes.isEmpty }
-        #expect(pushed == [.settings, .settingsSignOut, .privacyPolicy])
-        #expect(GalleryScene.privacyPolicy.homeRoutes == [.settings, .privacyPolicy])
+    @Test("only the search and settings scenes push screens on top of home")
+    func homeRoutes() throws {
+        for scene in GalleryScene.allCases {
+            let expected: [HomeRoute]
+            switch scene {
+            case .settings, .settingsSignOut: expected = [.settings]
+            case .privacyPolicy: expected = [.settings, .privacyPolicy]
+            default: expected = scene.rawValue.hasPrefix("search") ? [.search] : []
+            }
+            #expect(try scene.makeState(now: now).home?.path ?? [] == expected)
+        }
     }
 
     @Test("a cover is deterministic per seed and differs between seeds")

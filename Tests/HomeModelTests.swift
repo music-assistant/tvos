@@ -133,4 +133,54 @@ struct HomeModelTests {
         home.lastOpened = .player("gone")
         #expect(home.preferredFocus == .player("k"))
     }
+
+    @Test("search results play on the choice, this device, the last opened, a playing or the first player")
+    func searchPlayer() throws {
+        func player(_ id: String, address: String? = nil) throws -> Player {
+            let identifiers = address.map { WireFixtures.airplayIdentifiersJSON(ipAddress: $0) }
+            let json = identifiers.map {
+                WireFixtures.playerJSON(playerId: id, state: "idle", name: id, identifiers: $0)
+            } ?? WireFixtures.playerJSON(playerId: id, state: "idle", name: id)
+            return try JSONDecoder().decode(Player.self, from: Data(json.utf8))
+        }
+        let address = "192.0.2.31"
+        let home = HomeModel()
+        #expect(home.searchPlayer(chosenId: "choice") == nil)
+
+        // Alphabetical, so each rule has to skip the players before it.
+        home.players.applySnapshot(
+            players: [try player("a-first"), try player("b-playing"), try player("c-opened")],
+            queues: [queue("b-playing", state: "idle")]
+        )
+        #expect(home.searchPlayer(chosenId: nil)?.playerId == "a-first")
+        home.players.applySnapshot(
+            players: [try player("a-first"), try player("b-playing"), try player("c-opened")],
+            queues: [queue("b-playing", state: "playing")]
+        )
+        #expect(home.searchPlayer(chosenId: nil)?.playerId == "b-playing")
+        home.lastOpenedPlayerId = "c-opened"
+        #expect(home.searchPlayer(chosenId: nil)?.playerId == "c-opened")
+        home.players.applySnapshot(
+            players: [
+                try player("a-first"), try player("b-playing"), try player("c-opened"),
+                try player("d-choice"), try player("e-tv", address: address),
+            ],
+            queues: [queue("b-playing", state: "playing")],
+            deviceAddresses: Set([RoutableIPAddress(address)].compactMap { $0 })
+        )
+        #expect(home.searchPlayer(chosenId: nil)?.playerId == "e-tv")
+        #expect(home.searchPlayer(chosenId: "d-choice")?.playerId == "d-choice")
+
+        // A choice that left the list falls back to the default.
+        home.players.apply(event: try removal(of: "d-choice"))
+        #expect(home.searchPlayer(chosenId: "d-choice")?.playerId == "e-tv")
+        home.lastOpenedPlayerId = "gone"
+        home.players.apply(event: try removal(of: "e-tv"))
+        #expect(home.searchPlayer(chosenId: "d-choice")?.playerId == "b-playing")
+    }
+
+    private func removal(of playerId: String) throws -> EventMessage {
+        let json = WireFixtures.eventJSON(event: "player_removed", objectId: playerId, data: "null")
+        return try JSONDecoder().decode(EventMessage.self, from: Data(json.utf8))
+    }
 }

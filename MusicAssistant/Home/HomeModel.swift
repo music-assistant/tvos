@@ -38,11 +38,20 @@ final class HomeModel {
     private(set) var hasMusicQuiz = false
     /// The item of the dashboard last shown, to focus it again on return.
     var lastOpened: Item?
+    /// The player opened from home last, also after something else was opened.
+    var lastOpenedPlayerId: String?
+    /// The screens pushed on top of home. Kept while a dashboard opened from home shows.
+    var path: [HomeRoute] = []
+    /// The search screen's state.
+    let search: SearchModel
     /// The players and their queues, kept live by the home session.
     let players: PlayerPickerModel
 
-    init(players: PlayerPickerModel = PlayerPickerModel()) {
+    init(
+        players: PlayerPickerModel = PlayerPickerModel(), search: SearchModel = SearchModel()
+    ) {
         self.players = players
+        self.search = search
     }
 
     /// The player cards: this device first, the others alphabetical so they never
@@ -60,6 +69,18 @@ final class HomeModel {
         }
         let player = entries.first { $0.playbackState == .playing } ?? entries.first
         return player.map { .player($0.playerId) }
+    }
+
+    /// The player a search result plays on: `chosenId` while it is listed, otherwise
+    /// this device, the player opened last, the first playing one or the first one.
+    /// Nil without players.
+    func searchPlayer(chosenId: String?) -> PlayerListEntry? {
+        let entries = playerEntries
+        return entries.first { $0.playerId == chosenId }
+            ?? entries.first { $0.isThisDevice }
+            ?? entries.first { $0.playerId == lastOpenedPlayerId }
+            ?? entries.first { $0.playbackState == .playing }
+            ?? entries.first
     }
 
     /// Reduce a status of the home session. Whether a failed sign-in also

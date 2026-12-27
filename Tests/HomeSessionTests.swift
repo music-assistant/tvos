@@ -19,6 +19,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _quizState = "null"
     private var _dashboardSessions: String?
     private var _holdsPlayers = false
+    private var _refusesPlay = false
     private var _clockAhead: TimeInterval?
     private var _queueMeasuredAt: Double?
     private var heldReplies: [(MockConnection, String)] = []
@@ -87,6 +88,12 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         set { lock.withLock { _holdsPlayers = newValue } }
     }
 
+    /// Answer `player_queues/play_media` with an error.
+    var refusesPlay: Bool {
+        get { lock.withLock { _refusesPlay } }
+        set { lock.withLock { _refusesPlay = newValue } }
+    }
+
     /// Number of answers held back.
     var heldCount: Int { lock.withLock { heldReplies.count } }
 
@@ -109,6 +116,11 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         lock.withLock {
             received.filter { $0.command == command }.map { $0.args?["player_id"]?.stringValue }
         }
+    }
+
+    /// The arguments of each `command` received so far.
+    func arguments(of command: String) -> [[String: JSONValue]?] {
+        lock.withLock { received.filter { $0.command == command }.map(\.args) }
     }
 
     /// The most recently opened connection.
@@ -210,6 +222,10 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
             return MockReplies.success(messageId: id, resultJSON: quizState)
         case "dashboard/sessions" where dashboardSessions != nil:
             return MockReplies.success(messageId: id, resultJSON: dashboardSessions ?? "[]")
+        case "music/search":
+            return MockReplies.success(messageId: id, resultJSON: WireFixtures.searchResultsJSON)
+        case "player_queues/play_media" where !refusesPlay:
+            return MockReplies.success(messageId: id, resultJSON: "null")
         case "party/url":
             return MockReplies.success(messageId: id, resultJSON: "null")
         default:
@@ -744,6 +760,162 @@ struct HomeSessionTests {
         await waitUntil("the new player is listed") {
             home?.playerEntries.contains { $0.playerId == "attic" } == true
         }
+        appState.signOut()
+    }
+
+    // MARK: - Search
+
+    /// The search screen of a connected home with the results for "song".
+    private func searchedHome(
+        _ server: MockServer
+    ) async throws -> (AppState, HomeModel, [SearchShelf]) {
+        let (appState, _, home) = await connectedHome(server)
+        appState.openSearch()
+        let search = try #require(home?.search)
+        search.text = "song"
+        await waitUntil("the search is answered") { search.state != .searching }
+        guard case .results(let shelves) = search.state else {
+            throw MAClientError.notConnected
+        }
+        return (appState, try #require(home), shelves)
+    }
+
+    @Test("a result plays on the chosen player, and leaving its Now Playing shows the results again")
+    func playSearchResult() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        #expect(appState.searchPlayer?.playerId == "kitchen")
+        appState.chooseSearchPlayer("bedroom")
+        let item = try #require(shelves.first?.items.first)
+
+        appState.playSearchResult(item)
+        #expect(home.search.starting == item)
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        #expect(
+            server.arguments(of: "player_queues/play_media")
+                == [["queue_id": .string("bedroom"), "media": .string("spotify--inst1://track/tr1")]]
+        )
+        #expect(appState.nowPlaying?.playerId == "bedroom")
+        #expect(home.lastOpened == .player("bedroom"))
+        await waitUntil("the card no longer starts") { home.search.starting == nil }
+        #expect(home.search.failedToStart == nil)
+
+        appState.selectPlayer("kitchen")
+        appState.closeDashboard()
+        #expect(appState.phase == .home)
+        #expect(appState.home === home)
+        #expect(home.path == [.search])
+        #expect(home.search.text == "song")
+        #expect(home.search.state == .results(shelves))
+        #expect(home.search.lastStarted == item.uri)
+        #expect(appState.searchPlayer?.playerId == "bedroom")
+        #expect(server.count(of: "music/search") == 1)
+        appState.signOut()
+    }
+
+    @Test("a player opened from a search stays the player for the next result")
+    func searchPlayerStaysAfterPlaying() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        #expect(appState.searchPlayer?.playerId == "kitchen")
+        appState.playSearchResult(try #require(shelves.first?.items.first))
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        appState.selectPlayer("bedroom")
+        #expect(home.lastOpened == .player("bedroom"))
+        await waitUntil("the bedroom's snapshot is in") {
+            appState.nowPlaying?.hasSnapshot == true
+        }
+        appState.closeDashboard()
+        // No longer playing, so only having been opened last keeps it.
+        server.push(
+            event: "queue_updated", objectId: "kitchen",
+            data: WireFixtures.playerQueueJSON(queueId: "kitchen", state: "paused")
+        )
+        server.push(
+            event: "player_updated", objectId: "bedroom",
+            data: WireFixtures.playerJSON(playerId: "bedroom", state: "playing", name: "Bedroom")
+        )
+        await waitUntil("the bedroom plays") {
+            home.playerEntries.first?.playbackState == .playing
+        }
+        #expect(appState.searchPlayer?.playerId == "kitchen")
+        appState.signOut()
+    }
+
+    @Test("a result the server cannot play keeps the search screen and says so on its card")
+    func searchResultFailsToPlay() async throws {
+        let server = MockServer()
+        server.refusesPlay = true
+        let (appState, home, shelves) = try await searchedHome(server)
+        let item = try #require(shelves.first?.items.first)
+        appState.playSearchResult(item)
+        await waitUntil("the failure shows") { home.search.failedToStart == item }
+        #expect(home.search.starting == nil)
+        #expect(appState.phase == .home)
+        #expect(home.path == [.search])
+        #expect(home.search.state == .results(shelves))
+
+        appState.chooseSearchPlayer("bedroom")
+        #expect(home.search.failedToStart == nil)
+        appState.signOut()
+    }
+
+    @Test("a result that starts after the user left the search screen opens nothing")
+    func leaveSearchWhileStarting() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        appState.playSearchResult(try #require(shelves.first?.items.first))
+        home.path = []
+        await waitUntil("the play is answered") { home.search.starting == nil }
+        #expect(server.count(of: "player_queues/play_media") == 1)
+        #expect(appState.phase == .home)
+        #expect(appState.nowPlaying == nil)
+        appState.signOut()
+    }
+
+    @Test("the chosen player for search results survives a cast and ends with signing out")
+    func searchPlayerChoiceHolds() async {
+        let server = MockServer()
+        let (appState, _, home) = await connectedHome(server, http: ServerInfoHTTPGetter())
+        #expect(appState.searchPlayer?.playerId == "kitchen")
+        appState.chooseSearchPlayer("bedroom")
+        appState.handleOpenURL(URL(string: Fixtures.goldenLaunchURI)!)
+        await waitUntil("the cast shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        #expect(appState.searchPlayer == nil)
+        appState.router.hide()
+        await waitUntil("home has its players") { appState.home?.players.hasSnapshot == true }
+        #expect(appState.home !== home)
+        #expect(appState.searchPlayer?.playerId == "bedroom")
+
+        appState.signOut()
+        await appState.selectServer(origins: [URL(string: "http://192.0.2.10:8095")!])
+        await appState.login(username: "alex", password: MockServer.password)
+        await waitUntil("home has its players") { appState.home?.players.hasSnapshot == true }
+        #expect(appState.searchPlayer?.playerId == "kitchen")
+        appState.signOut()
+    }
+
+    @Test("opening search again starts with an empty text")
+    func searchOpensEmpty() async throws {
+        let (appState, home, _) = try await searchedHome(MockServer())
+        home.path = []
+        appState.openSearch()
+        #expect(home.path == [.search])
+        #expect(home.search.text.isEmpty)
+        #expect(home.search.state == .idle)
+        appState.signOut()
+    }
+
+    @Test("a guest can neither open search nor play a result")
+    func guestCannotSearch() async throws {
+        let server = MockServer()
+        server.role = "guest"
+        let (appState, _, home) = await connectedHome(server)
+        appState.openSearch()
+        #expect(home?.path == [])
+        let item = SearchItem(MediaItemRef(name: "Song", uri: "library://track/1"), kind: .tracks)
+        appState.playSearchResult(try #require(item))
+        #expect(home?.search.starting == nil)
         appState.signOut()
     }
 
