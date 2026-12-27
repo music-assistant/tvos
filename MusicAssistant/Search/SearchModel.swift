@@ -162,11 +162,11 @@ final class SearchModel {
         self.connection = connection
     }
 
-    /// Forget the text and its results.
+    /// Forget the text, its results and what was started.
     func clear() {
         text = ""
-        failedToStart = nil
         lastStarted = nil
+        forgetStart()
     }
 
     /// Show `item` as being started.
@@ -182,8 +182,9 @@ final class SearchModel {
         starting = nil
     }
 
-    /// Drop the message about the result that could not be started.
-    func dismissFailure() {
+    /// Forget the result being started and the one that could not be started.
+    func forgetStart() {
+        starting = nil
         failedToStart = nil
     }
 

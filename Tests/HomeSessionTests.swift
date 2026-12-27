@@ -20,6 +20,7 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _dashboardSessions: String?
     private var _holdsPlayers = false
     private var _refusesPlay = false
+    private var _holdsPlay = false
     private var _clockAhead: TimeInterval?
     private var _queueMeasuredAt: Double?
     private var heldReplies: [(MockConnection, String)] = []
@@ -94,6 +95,12 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         set { lock.withLock { _refusesPlay = newValue } }
     }
 
+    /// Hold the answers to `player_queues/play_media` back until `releaseHeldReply()`.
+    var holdsPlay: Bool {
+        get { lock.withLock { _holdsPlay } }
+        set { lock.withLock { _holdsPlay = newValue } }
+    }
+
     /// Number of answers held back.
     var heldCount: Int { lock.withLock { heldReplies.count } }
 
@@ -154,7 +161,13 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
         let reply = reply(to: command)
         let held = lock.withLock {
             received.append(command)
-            guard _holdsPlayers, command.command == "players/all" else { return false }
+            let holds =
+                switch command.command {
+                case "players/all": _holdsPlayers
+                case "player_queues/play_media": _holdsPlay
+                default: false
+                }
+            guard holds else { return false }
             heldReplies.append((connection, reply))
             return true
         }
@@ -870,6 +883,75 @@ struct HomeSessionTests {
         #expect(server.count(of: "player_queues/play_media") == 1)
         #expect(appState.phase == .home)
         #expect(appState.nowPlaying == nil)
+        appState.signOut()
+    }
+
+    @Test("a result clicked while another one is still starting takes its place")
+    func laterSearchResultWins() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        let items = try #require(shelves.first?.items)
+        server.holdsPlay = true
+        appState.playSearchResult(items[0])
+        await waitUntil("the first start waits") { server.heldCount == 1 }
+        // A second click on the card that is starting sends nothing.
+        appState.playSearchResult(items[0])
+        appState.playSearchResult(items[1])
+        await waitUntil("the second start waits") { server.heldCount == 2 }
+        #expect(server.count(of: "player_queues/play_media") == 2)
+        #expect(home.search.starting == items[1])
+
+        server.releaseHeldReply()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(appState.phase == .home)
+        #expect(home.search.starting == items[1])
+        server.releaseHeldReply()
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        await waitUntil("the card no longer starts") { home.search.starting == nil }
+        appState.signOut()
+    }
+
+    @Test("a result that starts after search was left and opened again opens nothing")
+    func reopenSearchWhileStarting() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        let item = try #require(shelves.first?.items.first)
+        server.holdsPlay = true
+        appState.playSearchResult(item)
+        await waitUntil("the start waits") { server.heldCount == 1 }
+        home.path = []
+        appState.openSearch()
+        #expect(home.search.starting == nil)
+
+        server.releaseHeldReply()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(appState.phase == .home)
+        #expect(appState.nowPlaying == nil)
+        // The new visit starts a result of its own.
+        appState.playSearchResult(item)
+        #expect(home.search.starting == item)
+        await waitUntil("the next start waits") { server.heldCount == 1 }
+        server.releaseHeldReply()
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        appState.signOut()
+    }
+
+    @Test("choosing another player lets go of a result that is still starting")
+    func choosePlayerWhileStarting() async throws {
+        let server = MockServer()
+        let (appState, home, shelves) = try await searchedHome(server)
+        let item = try #require(shelves.first?.items.first)
+        server.holdsPlay = true
+        appState.playSearchResult(item)
+        await waitUntil("the start waits") { server.heldCount == 1 }
+        appState.chooseSearchPlayer("bedroom")
+        #expect(home.search.starting == nil)
+
+        server.releaseHeldReply()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(appState.phase == .home)
+        #expect(appState.nowPlaying == nil)
+        #expect(home.search.failedToStart == nil)
         appState.signOut()
     }
 

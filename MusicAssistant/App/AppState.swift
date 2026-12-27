@@ -61,6 +61,8 @@ final class AppState: DashboardRouterDelegate {
     private(set) var activeServerOrigin: URL?
     /// The player the user chose to play search results on. Kept until signing out.
     private var chosenSearchPlayerId: String?
+    /// The start of the search result clicked last. Cancelled, it shows nothing more.
+    private var searchPlay: Task<Void, Never>?
 
     private let tokenStore: any TokenStore
     private let defaults: UserDefaults
@@ -214,6 +216,7 @@ final class AppState: DashboardRouterDelegate {
     /// user who may not control players.
     public func openSearch() {
         guard canControlPlayers, let home else { return }
+        searchPlay?.cancel()
         home.search.clear()
         home.path.append(.search)
     }
@@ -223,33 +226,40 @@ final class AppState: DashboardRouterDelegate {
         home?.searchPlayer(chosenId: chosenSearchPlayerId)
     }
 
-    /// Choose the player that search results play on.
+    /// Choose the player that search results play on. A result that is still being
+    /// started plays on its own player, without opening Now Playing.
     public func chooseSearchPlayer(_ playerId: String) {
         chosenSearchPlayerId = playerId
-        home?.search.dismissFailure()
+        searchPlay?.cancel()
+        home?.search.forgetStart()
     }
 
     /// Play a search result on `searchPlayer` and open that player's Now Playing. When
-    /// it cannot be played the search screen stays and shows that.
+    /// it cannot be played the search screen stays and shows that. A result clicked
+    /// while another one is still being started takes its place.
     func playSearchResult(_ item: SearchItem) {
         guard canControlPlayers, let home, let session, let playerId = searchPlayer?.playerId,
-            home.search.starting == nil
+            home.search.starting != item
         else { return }
+        searchPlay?.cancel()
         home.search.start(item)
-        Task {
+        searchPlay = Task {
             do {
                 try await MusicSearchClient(connection: session).play(
                     uri: item.uri, queueId: playerId
                 )
             } catch {
+                guard !Task.isCancelled else { return }
                 Log.dashboard.warning("Playing a search result failed: \(error)")
                 home.search.finishStarting(failed: true)
                 return
             }
+            guard !Task.isCancelled else { return }
             // Whoever left the search screen or this server meanwhile stays where they are.
             if self.home === home, home.path.last == .search {
                 await openPlayerDashboard(playerId)?.value
             }
+            guard !Task.isCancelled else { return }
             home.search.finishStarting(failed: false)
         }
     }
