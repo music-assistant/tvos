@@ -46,7 +46,7 @@ NOW PLAYING
 SEARCH
 • Find songs, artists, albums, playlists and radio stations from your Apple TV
 • Type, or hold the microphone button on the Siri Remote and say what you want to hear
-• Pick a result to play it on the Apple TV or any other player
+• Pick a result to play it on any of your players
 
 PARTY
 • A QR code on the TV lets your guests add songs from their phones, with no app and no account
@@ -89,6 +89,7 @@ The app is in active development. Report a problem or ask for a feature at githu
 The first release of Music Assistant for Apple TV.
 
 • Now Playing for every player, with playback controls on the remote
+• Search your music and play it, also with your voice
 • Party: guests add songs with a QR code, with karaoke lyrics
 • Music Quiz on the big screen
 • Show any of these screens on the TV from Music Assistant
