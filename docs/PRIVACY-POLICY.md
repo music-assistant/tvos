@@ -1,6 +1,6 @@
 # Privacy Policy — Music Assistant for Apple TV
 
-**Last updated: 22 December 2026**
+**Last updated: 27 December 2026**
 
 This policy applies to the official Music Assistant app for **Apple TV** (tvOS).
 
@@ -50,6 +50,7 @@ Apple TV does not back up app data, and the app does not sync anything to iCloud
 - Your **access token** when it connects (and your **username and password only once**, when you sign in, to obtain that token — the password is never stored);
 - A **device name** for your Apple TV, so that you can recognize its sign-in on your server;
 - **Playback commands** from the remote (play, pause, stop, next, previous, seek);
+- The **text you search for** and the **music you pick** to play. When you dictate, tvOS turns your speech into text and the app receives only that text;
 - The **guest code** of a screen that somebody shows on the TV from Music Assistant. It gives the TV temporary access to that one screen, and the app does not keep it.
 
 This server is **yours**. We don't operate it and we don't receive any of this data.

@@ -43,6 +43,11 @@ NOW PLAYING
 • Play, pause, skip and seek with the remote
 • Switch to another player without leaving the screen
 
+SEARCH
+• Find songs, artists, albums, playlists and radio stations from your Apple TV
+• Type, or hold the microphone button on the Siri Remote and say what you want to hear
+• Pick a result to play it on the Apple TV or any other player
+
 PARTY
 • A QR code on the TV lets your guests add songs from their phones, with no app and no account
 • The queue around the current song, with the requests of your guests marked
