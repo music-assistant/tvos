@@ -77,6 +77,10 @@ struct PlayerPickerOverlay: View {
                     }
                 }
                 Spacer(minLength: 20)
+                ThisDeviceLabel(entry: entry)
+                    .font(.system(size: 23, weight: .medium))
+                    .opacity(0.6)
+                    .fixedSize()
                 if entry.playerId == selectedPlayerId {
                     Image(systemName: "checkmark")
                         .font(.system(size: 26, weight: .bold))
@@ -103,6 +107,18 @@ struct PlayerNameLabel: View {
                 Text(verbatim: " \(suffix)")
                     .fixedSize()
             }
+        }
+    }
+}
+
+/// "This device" with an Apple TV icon for the player that is the Apple TV the app
+/// runs on; nothing for any other player.
+struct ThisDeviceLabel: View {
+    let entry: PlayerListEntry
+
+    var body: some View {
+        if let label = entry.thisDeviceLabel {
+            Label(label, systemImage: "appletv.fill")
         }
     }
 }

@@ -33,8 +33,16 @@ struct GallerySceneTests {
             #expect(home.hasParty && home.hasMusicQuiz)
             #expect(home.playerEntries.count == 5)
             #expect(home.preferredFocus == .player("living-room"))
+            #expect(home.players.thisDevicePlayerId == nil)
             #expect(state.playerPicker === home.players)
             #expect(scene.homeRoutes.isEmpty == (scene == .home))
+        case .homeThisDevice:
+            let home = try #require(state.home)
+            #expect(
+                home.playerEntries.map(\.name)
+                    == ["Living Room", "Bedroom", "Kitchen", "Office", "Patio"]
+            )
+            #expect(home.players.thisDevicePlayerId == "living-room")
         case .homeOnePlayer:
             #expect(state.home?.playerEntries.map(\.name) == ["Living Room"])
         case .homeManyPlayers:
@@ -62,8 +70,8 @@ struct GallerySceneTests {
         case .connecting, .error, .unsupported, .unsupportedSavedServer:
             #expect(state.nowPlaying == nil)
             #expect(state.home == nil)
-        case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker, .nowPlayingGuest,
-            .reconnecting, .nowPlayingLongTitle:
+        case .nowPlaying, .nowPlayingTransport, .nowPlayingPicker,
+            .nowPlayingPickerThisDevice, .nowPlayingGuest, .reconnecting, .nowPlayingLongTitle:
             let model = try #require(state.nowPlaying)
             #expect(model.presentation.kind == .playing)
             #expect(model.presentation.playbackState == .playing)
@@ -72,7 +80,14 @@ struct GallerySceneTests {
             #expect(model.anchor?.elapsed(at: now) ?? 0 > 0)
             #expect(model.presentation.hasProgressBar)
             #expect(model.presentation.backdropColor != nil)
-            #expect(state.playerPicker?.entries(selectedPlayerId: model.playerId).count == 5)
+            let entries = try #require(
+                state.playerPicker?.entries(selectedPlayerId: model.playerId)
+            )
+            #expect(entries.count == 5)
+            #expect(
+                entries.filter(\.isThisDevice).map(\.playerId)
+                    == (scene == .nowPlayingPickerThisDevice ? ["living-room"] : [])
+            )
             #expect(state.canControlPlayers == (scene != .nowPlayingGuest))
         case .nowPlayingPaused:
             #expect(state.nowPlaying?.presentation.playbackState == .paused)
@@ -291,7 +306,7 @@ struct GallerySceneTests {
     @Test("only the transport and picker scenes preset a Now Playing overlay")
     func overlays() {
         let preset = GalleryScene.allCases.filter { $0.nowPlayingOverlay != .none }
-        #expect(preset == [.nowPlayingTransport, .nowPlayingPicker])
+        #expect(preset == [.nowPlayingTransport, .nowPlayingPicker, .nowPlayingPickerThisDevice])
     }
 
     @Test("only the settings scenes push screens on top of home")

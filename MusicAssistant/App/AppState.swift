@@ -68,6 +68,9 @@ final class AppState: DashboardRouterDelegate {
     private let addressProbeGrace: Duration
     private let transport: any MATransportConnecting
     private let setIdleTimerDisabled: @MainActor (Bool) -> Void
+    private let readDeviceAddresses: () -> Set<RoutableIPAddress>
+    /// The addresses of this Apple TV when the session last connected.
+    private var deviceAddresses: Set<RoutableIPAddress> = []
     private var session: MASession?
     private var sessionTasks: [Task<Void, Never>] = []
     private var lastIntent: LaunchIntent?
@@ -83,7 +86,9 @@ final class AppState: DashboardRouterDelegate {
         transport: any MATransportConnecting = URLSessionWebSocketTransport(),
         setIdleTimerDisabled: @escaping @MainActor (Bool) -> Void = {
             UIApplication.shared.isIdleTimerDisabled = $0
-        }
+        },
+        readDeviceAddresses: @escaping () -> Set<RoutableIPAddress> =
+            RoutableIPAddress.ofThisDevice
     ) {
         self.tokenStore = tokenStore
         self.defaults = defaults
@@ -91,6 +96,7 @@ final class AppState: DashboardRouterDelegate {
         self.addressProbeGrace = addressProbeGrace
         self.transport = transport
         self.setIdleTimerDisabled = setIdleTimerDisabled
+        self.readDeviceAddresses = readDeviceAddresses
         self.router.delegate = self
         #if DEBUG
         if let galleryState = GalleryScene.launchState() {
@@ -312,7 +318,10 @@ final class AppState: DashboardRouterDelegate {
             origin: origin,
             transport: transport,
             authenticator: authenticator,
-            snapshotHook: { connection, _ in await snapshot(connection) }
+            snapshotHook: { [weak self] connection, _ in
+                await self?.refreshDeviceAddresses()
+                await snapshot(connection)
+            }
         )
         self.session = session
 
@@ -328,6 +337,10 @@ final class AppState: DashboardRouterDelegate {
         }
         sessionTasks.append(contentsOf: [statusTask, eventTask])
         Task { await session.start() }
+    }
+
+    private func refreshDeviceAddresses() {
+        deviceAddresses = readDeviceAddresses()
     }
 
     /// Runs after every (re)connect+auth, before events are delivered.
@@ -419,7 +432,9 @@ final class AppState: DashboardRouterDelegate {
             let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
             // The picker takes any fresh snapshot; the Now Playing model only
             // its own (a switch away while fetching makes this one stale).
-            playerPicker?.applySnapshot(players: players, queues: queues)
+            playerPicker?.applySnapshot(
+                players: players, queues: queues, deviceAddresses: deviceAddresses
+            )
             guard nowPlaying === model else { return }
             model.applySnapshot(
                 players: players, queues: queues, now: Date(), serverOffset: serverOffset
@@ -771,7 +786,9 @@ final class AppState: DashboardRouterDelegate {
         do {
             let players = try await connection.request("players/all", as: [Player].self)
             let queues = try await connection.request("player_queues/all", as: [PlayerQueue].self)
-            picker.applySnapshot(players: players, queues: queues)
+            picker.applySnapshot(
+                players: players, queues: queues, deviceAddresses: deviceAddresses
+            )
         } catch {
             Log.dashboard.warning("Player list fetch failed: \(error)")
         }

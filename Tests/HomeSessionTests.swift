@@ -90,6 +90,9 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     /// Number of answers held back.
     var heldCount: Int { lock.withLock { heldReplies.count } }
 
+    /// The address of the "Kitchen" AirPlay player in the `players/all` answer.
+    static let kitchenAddress = "192.0.2.31"
+
     /// The password `auth/login` accepts.
     static let password = "secret"
 
@@ -180,7 +183,10 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
             )
         case "players/all":
             let players = [
-                WireFixtures.playerJSON(playerId: "kitchen", name: "Kitchen"),
+                WireFixtures.playerJSON(
+                    playerId: "kitchen", name: "Kitchen",
+                    identifiers: WireFixtures.airplayIdentifiersJSON(ipAddress: Self.kitchenAddress)
+                ),
                 WireFixtures.playerJSON(playerId: "bedroom", state: "idle", name: "Bedroom"),
             ]
             return MockReplies.success(
@@ -212,6 +218,18 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     }
 }
 
+/// The network addresses of the device the app runs on, and how often it read them.
+@MainActor
+final class DeviceAddresses {
+    var current: Set<RoutableIPAddress> = []
+    private(set) var readCount = 0
+
+    func read() -> Set<RoutableIPAddress> {
+        readCount += 1
+        return current
+    }
+}
+
 /// Records what the app asks of the screen's idle timer.
 @MainActor
 final class IdleTimerRecorder {
@@ -239,7 +257,8 @@ struct HomeSessionTests {
     private func makeAppState(
         server: MockServer = MockServer(), saved: Bool = true,
         http: any HTTPGetting = FailingHTTPGetter(),
-        idleTimer: IdleTimerRecorder = IdleTimerRecorder()
+        idleTimer: IdleTimerRecorder = IdleTimerRecorder(),
+        deviceAddresses: DeviceAddresses = DeviceAddresses()
     ) -> (AppState, InMemoryTokenStore) {
         let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         let tokens = InMemoryTokenStore()
@@ -254,7 +273,8 @@ struct HomeSessionTests {
             defaults: defaults,
             identityProbe: ServerIdentityProbe(http: http),
             transport: server,
-            setIdleTimerDisabled: { idleTimer.set($0) }
+            setIdleTimerDisabled: { idleTimer.set($0) },
+            readDeviceAddresses: { deviceAddresses.read() }
         )
         return (appState, tokens)
     }
@@ -273,9 +293,12 @@ struct HomeSessionTests {
 
     private func connectedHome(
         _ server: MockServer = MockServer(), http: any HTTPGetting = FailingHTTPGetter(),
-        idleTimer: IdleTimerRecorder = IdleTimerRecorder()
+        idleTimer: IdleTimerRecorder = IdleTimerRecorder(),
+        deviceAddresses: DeviceAddresses = DeviceAddresses()
     ) async -> (AppState, InMemoryTokenStore, HomeModel?) {
-        let (appState, tokens) = makeAppState(server: server, http: http, idleTimer: idleTimer)
+        let (appState, tokens) = makeAppState(
+            server: server, http: http, idleTimer: idleTimer, deviceAddresses: deviceAddresses
+        )
         await waitUntil("home is connected") { appState.home?.connection == .connected }
         await waitUntil("the players arrived") { appState.home?.players.hasSnapshot == true }
         return (appState, tokens, appState.home)
@@ -294,6 +317,35 @@ struct HomeSessionTests {
         let auth = server.lastConnection?.sent.compactMap(SentCommand.parse)
             .first { $0.command == "auth" }
         #expect(auth?.args?["token"]?.stringValue == "stored-token")
+        appState.signOut()
+    }
+
+    @Test("the device's addresses are read on every connect, and not on events or on opening a player")
+    func thisDeviceFollowsReconnect() async throws {
+        let server = MockServer()
+        let addresses = DeviceAddresses()
+        let (appState, _, home) = await connectedHome(server, deviceAddresses: addresses)
+        #expect(home?.players.thisDevicePlayerId == nil)
+
+        addresses.current = [try #require(RoutableIPAddress(MockServer.kitchenAddress))]
+        server.push(
+            event: "player_updated", objectId: "bedroom",
+            data: WireFixtures.playerJSON(playerId: "bedroom", name: "Bedroom 2")
+        )
+        await waitUntil("the event arrived") {
+            home?.players.players["bedroom"]?.name == "Bedroom 2"
+        }
+        appState.openPlayer("kitchen")
+        await waitUntil("Now Playing shows") { appState.phase == .showingDashboard(.nowPlaying) }
+        #expect(addresses.readCount == 1)
+        #expect(home?.players.thisDevicePlayerId == nil)
+
+        server.lastConnection?.drop()
+        await waitUntil("the reconnect recognised this device") {
+            home?.players.thisDevicePlayerId == "kitchen"
+        }
+        #expect(addresses.readCount == 2)
+        #expect(appState.playerPickerEntries.map(\.playerId) == ["kitchen", "bedroom"])
         appState.signOut()
     }
 

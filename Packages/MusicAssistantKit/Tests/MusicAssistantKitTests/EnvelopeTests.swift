@@ -200,6 +200,41 @@ struct ModelDecodingTests {
         #expect(try JSONDecoder().decode(RGBColor.self, from: data) == color)
     }
 
+    @Test("Player carries the identifiers of its device, and encodes them back")
+    func deviceIdentifiers() throws {
+        let player = try decodePlayer(
+            WireFixtures.playerJSON(
+                identifiers: WireFixtures.airplayIdentifiersJSON(ipAddress: "192.0.2.31")
+            )
+        )
+        #expect(
+            player.deviceIdentifiers == [
+                "mac_address": "12:34:56:78:90:AB", "ip_address": "192.0.2.31",
+                "airplay_id": "ap1234567890ab",
+            ]
+        )
+        let copy = try JSONDecoder().decode(Player.self, from: JSONEncoder().encode(player))
+        #expect(copy == player)
+    }
+
+    @Test(
+        "missing or malformed identifiers are left out, never a failed player",
+        arguments: [
+            #"{}"#, "null", "[]", #""192.0.2.31""#, #"{"ip_address":null,"airplay_id":7}"#,
+        ]
+    )
+    func malformedIdentifiers(identifiers: String) throws {
+        let player = try decodePlayer(WireFixtures.playerJSON(identifiers: identifiers))
+        #expect(player.name == "Living Room")
+        #expect(player.deviceIdentifiers.isEmpty)
+    }
+
+    @Test("a player without device info has no identifiers", arguments: ["", #""device_info":null,"#])
+    func noDeviceInfo(deviceInfo: String) throws {
+        let json = #"{"player_id":"p",\#(deviceInfo)"available":true}"#
+        #expect(try decodePlayer(json).deviceIdentifiers.isEmpty)
+    }
+
     @Test("Player falls back to the legacy state alias")
     func playerLegacyState() throws {
         var json = WireFixtures.playerJSON()

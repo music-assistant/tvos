@@ -2167,6 +2167,9 @@
         }
       }
     },
+    "This device" : {
+      "comment" : "Label on one player in the list of players: the player that is the Apple TV the app runs on."
+    },
     "This round's song" : {
       "comment" : "VoiceOver: read after the song on the timeline that this round of the quiz was about.",
       "localizations" : {

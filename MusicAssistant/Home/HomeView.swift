@@ -415,8 +415,8 @@ struct HomeView: View {
     }
 }
 
-/// A player on the home screen: artwork of what it plays, its name, state and
-/// the title and artist.
+/// A player on the home screen: artwork of what it plays, its name, state,
+/// the title and artist, and whether it is this device.
 struct PlayerCard: View {
     let entry: PlayerListEntry
     let origin: URL
@@ -435,6 +435,7 @@ struct PlayerCard: View {
         VStack(alignment: .leading, spacing: 0) {
             artworkView
                 .frame(width: Self.width, height: Self.width)
+                .overlay(alignment: .topLeading) { thisDeviceBadge }
                 .overlay(alignment: .bottomLeading) { stateBadge.padding(14) }
                 .clipped()
             VStack(alignment: .leading, spacing: 4) {
@@ -494,6 +495,16 @@ struct PlayerCard: View {
     }
 
     @ViewBuilder
+    private var thisDeviceBadge: some View {
+        if entry.isThisDevice {
+            ThisDeviceLabel(entry: entry)
+                .lineLimit(1)
+                .modifier(ArtworkBadge())
+                .padding(14)
+        }
+    }
+
+    @ViewBuilder
     private var stateBadge: some View {
         switch entry.playbackState {
         case .playing, .paused:
@@ -502,11 +513,7 @@ struct PlayerCard: View {
                 playing ? "Playing" : "Paused",
                 systemImage: playing ? "waveform" : "pause.fill"
             )
-            .font(.system(size: 19, weight: .semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(.black.opacity(0.55), in: Capsule())
+            .modifier(ArtworkBadge())
         case .idle, .unknown:
             EmptyView()
         }
@@ -521,5 +528,17 @@ struct PlayerCard: View {
         if !Task.isCancelled {
             artwork = image
         }
+    }
+}
+
+/// Dark capsule that keeps a small label readable on any artwork.
+private struct ArtworkBadge: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 19, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(.black.opacity(0.55), in: Capsule())
     }
 }

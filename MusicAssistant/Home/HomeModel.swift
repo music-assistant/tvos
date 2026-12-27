@@ -45,7 +45,8 @@ final class HomeModel {
         self.players = players
     }
 
-    /// The player cards, alphabetical so they never move around.
+    /// The player cards: this device first, the others alphabetical so they never
+    /// move around.
     var playerEntries: [PlayerListEntry] {
         players.entries(selectedPlayerId: nil)
     }

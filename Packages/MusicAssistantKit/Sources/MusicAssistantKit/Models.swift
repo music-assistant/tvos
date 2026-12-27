@@ -663,6 +663,9 @@ public struct Player: Codable, Sendable, Equatable {
     /// The player's native/selectable sources; their capability flags gate the
     /// transport controls when one of them is the active source.
     public let sourceList: [PlayerSource]
+    /// What identifies the device behind the player, by the server's name for the
+    /// kind of identifier (music_assistant_models IdentifierType, e.g. `ip_address`).
+    public let deviceIdentifiers: [String: String]
 
     enum CodingKeys: String, CodingKey {
         case playerId = "player_id"
@@ -680,6 +683,7 @@ public struct Player: Codable, Sendable, Equatable {
         case groupMembers = "group_members"
         case currentMedia = "current_media"
         case sourceList = "source_list"
+        case deviceInfo = "device_info"
     }
 
     public init(
@@ -698,7 +702,8 @@ public struct Player: Codable, Sendable, Equatable {
         syncedTo: String? = nil,
         groupMembers: [String] = [],
         currentMedia: PlayerMedia? = nil,
-        sourceList: [PlayerSource] = []
+        sourceList: [PlayerSource] = [],
+        deviceIdentifiers: [String: String] = [:]
     ) {
         self.playerId = playerId
         self.provider = provider
@@ -716,6 +721,7 @@ public struct Player: Codable, Sendable, Equatable {
         self.groupMembers = groupMembers
         self.currentMedia = currentMedia
         self.sourceList = sourceList
+        self.deviceIdentifiers = deviceIdentifiers
     }
 
     public init(from decoder: Decoder) throws {
@@ -743,6 +749,9 @@ public struct Player: Codable, Sendable, Equatable {
         groupMembers = try container.decodeIfPresent([String].self, forKey: .groupMembers) ?? []
         currentMedia = try container.decodeIfPresent(PlayerMedia.self, forKey: .currentMedia)
         sourceList = try container.decodeIfPresent([PlayerSource].self, forKey: .sourceList) ?? []
+        let deviceInfo = try container.decodeIfPresent(JSONValue.self, forKey: .deviceInfo)
+        deviceIdentifiers =
+            deviceInfo?["identifiers"]?.objectValue?.compactMapValues(\.stringValue) ?? [:]
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -765,6 +774,7 @@ public struct Player: Codable, Sendable, Equatable {
         try container.encode(groupMembers, forKey: .groupMembers)
         try container.encodeIfPresent(currentMedia, forKey: .currentMedia)
         try container.encode(sourceList, forKey: .sourceList)
+        try container.encode(["identifiers": deviceIdentifiers], forKey: .deviceInfo)
     }
 
     /// Whether the player advertises the given capability.
@@ -776,6 +786,14 @@ public struct Player: Codable, Sendable, Equatable {
     /// the frontend `getGroupedWithPlayerId`. Nil when it plays on its own.
     public var groupedWithPlayerId: String? {
         [activeGroup, syncedTo].compactMap { $0 }.first { !$0.isEmpty }
+    }
+
+    /// Whether this is the AirPlay player of the device that has the given addresses.
+    public func isAirPlayPlayer(at addresses: Set<RoutableIPAddress>) -> Bool {
+        guard deviceIdentifiers["airplay_id"] != nil,
+            let address = deviceIdentifiers["ip_address"].flatMap(RoutableIPAddress.init)
+        else { return false }
+        return addresses.contains(address)
     }
 
     /// The player's active source resolved against `source_list`, mirroring the
