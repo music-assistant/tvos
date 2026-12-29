@@ -49,7 +49,7 @@ struct CodeSignInTests {
     // MARK: - What the sign-in step offers
 
     @Test("a code is offered by a server that has this sign-in, else the password form",
-        arguments: [(145, SignInMethod.password), (146, .code), (147, .code)])
+        arguments: [(146, SignInMethod.password), (147, .code), (148, .code)])
     func offered(schema: Int, method: SignInMethod) async {
         let appState = await signInStep(schema: schema)
         #expect(appState.signInMethod == method)
