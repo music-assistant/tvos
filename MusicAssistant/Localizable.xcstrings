@@ -666,7 +666,15 @@
       }
     },
     "Add a player in Music Assistant to play what you find." : {
-      "comment" : "On the search screen when the server has no players. A player is a speaker or other audio device."
+      "comment" : "On the search screen when the server has no players. A player is a speaker or other audio device.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg een speler toe in Music Assistant om dat wat je vindt af te spelen."
+          }
+        }
+      }
     },
     "Address" : {
       "comment" : "In the settings, before the network address of the server.",
@@ -680,10 +688,26 @@
       }
     },
     "Album" : {
-      "comment" : "VoiceOver: this search result is an album."
+      "comment" : "VoiceOver: this search result is an album.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album"
+          }
+        }
+      }
     },
     "Albums" : {
-      "comment" : "Heading above the albums that a search found."
+      "comment" : "Heading above the albums that a search found.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums"
+          }
+        }
+      }
     },
     "Answer on your phone" : {
       "comment" : "Instruction in the quiz: give your answer on your phone.",
@@ -729,10 +753,26 @@
       }
     },
     "Artist" : {
-      "comment" : "VoiceOver: this search result is an artist."
+      "comment" : "VoiceOver: this search result is an artist.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artiest"
+          }
+        }
+      }
     },
     "Artists" : {
-      "comment" : "Heading above the artists that a search found."
+      "comment" : "Heading above the artists that a search found.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artiesten"
+          }
+        }
+      }
     },
     "Ask the host to check which players this display may use." : {
       "comment" : "The host is the person who runs the party. Players are speakers or other audio devices; this display is the TV.",
@@ -740,7 +780,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vraag de organisator om na te gaan welke spelers dit scherm mag gebruiken."
+            "value" : "Vraag de host om na te gaan welke spelers dit scherm mag gebruiken."
           }
         }
       }
@@ -800,7 +840,15 @@
       }
     },
     "Can’t play this" : {
-      "comment" : "On a search result that was clicked: starting the song, album or station failed."
+      "comment" : "On a search result that was clicked: starting the song, album or station failed.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan dit niet spelen"
+          }
+        }
+      }
     },
     "Can’t reach %@" : {
       "comment" : "%@ is the name of the server.",
@@ -825,7 +873,15 @@
       }
     },
     "Change the text to try again." : {
-      "comment" : "On the search screen, below \"The search didn’t work\": the text is the one in the search field."
+      "comment" : "On the search screen, below \"The search didn’t work\": the text is the one in the search field.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de tekst aan en probeer het opnieuw."
+          }
+        }
+      }
     },
     "Check that the server is running. The Apple TV keeps trying." : {
       "localizations" : {
@@ -838,7 +894,15 @@
       }
     },
     "Check the spelling or try another name." : {
-      "comment" : "On the search screen, below \"Nothing found\"."
+      "comment" : "On the search screen, below \"Nothing found\".",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer de spelling of probeer een andere naam."
+          }
+        }
+      }
     },
     "Choose a server" : {
       "localizations" : {
@@ -1053,7 +1117,15 @@
       }
     },
     "Find music and play it" : {
-      "comment" : "VoiceOver: what the Search button on the home screen is for."
+      "comment" : "VoiceOver: what the Search button on the home screen is for.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek muziek en speel het af"
+          }
+        }
+      }
     },
     "Forward 15 seconds" : {
       "comment" : "VoiceOver: button that jumps ahead 15 seconds in the song.",
@@ -1254,7 +1326,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meest correct"
+            "value" : "Meeste goed"
           }
         }
       }
@@ -1422,7 +1494,15 @@
       }
     },
     "Nothing found" : {
-      "comment" : "On the search screen: no music matches the text."
+      "comment" : "On the search screen: no music matches the text.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niets gevonden"
+          }
+        }
+      }
     },
     "Nothing playing" : {
       "comment" : "Shown when the chosen speaker is not playing any music.",
@@ -1653,7 +1733,15 @@
       }
     },
     "Player for search results" : {
-      "comment" : "VoiceOver: name of the button that chooses the speaker search results play on."
+      "comment" : "VoiceOver: name of the button that chooses the speaker search results play on.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speler voor zoekresultaten"
+          }
+        }
+      }
     },
     "Players" : {
       "comment" : "Heading of the list of speakers. In Music Assistant a player is a speaker or other audio device.",
@@ -1689,13 +1777,37 @@
       }
     },
     "Playlist" : {
-      "comment" : "VoiceOver: this search result is a playlist."
+      "comment" : "VoiceOver: this search result is a playlist.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspeellijst"
+          }
+        }
+      }
     },
     "Playlists" : {
-      "comment" : "Heading above the playlists that a search found."
+      "comment" : "Heading above the playlists that a search found.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspeellijsten"
+          }
+        }
+      }
     },
     "Plays on %@" : {
-      "comment" : "On the search screen: the speaker that a search result plays on. Also the text of the button to choose another one. %@ is the name of the speaker."
+      "comment" : "On the search screen: the speaker that a search result plays on. Also the text of the button to choose another one. %@ is the name of the speaker.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speelt op %@"
+          }
+        }
+      }
     },
     "Powered by Music Assistant" : {
       "localizations" : {
@@ -1783,10 +1895,26 @@
       }
     },
     "Radio" : {
-      "comment" : "Heading above the radio stations that a search found."
+      "comment" : "Heading above the radio stations that a search found.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radio"
+          }
+        }
+      }
     },
     "Radio station" : {
-      "comment" : "VoiceOver: this search result is a radio station."
+      "comment" : "VoiceOver: this search result is a radio station.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radiostation"
+          }
+        }
+      }
     },
     "Rank %lld" : {
       "comment" : "VoiceOver: the place of a person in the quiz standings. %lld is the place; 1 is the best.",
@@ -1899,10 +2027,26 @@
       }
     },
     "Search" : {
-      "comment" : "Button that looks like a search field, at the top of the home screen. It opens the screen to search for music."
+      "comment" : "Button that looks like a search field, at the top of the home screen. It opens the screen to search for music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken"
+          }
+        }
+      }
     },
     "Search for music" : {
-      "comment" : "Shown in the empty search field of the search screen."
+      "comment" : "Shown in the empty search field of the search screen.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek naar muziek"
+          }
+        }
+      }
     },
     "Searching on your network…" : {
       "comment" : "Shown while the app looks for Music Assistant servers.",
@@ -1916,7 +2060,15 @@
       }
     },
     "Searching…" : {
-      "comment" : "On the search screen while it looks for music."
+      "comment" : "On the search screen while it looks for music.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken..."
+          }
+        }
+      }
     },
     "Server" : {
       "localizations" : {
@@ -2054,7 +2206,15 @@
       }
     },
     "Starting…" : {
-      "comment" : "On a search result that was clicked: the song, album or station is about to play."
+      "comment" : "On a search result that was clicked: the song, album or station is about to play.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnen…"
+          }
+        }
+      }
     },
     "Stop" : {
       "comment" : "VoiceOver: button that stops the music.",
@@ -2155,7 +2315,15 @@
       }
     },
     "The search didn’t work" : {
-      "comment" : "On the search screen: the server could not be reached or gave an error."
+      "comment" : "On the search screen: the server could not be reached or gave an error.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De zoekopdracht werkte niet"
+          }
+        }
+      }
     },
     "The server refused the sign-in. Try again, or sign out in Settings." : {
       "localizations" : {
@@ -2231,7 +2399,15 @@
       }
     },
     "This device" : {
-      "comment" : "Label on one player in the list of players: the player that is the Apple TV the app runs on."
+      "comment" : "Label on one player in the list of players: the player that is the Apple TV the app runs on.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit apparaat"
+          }
+        }
+      }
     },
     "This round's song" : {
       "comment" : "VoiceOver: read after the song on the timeline that this round of the quiz was about.",
@@ -2299,10 +2475,26 @@
       }
     },
     "Track" : {
-      "comment" : "VoiceOver: this search result is a song."
+      "comment" : "VoiceOver: this search result is a song.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummer"
+          }
+        }
+      }
     },
     "Tracks" : {
-      "comment" : "Heading above the songs that a search found."
+      "comment" : "Heading above the songs that a search found.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummers"
+          }
+        }
+      }
     },
     "Try Again" : {
       "comment" : "Button that tries to reach the server again after a problem.",
@@ -2316,7 +2508,15 @@
       }
     },
     "Type a name, or hold the microphone button on the remote and say it." : {
-      "comment" : "On the search screen before anything was typed: a name is e.g. of a song, an artist or a radio station. The remote is the one of the Apple TV."
+      "comment" : "On the search screen before anything was typed: a name is e.g. of a song, an artist or a radio station. The remote is the one of the Apple TV.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ een naam in, of houd de microfoonknop op de afstandsbediening ingedrukt en spreek de naam uit."
+          }
+        }
+      }
     },
     "Up Next" : {
       "comment" : "Above the title of the song that plays after the current one.",
@@ -2439,7 +2639,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wachten tot de organisator de quiz start…"
+            "value" : "Wachten tot de host de quiz start…"
           }
         }
       }
@@ -2455,7 +2655,15 @@
       }
     },
     "What do you want to hear?" : {
-      "comment" : "On the search screen before anything was typed."
+      "comment" : "On the search screen before anything was typed.",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waar wil je naar luisteren?"
+          }
+        }
+      }
     },
     "With friends" : {
       "comment" : "Heading on the home screen, above the buttons for the party and the quiz: things to do with friends.",
