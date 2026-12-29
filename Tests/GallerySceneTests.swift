@@ -23,6 +23,10 @@ struct GallerySceneTests {
         switch scene {
         case .setupServers:
             #expect(state.discoveredServers.count == 2)
+        case .setupSignInCode, .setupSignInCodeDenied:
+            #expect(state.pendingServer != nil)
+            #expect(state.deviceSignIn != nil)
+            #expect((state.setupError != nil) == (scene == .setupSignInCodeDenied))
         case .setupSignIn:
             #expect(state.pendingServer != nil)
         case .home, .settings, .settingsSignOut, .privacyPolicy:

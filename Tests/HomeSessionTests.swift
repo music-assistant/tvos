@@ -21,6 +21,8 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     private var _holdsPlayers = false
     private var _refusesPlay = false
     private var _holdsPlay = false
+    private var _deviceStart: DeviceStart = .unknown
+    private var _deviceStatus = "pending"
     private var _clockAhead: TimeInterval?
     private var _queueMeasuredAt: Double?
     private var heldReplies: [(MockConnection, String)] = []
@@ -99,6 +101,28 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
     var holdsPlay: Bool {
         get { lock.withLock { _holdsPlay } }
         set { lock.withLock { _holdsPlay = newValue } }
+    }
+
+    /// How the server answers `auth/device/start`.
+    enum DeviceStart {
+        /// With a new code each time: "CODE0001", "CODE0002" and so on.
+        case code
+        /// With the error of a server on which too many sign-ins are open.
+        case refused
+        /// As a server without the command.
+        case unknown
+    }
+
+    var deviceStart: DeviceStart {
+        get { lock.withLock { _deviceStart } }
+        set { lock.withLock { _deviceStart = newValue } }
+    }
+
+    /// The status in the next `auth/device/poll` answer. It is "pending" again once
+    /// another one was given.
+    var deviceStatus: String {
+        get { lock.withLock { _deviceStatus } }
+        set { lock.withLock { _deviceStatus = newValue } }
     }
 
     /// Number of answers held back.
@@ -202,6 +226,37 @@ final class MockServer: MATransportConnecting, @unchecked Sendable {
                 messageId: id,
                 resultJSON: #"{"success":false,"error":"Invalid username or password"}"#
             )
+        case "auth/device/start" where deviceStart == .code:
+            let code = String(format: "CODE%04d", count(of: command.command) + 1)
+            return MockReplies.success(
+                messageId: id,
+                resultJSON: """
+                    {"device_code":"secret-\(code)","user_code":"\(code)",\
+                    "verification_url":"http://192.0.2.10:8095/?user_code=\(code)",\
+                    "expires_in":600,"interval":0.02}
+                    """
+            )
+        case "auth/device/start" where deviceStart == .refused:
+            return MockReplies.error(
+                messageId: id, code: 25, details: "Too many sign-ins of devices are pending"
+            )
+        case "auth/device/poll":
+            let status = lock.withLock {
+                defer { _deviceStatus = "pending" }
+                return _deviceStatus
+            }
+            let result =
+                switch status {
+                case "pending": #"{"success":false,"status":"pending"}"#
+                case "approved":
+                    """
+                    {"success":true,"status":"approved","access_token":"session-token",\
+                    "user":{"user_id":"u1","username":"alex","role":"\(role)"}}
+                    """
+                default:
+                    #"{"success":false,"status":"\#(status)","error":"The sign-in was \#(status)"}"#
+                }
+            return MockReplies.success(messageId: id, resultJSON: result)
         case "providers":
             return MockReplies.success(
                 messageId: id, resultJSON: WireFixtures.providersJSON(domains: providers)

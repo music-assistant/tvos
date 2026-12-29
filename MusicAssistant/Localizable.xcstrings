@@ -746,7 +746,7 @@
       }
     },
     "Back" : {
-      "comment" : "Button that returns to the list of servers.",
+      "comment" : "Button that returns to the previous step of signing in, such as the list of servers.",
       "localizations" : {
         "nl" : {
           "stringUnit" : {
@@ -1772,6 +1772,9 @@
         }
       }
     },
+    "QR code to sign in with your phone" : {
+      "comment" : "VoiceOver: describes the QR code on the screen."
+    },
     "Quiz finished" : {
       "localizations" : {
         "nl" : {
@@ -1865,6 +1868,9 @@
           }
         }
       }
+    },
+    "Scan the QR code with your phone. Or open Music Assistant on a device where you are signed in, go to your profile, choose “Sign in a device” and enter this code:" : {
+      "comment" : "On the sign-in screen, next to a QR code and above a code of 8 characters. “Sign in a device” is the name of a card in the profile of the Music Assistant web app: use its translation there."
     },
     "Scan the code to add the first song" : {
       "localizations" : {
@@ -2369,6 +2375,9 @@
           }
         }
       }
+    },
+    "Use Password" : {
+      "comment" : "Button on the sign-in screen with a QR code: sign in with a username and password instead."
     },
     "Username" : {
       "localizations" : {

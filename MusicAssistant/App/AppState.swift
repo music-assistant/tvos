@@ -16,6 +16,13 @@ public enum AppPhase: Equatable {
     case unsupported(reason: String, savedServer: Bool)
 }
 
+/// What the sign-in step offers.
+public enum SignInMethod: Equatable, Sendable {
+    /// A code that the user approves on another device.
+    case code
+    case password
+}
+
 /// Persisted (non-secret) configuration of the selected server.
 public struct ConfiguredServer: Equatable, Sendable {
     public let serverId: String
@@ -39,6 +46,11 @@ final class AppState: DashboardRouterDelegate {
     public var setupError: String?
     public private(set) var pendingServer: ServerInfo?
     public private(set) var pendingOrigin: URL?
+    public private(set) var signInMethod: SignInMethod = .password
+    /// Whether the pending server can sign in with a code.
+    private var offersCode = false
+    /// The sign-in whose code is on screen. Nil while there is none to show.
+    public private(set) var deviceSignIn: DeviceSignIn?
 
     let router = DashboardRouter()
     let discovery = ServerDiscovery()
@@ -715,6 +727,8 @@ final class AppState: DashboardRouterDelegate {
         case .compatible:
             pendingServer = answer.info
             pendingOrigin = answer.origin
+            offersCode = answer.info.schemaVersion >= AppSchema.deviceSignIn
+            signInMethod = offersCode ? .code : .password
         case .serverTooOld:
             setupError = String(
                 localized: "This Music Assistant server is too old for this app"
@@ -729,7 +743,59 @@ final class AppState: DashboardRouterDelegate {
     public func cancelServerSelection() {
         pendingServer = nil
         pendingOrigin = nil
+        deviceSignIn = nil
         setupError = nil
+    }
+
+    /// Offer the username and password form instead of a code.
+    public func usePassword() {
+        signInMethod = .password
+        deviceSignIn = nil
+        setupError = nil
+    }
+
+    /// Go back from the username and password form: to the code when the server offers
+    /// that, else to choosing a server. A sign-in that is running is waited for.
+    public func leavePasswordForm() {
+        guard offersCode else {
+            cancelServerSelection()
+            return
+        }
+        // the code screen starts a sign-in of its own, so never next to a running one
+        guard !setupBusy else { return }
+        signInMethod = .code
+        setupError = nil
+    }
+
+    /// Sign in to the pending server with a code that the user approves on another
+    /// device. `deviceSignIn` is what to show meanwhile; a code that was denied or has
+    /// expired is followed by a new one. A code that is on screen already is kept, so
+    /// a sign-in that was interrupted goes on where it was.
+    ///
+    /// Returns once signed in or when it fails, and changes nothing more when its task
+    /// is cancelled.
+    public func signInWithCode() async {
+        guard let origin = pendingOrigin, let info = pendingServer else { return }
+        setupError = nil
+        let client = MAWebSocketClient(transport: transport)
+        do {
+            _ = try await client.connect(origin: origin)
+            let result = try await approvedSignIn(over: client)
+            await client.close()
+            try Task.checkCancellation()
+            completeSignIn(result, origin: origin, info: info)
+        } catch {
+            await client.close()
+            guard !Task.isCancelled else { return }
+            let apiError = error as? MAApiError
+            if apiError?.errorCode == MAApiError.Code.invalidCommand {
+                offersCode = false
+                usePassword()
+                return
+            }
+            deviceSignIn = nil
+            setupError = apiError?.details ?? String(localized: "Could not connect to the server")
+        }
     }
 
     /// Log in with credentials against the pending server and store a durable token.
@@ -741,21 +807,14 @@ final class AppState: DashboardRouterDelegate {
         let client = MAWebSocketClient(transport: transport)
         do {
             _ = try await client.connect(origin: origin)
-            let deviceName = "Apple TV (\(UIDevice.current.name))"
             let result = try await LoginService.login(
                 connection: client,
                 username: username,
                 password: password,
-                deviceName: deviceName
+                deviceName: Self.deviceName()
             )
             await client.close()
-            tokenStore.setToken(result.token, forServer: info.serverId)
-            defaults.set(info.serverId, forKey: "server.id")
-            defaults.set(origin.absoluteString, forKey: "server.origin")
-            defaults.set(info.name ?? "Music Assistant", forKey: "server.name")
-            pendingServer = nil
-            pendingOrigin = nil
-            enterHome()
+            completeSignIn(result, origin: origin, info: info)
         } catch let error as LoginError {
             await client.close()
             if case .failed(let message) = error {
@@ -781,6 +840,51 @@ final class AppState: DashboardRouterDelegate {
     }
 
     // MARK: - Private helpers
+
+    /// The name of this Apple TV's sign-in on the server, at most the 64 characters
+    /// (Unicode code points) the server takes.
+    static func deviceName(for name: String = UIDevice.current.name) -> String {
+        String("Apple TV (\(name))".unicodeScalars.prefix(64))
+    }
+
+    /// Show codes until the user approves one, and return that sign-in.
+    private func approvedSignIn(
+        over client: MAWebSocketClient
+    ) async throws -> LoginService.Result {
+        // the code on screen goes first: the user may have approved it meanwhile
+        var shown = deviceSignIn
+        while true {
+            let signIn: DeviceSignIn
+            if let shown {
+                signIn = shown
+            } else {
+                signIn = try await DeviceSignInService.start(
+                    connection: client, deviceName: Self.deviceName()
+                )
+                try Task.checkCancellation()
+                deviceSignIn = signIn
+            }
+            shown = nil
+            let outcome = try await DeviceSignInService.outcome(
+                of: signIn, connection: client, deviceName: Self.deviceName()
+            )
+            switch outcome {
+            case .approved(let result): return result
+            case .denied(let reason): setupError = reason
+            case .expired: setupError = nil
+            }
+        }
+    }
+
+    /// Save the server with the token of its sign-in and go to home.
+    private func completeSignIn(_ result: LoginService.Result, origin: URL, info: ServerInfo) {
+        tokenStore.setToken(result.token, forServer: info.serverId)
+        defaults.set(info.serverId, forKey: "server.id")
+        defaults.set(origin.absoluteString, forKey: "server.origin")
+        defaults.set(info.name ?? "Music Assistant", forKey: "server.name")
+        cancelServerSelection()
+        enterHome()
+    }
 
     /// Show home on a fresh home session, or setup without a saved server.
     private func enterHome() {
@@ -1024,7 +1128,11 @@ extension AppState {
     func showGallery(_ state: GalleryState) {
         discovery.showCandidates(state.discoveredServers)
         pendingServer = state.pendingServer
-        pendingOrigin = state.pendingServer == nil ? nil : state.serverOrigin
+        // Without an origin the sign-in step stays off the network.
+        pendingOrigin = nil
+        signInMethod = state.deviceSignIn == nil ? .password : .code
+        deviceSignIn = state.deviceSignIn
+        setupError = state.setupError
         activeServerOrigin = state.serverOrigin
         nowPlaying = state.nowPlaying
         playerPicker = state.playerPicker

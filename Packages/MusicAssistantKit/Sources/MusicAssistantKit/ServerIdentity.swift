@@ -37,6 +37,8 @@ public enum AppSchema {
     /// Oldest server schema the app supports (needs the full auth/join-code
     /// system and internal_url in server info; MA 2.10).
     public static let minimumServer = 32
+    /// Oldest server schema with the sign-in that a user approves on another device.
+    public static let deviceSignIn = 147
 }
 
 /// Outcome of gating a server's schema range against this package's.

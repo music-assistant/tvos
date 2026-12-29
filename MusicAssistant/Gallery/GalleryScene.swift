@@ -9,6 +9,8 @@ struct GalleryState {
     var configuredServer: ConfiguredServer? = GalleryFixtures.configuredServer
     var discoveredServers: [DiscoveredServer] = []
     var pendingServer: ServerInfo?
+    var deviceSignIn: DeviceSignIn?
+    var setupError: String?
     var nowPlaying: NowPlayingModel?
     var playerPicker: PlayerPickerModel?
     var partyDashboard: PartyDashboardModel?
@@ -22,6 +24,8 @@ struct GalleryState {
 /// DEBUG builds only.
 enum GalleryScene: String, CaseIterable, Sendable {
     case setupServers = "setup-servers"
+    case setupSignInCode = "setup-sign-in-code"
+    case setupSignInCodeDenied = "setup-sign-in-code-denied"
     case setupSignIn = "setup-sign-in"
     case home
     case homeThisDevice = "home-this-device"
@@ -187,6 +191,16 @@ enum GalleryScene: String, CaseIterable, Sendable {
             let servers = records.compactMap(DiscoveryParsing.candidate(fromTXT:))
             guard servers.count == records.count else { throw GalleryError.fixture("discovery") }
             return GalleryState(phase: .setup, configuredServer: nil, discoveredServers: servers)
+        case .setupSignInCode, .setupSignInCodeDenied:
+            return GalleryState(
+                phase: .setup, configuredServer: nil,
+                pendingServer: try F.decode(ServerInfo.self, from: WireFixtures.serverInfoJSON),
+                deviceSignIn: DeviceSignIn(
+                    deviceCode: "gallery", userCode: "RB4CSU66",
+                    verificationURL: "\(F.origin.absoluteString)/?user_code=RB4CSU66", interval: 2
+                ),
+                setupError: self == .setupSignInCodeDenied ? "This sign-in was denied." : nil
+            )
         case .setupSignIn:
             return GalleryState(
                 phase: .setup, configuredServer: nil,
