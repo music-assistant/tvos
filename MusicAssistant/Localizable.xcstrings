@@ -746,7 +746,7 @@
       }
     },
     "Back" : {
-      "comment" : "Button that returns to the list of servers.",
+      "comment" : "Button that returns to the previous step of signing in, such as the list of servers.",
       "localizations" : {
         "nl" : {
           "stringUnit" : {

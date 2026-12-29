@@ -47,6 +47,8 @@ final class AppState: DashboardRouterDelegate {
     public private(set) var pendingServer: ServerInfo?
     public private(set) var pendingOrigin: URL?
     public private(set) var signInMethod: SignInMethod = .password
+    /// Whether the pending server can sign in with a code.
+    private var offersCode = false
     /// The sign-in whose code is on screen. Nil while there is none to show.
     public private(set) var deviceSignIn: DeviceSignIn?
 
@@ -725,7 +727,8 @@ final class AppState: DashboardRouterDelegate {
         case .compatible:
             pendingServer = answer.info
             pendingOrigin = answer.origin
-            signInMethod = answer.info.schemaVersion >= AppSchema.deviceSignIn ? .code : .password
+            offersCode = answer.info.schemaVersion >= AppSchema.deviceSignIn
+            signInMethod = offersCode ? .code : .password
         case .serverTooOld:
             setupError = String(
                 localized: "This Music Assistant server is too old for this app"
@@ -751,6 +754,17 @@ final class AppState: DashboardRouterDelegate {
         setupError = nil
     }
 
+    /// Go back from the username and password form: to the code when the server offers
+    /// that, else to choosing a server.
+    public func leavePasswordForm() {
+        guard offersCode else {
+            cancelServerSelection()
+            return
+        }
+        signInMethod = .code
+        setupError = nil
+    }
+
     /// Sign in to the pending server with a code that the user approves on another
     /// device. `deviceSignIn` is what to show meanwhile; a code that was denied or has
     /// expired is followed by a new one.
@@ -773,6 +787,7 @@ final class AppState: DashboardRouterDelegate {
             guard !Task.isCancelled else { return }
             let apiError = error as? MAApiError
             if apiError?.errorCode == MAApiError.Code.invalidCommand {
+                offersCode = false
                 usePassword()
                 return
             }

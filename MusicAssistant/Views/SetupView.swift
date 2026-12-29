@@ -271,7 +271,7 @@ struct SetupView: View {
                     .disabled(username.isEmpty || appState.setupBusy)
                     .focused($signInFocused)
                 Button("Back") {
-                    appState.cancelServerSelection()
+                    appState.leavePasswordForm()
                 }
             }
             // Moving down from the wide password field lands on Sign In, not on the nearer Back.

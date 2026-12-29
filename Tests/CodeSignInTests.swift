@@ -81,6 +81,34 @@ struct CodeSignInTests {
         appState.signOut()
     }
 
+    @Test("Back on the password form returns to the code the user came from")
+    func backToCode() async {
+        let appState = await signInStep()
+        appState.usePassword()
+        await appState.login(username: "alex", password: "wrong")
+        #expect(appState.setupError != nil)
+        appState.leavePasswordForm()
+        #expect(appState.signInMethod == .code)
+        #expect(appState.pendingServer != nil)
+        #expect(appState.setupError == nil)
+    }
+
+    @Test("Back on the password form of an older server returns to the servers")
+    func backOnOlderServer() async {
+        let appState = await signInStep(schema: 145)
+        appState.leavePasswordForm()
+        #expect(appState.pendingServer == nil)
+    }
+
+    @Test("Back on the password form returns to the servers when the server does not know the command")
+    func backAfterUnknownCommand() async {
+        server.deviceStart = .unknown
+        let appState = await signInStep()
+        await appState.signInWithCode()
+        appState.leavePasswordForm()
+        #expect(appState.pendingServer == nil)
+    }
+
     // MARK: - Outcomes
 
     @Test("an approved code saves the server and starts home")
