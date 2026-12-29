@@ -93,6 +93,18 @@ struct CodeSignInTests {
         #expect(appState.setupError == nil)
     }
 
+    @Test("Back on the password form waits for a sign-in that is running")
+    func backWhileSigningIn() async {
+        let appState = await signInStep()
+        appState.usePassword()
+        appState.setupBusy = true
+        appState.leavePasswordForm()
+        #expect(appState.signInMethod == .password)
+        appState.setupBusy = false
+        appState.leavePasswordForm()
+        #expect(appState.signInMethod == .code)
+    }
+
     @Test("Back on the password form of an older server returns to the servers")
     func backOnOlderServer() async {
         let appState = await signInStep(schema: 145)

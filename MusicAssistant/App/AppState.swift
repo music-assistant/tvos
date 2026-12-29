@@ -755,12 +755,14 @@ final class AppState: DashboardRouterDelegate {
     }
 
     /// Go back from the username and password form: to the code when the server offers
-    /// that, else to choosing a server.
+    /// that, else to choosing a server. A sign-in that is running is waited for.
     public func leavePasswordForm() {
         guard offersCode else {
             cancelServerSelection()
             return
         }
+        // the code screen starts a sign-in of its own, so never next to a running one
+        guard !setupBusy else { return }
         signInMethod = .code
         setupError = nil
     }
