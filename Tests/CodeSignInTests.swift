@@ -222,6 +222,37 @@ struct CodeSignInTests {
         #expect(appState.setupError == nil)
     }
 
+    @Test("a sign-in that was interrupted goes on with the code on screen")
+    func resumed() async {
+        let appState = await signInStep()
+        let interrupted = Task { await appState.signInWithCode() }
+        await waitUntil("the code shows") { appState.deviceSignIn?.userCode == "CODE0001" }
+        interrupted.cancel()
+        await interrupted.value
+        #expect(appState.deviceSignIn?.userCode == "CODE0001")
+        // approved while the app did not ask for the outcome
+        server.deviceStatus = "approved"
+        await appState.signInWithCode()
+        #expect(appState.phase == .home)
+        #expect(server.count(of: "auth/device/start") == 1)
+        appState.signOut()
+    }
+
+    @Test("a code that expired while the sign-in was interrupted is followed by a new one")
+    func resumedAfterExpiry() async {
+        let appState = await signInStep()
+        let interrupted = Task { await appState.signInWithCode() }
+        await waitUntil("the code shows") { appState.deviceSignIn?.userCode == "CODE0001" }
+        interrupted.cancel()
+        await interrupted.value
+        server.deviceStatus = "expired"
+        let signIn = Task { await appState.signInWithCode() }
+        await waitUntil("a new code shows") { appState.deviceSignIn?.userCode == "CODE0002" }
+        #expect(appState.setupError == nil)
+        signIn.cancel()
+        await signIn.value
+    }
+
     // MARK: - Texts
 
     @Test("the device name fits the 64 characters the server takes")

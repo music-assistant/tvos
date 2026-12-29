@@ -769,13 +769,13 @@ final class AppState: DashboardRouterDelegate {
 
     /// Sign in to the pending server with a code that the user approves on another
     /// device. `deviceSignIn` is what to show meanwhile; a code that was denied or has
-    /// expired is followed by a new one.
+    /// expired is followed by a new one. A code that is on screen already is kept, so
+    /// a sign-in that was interrupted goes on where it was.
     ///
     /// Returns once signed in or when it fails, and changes nothing more when its task
     /// is cancelled.
     public func signInWithCode() async {
         guard let origin = pendingOrigin, let info = pendingServer else { return }
-        deviceSignIn = nil
         setupError = nil
         let client = MAWebSocketClient(transport: transport)
         do {
@@ -851,14 +851,22 @@ final class AppState: DashboardRouterDelegate {
     private func approvedSignIn(
         over client: MAWebSocketClient
     ) async throws -> LoginService.Result {
+        // the code on screen goes first: the user may have approved it meanwhile
+        var shown = deviceSignIn
         while true {
-            let started = try await DeviceSignInService.start(
-                connection: client, deviceName: Self.deviceName()
-            )
-            try Task.checkCancellation()
-            deviceSignIn = started
+            let signIn: DeviceSignIn
+            if let shown {
+                signIn = shown
+            } else {
+                signIn = try await DeviceSignInService.start(
+                    connection: client, deviceName: Self.deviceName()
+                )
+                try Task.checkCancellation()
+                deviceSignIn = signIn
+            }
+            shown = nil
             let outcome = try await DeviceSignInService.outcome(
-                of: started, connection: client, deviceName: Self.deviceName()
+                of: signIn, connection: client, deviceName: Self.deviceName()
             )
             switch outcome {
             case .approved(let result): return result
