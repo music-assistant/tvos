@@ -137,7 +137,7 @@ public enum LoginService {
         password: String,
         deviceName: String
     ) async throws -> Result {
-        let loginResult = try await connection.rawRequest(
+        let answer = try await connection.rawRequest(
             "auth/login",
             args: [
                 "username": .string(username),
@@ -145,13 +145,21 @@ public enum LoginService {
                 "device_name": .string(deviceName),
             ]
         )
-        guard loginResult["success"]?.boolValue == true,
-            let sessionToken = loginResult["access_token"]?.stringValue
+        return try await complete(answer, connection: connection, deviceName: deviceName)
+    }
+
+    /// Finish a sign-in from the server's answer to it: authenticate the connection
+    /// and return a token suitable for durable storage.
+    static func complete(
+        _ answer: JSONValue, connection: any MACommandSending, deviceName: String
+    ) async throws -> Result {
+        guard answer["success"]?.boolValue == true,
+            let sessionToken = answer["access_token"]?.stringValue
         else {
-            let message = loginResult["error"]?.stringValue ?? "login failed"
+            let message = answer["error"]?.stringValue ?? "login failed"
             throw LoginError.failed(message)
         }
-        let user = DashboardAuthenticator.decodeUser(loginResult["user"])
+        let user = DashboardAuthenticator.decodeUser(answer["user"])
 
         _ = try await connection.rawRequest("auth", args: ["token": .string(sessionToken)])
 

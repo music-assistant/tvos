@@ -38,7 +38,7 @@ You can also build the app from source (see [Development](#development)).
    - otherwise it joins with the short-lived guest access from the cast, scoped to just that screen.
 4. Switch or hide the screen from Music Assistant at any time — the Apple TV returns to its home screen on its own.
 
-**On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in. After that the app opens on its home screen:
+**On the Apple TV**, the first time you open the app you can pick your server (it's discovered automatically on the network, or enter its address) and sign in: scan the QR code on the TV with your phone, or enter the code next to it under **Sign in a device** in your profile, in a Music Assistant where you are already signed in. You can also sign in with your username and password; on an older server that is the only way. After that the app opens on its home screen:
 
 - **Search** — the search bar at the top finds songs, artists, albums, playlists and radio stations. Type, or hold the Siri Remote's microphone button and say it; pick a result to play it and show its Now Playing screen. The search screen shows which player the music plays on, by default the Apple TV itself when it is one of your players, and lets you choose another.
 - **Players** — every player with what it's playing (a speaker that plays along with a group or another speaker isn't listed separately), with the Apple TV's own AirPlay player first as "This device"; pick one to show its Now Playing screen.
